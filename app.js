@@ -290,7 +290,7 @@ async function unlock(pass){
  S.basis=BASES.includes(h.get('b'))?h.get('b'):'합계';
  S.period=S.D.meta.periods.includes(h.get('p'))?h.get('p'):S.D.meta.periods[0];
  const my=lsGet('dg_store');S.group=S.D.meta.groups.includes(h.get('g'))?h.get('g'):(S.D.meta.groups.includes(my)?my:'대경지역');
- S.tab=(TABS.some(t=>t[0]===h.get('t'))&&h.get('t')!=='todo')?h.get('t'):'home';
+ S.tab=(TABS.some(t=>t[0]===h.get('t'))&&h.get('t')!=='todo')?h.get('t'):'cock';
  $('#asof').textContent='자료 기준일 '+S.D.meta.asof;{const q=S.D.meta.qa,el=$('#qaBtn');if(q&&el){el.style.display='';el.className='hbtn qa '+(q.pass===q.total?'ok':'ng');el.textContent=(q.pass===q.total?'✔':'✖')+` 자료 점검 ${q.pass}/${q.total}`;el.onclick=showQA}}if($('#hnote'))$('#hnote').textContent=S.D.meta.note;
  $('#group').innerHTML=S.D.meta.groups.map(g=>`<option value="${g}">${gname(g)}</option>`).join('');
  $('#gate').style.display='none';$('#app').style.display='block';bind();render();
