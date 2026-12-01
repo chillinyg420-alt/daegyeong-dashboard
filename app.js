@@ -852,7 +852,7 @@ const fES=v=>v==null?'-':`<span class="${v<0?'neg':'pos'}">${v>=0?'+':''}${fE(v)
 function peerRows(G,P){
  const L=(S.D.peer||{})[G]||[];const ms=P.startsWith('누계')?MONTHS():[parseInt(P)];
  return L.map(c=>{let oc=0,op=0,cc=0,cp=0,n=0;ms.forEach(m=>{const i=m-1,k=S.D.kpi[m+'월']&&S.D.kpi[m+'월'][G];
-   if(!k||c.cy[i]==null||c.py[i]==null||!k.cy_off||!k.py_off)return;oc+=k.cy_off;op+=k.py_off;cc+=c.cy[i];cp+=c.py[i];n++});
+   if(!k||typeof c.cy[i]!=='number'||typeof c.py[i]!=='number'||!k.cy_off||!k.py_off)return;oc+=k.cy_off;op+=k.py_off;cc+=c.cy[i];cp+=c.py[i];n++});
   const a=dv(oc,op),b=dv(cc,cp);return {n:c.n,mo:n,a,b,gap:(a!=null&&b!=null)?a-b:null,share:cc&&oc?cc/oc:null}})}
 function exList(G,P){const L=S.D.meta.yoyEx||[],mo=P.startsWith('누계')?null:parseInt(P);return L.filter(x=>(G==='대경지역'||x[0]===G)&&(mo==null||x[2].includes(mo)))}
 const exNote=(G,P)=>{const L=exList(G,P);return L.length&&G!=='대경지역'?` (전년비 제외 달: ${L.map(x=>x[1]+' '+x[2].join('·')+'월').join(', ')})`:''};

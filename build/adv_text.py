@@ -24,6 +24,11 @@ def n0(v): return '-' if v is None else f'{round(v):,}'
 def dv(a, b): return a / b - 1 if (a is not None and b) else None
 def sd(a, b): return a / b if (a is not None and b) else None
 def nz(x): return x or 0
+def wdays(w):
+    """주차 행의 일수('11/1~11/1' → 1) — 4일 미만 주는 최고·최저 비교에서 뺌"""
+    try:
+        a, b = w[1].split('~'); return int(b.split('/')[1]) - int(a.split('/')[1]) + 1
+    except Exception: return 7
 
 
 def main(src, out):
@@ -149,7 +154,7 @@ def main(src, out):
                     elif r['buyy'] <= OUT_BAD['buy']: tags.append(['bad', f"구매고객 {ps(r['buyy'], 0)}"])
                 if r['disc'] is not None and r['pdisc'] is not None and r['disc'] - r['pdisc'] >= OUT_BAD['disc']:
                     tags.append(['bad', f"할인율 {pp(r['disc'] - r['pdisc'])}"])
-            wk = [w for w in M['sbrief'][s]['weeks'] if w[4] is not None]
+            wk = [w for w in M['sbrief'][s]['weeks'] if w[4] is not None and wdays(w) >= 4]
             ch = [f"실적합계 {eok(r['tot'])} " + (f"전년비 {ps(r['yoy'])}" if ok else f"전년비 제외({why})") +
                   f" (지역 전체 {ps(Rg['yoy'])}) · 목표 달성률 {pc(r['ach'])} (지역 {pc(Rg['ach'])})",
                   f"유사 매장({typ[s]}) 평균보다 달성률 {pp(r['ach'] - avg) if (r['ach'] is not None and avg is not None) else '-'} · 누계(1~{mon}월) 달성률 {pc(sd(cum_c, cum_t))}"]
@@ -254,7 +259,7 @@ def main(src, out):
                 facts=ver, checks=hyp, todo=todo[:3], next=nxt, ai=ai)
 
         # ---- 지역 브리핑
-        r = Rg; k = K[m]['대경지역']; wk = [w for w in M['brief']['weeks'] if w[4] is not None]
+        r = Rg; k = K[m]['대경지역']; wk = [w for w in M['brief']['weeks'] if w[4] is not None and wdays(w) >= 4]
         b = max(wk, key=lambda w: w[4]) if wk else None; l = min(wk, key=lambda w: w[4]) if wk else None
         t, sty, qy = invline('대경지역'); hl = M['inv']['대경지역']['health']; ht = sum(hl.values()) or 1
         exs = [(s, EX[(s, m)]) for s in inv_st]
