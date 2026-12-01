@@ -57,20 +57,34 @@ TZ[NM] = {}
 for g in G:
     if g not in TZ[NY]: continue
     TZ[NM][g] = {'cy': [round(BC.get((g, x), 0)) for x in bands], 'py': [round(BP.get((g, x), 0)) for x in bands],
-                 'cday': K[NM][g]['cy_off'], 'pday': K[NM][g]['py_off']}
+                 # 하루 전체 = 같은 전자저널의 전 시간 합계(시간대 막대와 같은 원본) — KPI 매장매출과 섞지 않음
+                 'cday': round(sum(WC.get((g, i), 0) for i in range(7))), 'pday': round(sum(WP.get((g, i), 0) for i in range(7)))}
     t = TZ[NY][g]; n = TZ[NM][g]
     TZ[NY][g] = {'cy': [a + b for a, b in zip(t['cy'], n['cy'])], 'py': [a + b for a, b in zip(t['py'], n['py'])],
-                 'cday': K[NY][g]['cy_off'], 'pday': K[NY][g]['py_off']}
+                 'cday': t['cday'] + n['cday'], 'pday': t['pday'] + n['pday']}
 
 # ---------- 분류(bun)·브랜드(brd)·미분류(miss)
 S, Sp = raw.sales(ym), raw.sales(pym)
 SC, SPk = raw.stock(ym)['q'], raw.stock(pym)['q']
 rows = D['bun']['rows']
+# 새 소분류(직전 자료에 없는 중분류×소분류) → 해당 중분류 소계 바로 위에 행 추가, 과거 달은 0
+have = {(r[1], r[2]) for r in rows if r[2]}
+newk = sorted({(m, sm) for src in (S['aggc'], Sp['aggc']) for (s_, st_, b_, m, sm) in src if m and sm and (m, sm) not in have})
+for m, sm in newk:
+    at = next(i for i, r in enumerate(rows) if r[1] == m and r[2] is None)
+    rows.insert(at, [None, m, sm])
+    for base in ('off', 'int'):
+        for pd_ in D['bun']['data'][base].values():
+            for g_ in pd_: pd_[g_].insert(at, [0, 0, 0, 0])
+    print('새 소분류 행 추가:', m, sm)
 def keyrows():
-    out = []; big = None
+    # 대분류 이름은 각 묶음의 소계 행(대분류만 있는 행)에 붙어 있다 → 다음 소계 행의 이름을 위로 채운다
+    out = []; pend = []
     for b, m, s in rows:
-        if b: big = b
-        out.append((big, m, s))
+        if b and m is None:
+            out += [(b, mm, ss) for mm, ss in pend] + [(b, None, None)]; pend = []
+        else:
+            pend.append((m, s))
     return out
 KR = keyrows()
 def cat_rows_for(base, g):
