@@ -387,10 +387,9 @@ if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
    pdf.save(fname('pdf'))}finally{box.remove()}}
  const run=(btn,f,label)=>{const t=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';Promise.resolve(S.ready).then(()=>f()).catch(e=>alert(e.message)).finally(()=>{btn.disabled=false;btn.textContent=t})};
  const _r=render;render=function(){_r();const m=$('#main');if(!m||!S.D)return;
-  m.insertAdjacentHTML('afterbegin','<div class="dlbar"><button class="dlbtn main" id="dlpdf" title="지금 화면을 색·표·그래프 그대로 PDF로 저장 (보기·보고용)">📄 PDF 받기</button><button class="dlbtn" id="dlxls" title="지금 화면의 표를 서식 있는 엑셀로 저장 (편집·분석용)">📊 엑셀 받기</button></div>');
-  m.querySelectorAll('.panel').forEach(p=>{const h=p.querySelector('h3');if(h&&p.querySelector('table'))h.insertAdjacentHTML('beforeend','<button class="dlmini" title="이 표만 엑셀로 저장">⬇ 엑셀</button>')});
-  $('#dlpdf').onclick=e=>{e.stopPropagation();run(e.currentTarget,pdfAll)};$('#dlxls').onclick=e=>{e.stopPropagation();run(e.currentTarget,()=>xlsAll())};
-  m.querySelectorAll('.dlmini').forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();run(b,()=>xlsAll(b.closest('.panel')))})};
+  m.insertAdjacentHTML('afterbegin','<div class="dlbar"><button class="dlbtn main" id="dlpdf" title="지금 화면을 색·표·그래프 그대로 PDF로 저장 (보기·보고용)">📄 PDF 받기</button></div>');
+  $('#dlpdf').onclick=e=>{e.stopPropagation();run(e.currentTarget,pdfAll)};
+  };
  if(typeof window!=='undefined')window.__app.render=render;
 })();
 

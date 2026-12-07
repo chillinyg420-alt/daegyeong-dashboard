@@ -8,7 +8,7 @@ const SN=s=>s==='대경지역'?'지역 전체':s.replace(/대구|점$/g,'').repl
 const fU=v=>{if(v==null||isNaN(v))return '-';const u=S.unit;if(u==='억')return (v/1e8).toFixed(Math.abs(v)>=1e10?1:2)+'억';if(u==='만')return Math.round(v/1e4).toLocaleString('ko-KR')+'만';return Math.round(v).toLocaleString('ko-KR')};
 const fUs=v=>v==null?'-':`<span class="${v<0?'neg':'pos'}">${v>=0?'+':''}${fU(v)}</span>`;
 const pc=v=>v==null||isNaN(v)?'-':(v*100).toFixed(1)+'%';
-const pcs=v=>v==null||isNaN(v)?'-':`<span class="${v<0?'neg':'pos'}">${v>=0?'+':''}${(v*100).toFixed(1)}%</span>`;
+const pcs=v=>v==null||isNaN(v)?'-':`<span class="${v<0?'neg':'pos'}">${v>=10?'+1,000%↑':(v>=0?'+':'')+(v*100).toFixed(1)+'%'}</span>`;
 const isY=p=>p.startsWith('누계');
 const MS=()=>MONTHS().map(m=>m+'월');
 // 매장·기간 핵심 수치 (전년비 = 전년 실적이 있는 매장·월끼리)
@@ -47,10 +47,10 @@ function headline(P,G){const c=core(P,G);if(!c)return '';const isR=G==='대경�
  return `<div class="hl"><div class="hl-i"><span class="hl-n">결과</span><div>${L1}</div></div><div class="hl-i"><span class="hl-n">원인</span><div>${L2}</div></div><div class="hl-i"><span class="hl-n">할 일</span><div>${L3}</div></div></div>`}
 // ---------- KPI 타일
 function tiles(P,G){const c=core(P,G);if(!c)return '';const tr=S.D.trend.tot[G];
- const T=(t,v,sub,sp,cls='')=>`<div class="kt ${cls}"><div class="kt-t">${t}</div><div class="kt-v">${v}</div><div class="kt-s">${sub}</div>${sp?`<div class="kt-sp">${sp}</div>`:''}</div>`;
+ const T=(t,v,sub,sp,cls='')=>`<div class="kt ${cls||'b-2'}"><div class="kt-t">${t}</div><div class="kt-v">${v}</div><div class="kt-s">${sub}</div>${sp?`<div class="kt-sp">${sp}</div>`:''}</div>`;
  const bar=c.ach!=null?`<div class="prog"><i style="width:${Math.min(100,c.ach*100)}%;background:${achC(c.ach)}"></i><b style="left:100%"></b></div>`:'';
  let h='<div class="kts">';
- h+=T('실적합계',fU(c.tot),`전년 ${fU(c.py)} · ${pcs(c.yoy)}${c.newEff>0&&c.py?` <small>(신규·리뉴얼 ${fU(c.newEff)} 별도)</small>`:''}`,spark(tr.cy,{pyv:tr.py}),'hero');
+ h+=T('실적합계',fU(c.tot),`전년 ${fU(c.py)} · ${pcs(c.yoy)}${c.newEff>0&&c.py?` <small>(신규·리뉴얼 ${fU(c.newEff)} 별도)</small>`:''}`,spark(tr.cy,{pyv:tr.py}),'hero b-4 r-2');
  h+=T('목표 달성률',pc(c.ach),(c.tgt?`목표 ${fU(c.tgt)} · ${c.tot>=c.tgt?'초과':'부족'} ${fU(Math.abs(c.tot-c.tgt))}`:'목표 없음')+bar,spark(series(G,x=>x.ach),{ref:1,c:'#7b61ff'}));
  h+=T('구매전환율'+dqB(G,P,'입점객'),pc(c.conv),`전년 ${pc(c.pconv)} · ${c.conv!=null&&c.pconv!=null?`<span class="${c.conv>=c.pconv?'pos':'neg'}">${((c.conv-c.pconv)*100>=0?'+':'')+((c.conv-c.pconv)*100).toFixed(1)}%p</span>`:'-'}`,spark(series(G,x=>x.conv),{c:'#0ea5a4'}));
  h+=T('객단가',fN(c.atv)+'원',`전년 ${fN(c.patv)} · ${pcs(dv(c.atv,c.patv))}`,spark(series(G,x=>x.atv),{c:'#e08a1e'}));
@@ -59,7 +59,7 @@ function tiles(P,G){const c=core(P,G);if(!c)return '';const tr=S.D.trend.tot[G];
  // 연간 전망(추정): 1~N월 실적 + 12월 추정(전년 12월 × (1+최근 3개월 전년비))
  if(LASTM()<12&&S.D.meta.py12){const yt=core(S.D.meta.periods.find(isY),G),p12=S.D.meta.py12[G]||0,ms=MS().slice(-3);
   let a=0,b=0;ms.forEach(m=>{const x=core(m,G);if(x&&x.py){a+=yc(x.k,'tot');b+=x.py}});const g=b?a/b-1:0,e12=p12*(1+g),ann=yt.tot+e12,pann=(yt.py||0)+p12;
-  h+=T('연간 전망 (추정)',fU(ann),`전년 연간 ${fU(pann)} · ${pcs(pann?ann/pann-1:null)}<br><small>12월 추정 ${fU(e12)} = 전년 12월 × (1${g>=0?'+':''}${(g*100).toFixed(1)}%, 최근 3개월 전년비)</small>`,'','fc')}
+  h+=T('연간 전망 (추정)',fU(ann),`전년 연간 ${fU(pann)} · ${pcs(pann?ann/pann-1:null)}<br><small>12월 추정 ${fU(e12)} = 전년 12월 × (1${g>=0?'+':''}${(g*100).toFixed(1)}%, 최근 3개월 전년비)</small>`,'','fc b-6')}
  return h+'</div>'}
 // ---------- 매장 지도(4분면)
 function quad(P){const pts=ST().map(s=>({s,c:core(P,s)})).filter(x=>x.c&&x.c.ach!=null);
@@ -117,33 +117,76 @@ function drvTable(P){const L=ST().map(s=>{const c=core(P,s);return {s,c,d:c&&drv
  const cl=v=>`style="background:${yoyC(v)};color:${txtOn(yoyC(v))}"`;
  return `<div class="tw"><table class="t"><thead><tr><th>매장</th><th>매장매출 증감</th><th>입점객</th><th>구매전환율</th><th>객단가</th><th style="text-align:left">가장 큰 원인</th></tr></thead><tbody>`+
  L.map(x=>{const w=[0,1,2].sort((a,b)=>x.d.c[a]-x.d.c[b])[0];return `<tr class="clk" data-g="${x.s}"><td>${x.s}${dqB(x.s,P,'입점객')}</td><td>${fUs(x.d.D)}</td>${x.d.g.map(v=>`<td ${cl(v)}>${(v>=0?'+':'')+(v*100).toFixed(1)}%</td>`).join('')}<td style="text-align:left">${x.d.c[w]<0?DN[w]:'모두 증가'}</td></tr>`}).join('')+'</tbody></table></div>'}
-const sec=(t,sub,body,tools='')=>`<section class="cp"><div class="cp-h"><h3>${t}</h3>${sub?`<span class="cp-s">${sub}</span>`:''}${tools?`<span class="cp-tools">${tools}</span>`:''}</div>${body}</section>`;
+const sec=(t,sub,body,tools='',cls='')=>`<section class="cp ${cls}"><div class="cp-h"><h3>${t}</h3>${sub?`<span class="cp-s">${sub}</span>`:''}${tools?`<span class="cp-tools">${tools}</span>`:''}</div>${body}</section>`;
 const unitT=()=>`<span class="seg">${['억','만','원'].map(u=>`<button class="sg ${S.unit===u?'on':''}" data-u="${u}">${u}</button>`).join('')}</span>`;
-// ---------- ① 결과
+// ---------- 숫자 심층 분석: 브랜드·분류(소분류)·매장×브랜드
+function bigOf(){const rows=S.D.bun.rows,out=[];let pend=[];rows.forEach((r,i)=>{if(r[0]&&r[1]==null){pend.forEach(k=>out[k]=r[0]);out[i]=r[0];pend=[]}else pend.push(i)});return out}
+function items(kind,P,G){const o=new Map();
+ if(kind==='brand'){const B=S.D.brd.brands,R=brdRows(P,G);B.forEach((b,i)=>{if(b!=='합계'&&R[i])o.set(b,{n:b,c:R[i][0]||0,py:R[i][1],m:R[i][4]!=null?R[i][4]:R[i][0]||0})})}
+ else if(kind==='small'){const rows=S.D.bun.rows,bg=bigOf(),R=bunRows(P,G);rows.forEach((r,i)=>{if(r[2]!=null&&R[i])o.set(i,{n:`<small class="bg">${bg[i]}</small>${r[1]} › ${r[2]}`,c:R[i][0]||0,py:R[i][1],m:R[i][4]!=null?R[i][4]:R[i][0]||0})})}
+ else{const B=S.D.brd.brands;ST().forEach(st=>{const R=brdRows(P,st);B.forEach((b,i)=>{if(b!=='합계'&&R[i])o.set(st+'|'+b,{n:`${SN(st)} × ${b}`,g:st,c:R[i][0]||0,py:R[i][1],m:R[i][4]!=null?R[i][4]:R[i][0]||0})})})}
+ return o}
+const KN={brand:'신발 브랜드',small:'분류(소분류)',sb:'매장 × 브랜드'};
+function moveRows(kind,P,G){const L=[...items(kind,P,G).values()].filter(x=>x.py!=null&&(x.m||x.py)).map(x=>Object.assign(x,{x:x.m-x.py}));
+ const tot=[...items(kind,P,G).values()].reduce((a,x)=>a+x.c,0),dn=L.filter(x=>x.x<0).reduce((a,x)=>a+x.x,0),up=L.filter(x=>x.x>0).reduce((a,x)=>a+x.x,0);
+ L.forEach(x=>{x.sh=tot?x.c/tot:null;x.cs=x.x<0?(dn?x.x/dn:null):(up?x.x/up:null)});L.sort((a,b)=>a.x-b.x);return {L,tot,dn,up}}
+function moveTable(kind,P,G,n=5){const {L,dn,up}=moveRows(kind,P,G);if(!L.length)return '<div class="note">비교할 전년 자료가 없습니다.</div>';
+ const mx=Math.max(...L.map(x=>Math.abs(x.x)))||1;
+ const row=x=>`<tr ${x.g?`class="clk" data-g="${x.g}"`:''}><td class="mn">${x.n}</td><td><div class="mb"><i class="${x.x<0?'n':'p'}" style="width:${Math.abs(x.x)/mx*100}%"></i></div></td><td>${fUs(x.x)}</td><td>${pcs(dv(x.m,x.py))}</td><td>${pc(x.sh)}</td><td><b>${pc(x.cs)}</b></td></tr>`;
+ const head=`<thead><tr><th>항목</th><th style="width:22%"></th><th>증감액</th><th>전년비</th><th>매출 비중</th><th title="감소(증가) 합계 중 이 항목이 차지하는 몫">기여율</th></tr></thead>`;
+ return `<div class="tw"><table class="t mv mvt">${head}<tbody><tr class="sub"><td colspan="6">▼ 감소 상위 · 감소 합계 ${fUs(dn)}</td></tr>${L.filter(x=>x.x<0).slice(0,n).map(row).join('')}<tr class="sub"><td colspan="6">▲ 증가 상위 · 증가 합계 ${fUs(up)}</td></tr>${L.filter(x=>x.x>0).slice(-n).reverse().map(row).join('')}</tbody></table></div>`}
+// 평소(직전 3개월 평균) 대비 급변 + 전년 같은 시기 흐름으로 시즌 보정
+function spikes(kind,P,G){if(isY(P))return null;const m=parseInt(P);if(m<4)return null;
+ const cur=items(kind,P,G),prev=[1,2,3].map(k=>items(kind,(m-k)+'월',G));const tot=[...cur.values()].reduce((a,x)=>a+x.c,0);
+ const thr=tot*(kind==='sb'?0.002:0.005),out=[];
+ cur.forEach((x,k)=>{const ps=prev.map(p=>p.get(k));const base=ps.reduce((a,v)=>a+(v?v.c:0),0)/3;if(base<thr&&x.c<thr)return;if(!(base>0))return;
+  const r=x.c/base;if(Math.abs(r-1)<0.3)return;
+  const pb=ps.every(v=>v&&v.py!=null)?ps.reduce((a,v)=>a+v.py,0)/3:null,pr=pb>0&&x.py!=null?x.py/pb:null;
+  const exp=pr!=null?base*pr:base,sur=x.c-exp;
+  const same=pr!=null&&(pr-1)*(r-1)>0,tag=pr==null?['전년 없음','na']:(same&&Math.abs(pr-1)>=0.6*Math.abs(r-1))?['시즌형','ss']:(same&&Math.abs(pr-1)>=0.3)?['시즌+α','sa']:['돌발형','ev'];
+  out.push({n:x.n,g:x.g,c:x.c,base,r,pr,exp,sur,tag})});
+ out.sort((a,b)=>Math.abs(b.sur)-Math.abs(a.sur));return out}
+function spikeTable(kind,P,G,n=8){const L=spikes(kind,P,G);if(L==null)return '<div class="note">월(4월 이후)을 고르면 표시됩니다 — 누계는 평소 대비 비교가 없습니다.</div>';if(!L.length)return '<div class="note">평소 대비 30% 이상 움직인 큰 항목이 없습니다.</div>';
+ return `<div class="tw"><table class="t mv"><thead><tr><th>항목</th><th>이번 달</th><th title="직전 3개월 평균">평소</th><th>평소비</th><th title="전년 같은 달 ÷ 전년 직전 3개월 평균">전년 같은 시기</th><th title="평소 × 전년 같은 시기 흐름 = 시즌 감안 기대값, 실제 − 기대값">시즌 감안 초과분</th><th>판정</th></tr></thead><tbody>`+
+ L.slice(0,n).map(x=>`<tr ${x.g?`class="clk" data-g="${x.g}"`:''}><td class="mn">${x.n}</td><td>${fU(x.c)}</td><td>${fU(x.base)}</td><td>${pcs(x.r-1)}</td><td>${x.pr!=null?pcs(x.pr-1):'-'}</td><td><b>${fUs(x.sur)}</b></td><td><span class="tg ${x.tag[1]}">${x.tag[0]}</span></td></tr>`).join('')+'</tbody></table></div><div class="note"><span class="tg ev">돌발형</span> 전년 같은 시기엔 없던 움직임 → 행사·결품·입고 등 원인 확인 · <span class="tg ss">시즌형</span> 전년에도 같은 방향으로 움직임 → 계절 영향 가능성 높음 · <span class="tg sa">시즌+α</span> 계절 흐름은 같지만 올해 폭이 훨씬 큼 → 시즌 외 요인 함께 확인 · 기준: 평소 대비 ±30% 이상, 비중 0.5%(매장×브랜드 0.2%) 이상</div>'}
+function deepFind(P,G){const f=[],isR=G==='대경지역';
+ const b=moveRows('brand',P,G);if(b.L.length){const lo=b.L[0],hi=b.L[b.L.length-1];if(lo.x<0)f.push(`신발 브랜드 감소 합계 ${fUs(b.dn)} 중 <b>${lo.n}</b>가 ${fUs(lo.x)}(${pc(lo.cs)})로 최대${hi.x>0?` · 증가 1위 <b>${hi.n}</b> ${fUs(hi.x)}`:''}`)}
+ const sm=moveRows('small',P,G);if(sm.L.length){const lo=sm.L[0],hi=sm.L[sm.L.length-1];f.push(`분류: 감소 1위 <b>${lo.n}</b> ${fUs(lo.x)} (${pcs(dv(lo.m,lo.py))}) · 증가 1위 <b>${hi.n}</b> ${fUs(hi.x)} (${pcs(dv(hi.m,hi.py))})`)}
+ if(isR){const sb=moveRows('sb',P,G);if(sb.L.length){const lo=sb.L[0];const sd=core(P,lo.g);f.push(`매장×브랜드 감소 1위 <b>${lo.n}</b> ${fUs(lo.x)}${sd?(sd.dlt<0&&lo.x/sd.dlt<=1?` — 그 매장 전체 증감 ${fUs(sd.dlt)}의 ${pc(lo.x/sd.dlt)}`:` — 그 매장 전체 증감(${fUs(sd.dlt)})보다 큼: 다른 브랜드가 일부 메움`):''}`)}}
+ const sp=[...(spikes('brand',P,G)||[]),...(spikes('small',P,G)||[])].sort((a,b)=>Math.abs(b.sur)-Math.abs(a.sur));const ev=sp.find(x=>x.tag[1]==='ev');if(ev)f.push(`평소 대비 돌발 변동: <b>${ev.n}</b> 평소비 ${pcs(ev.r-1)} (전년 같은 시기 ${ev.pr!=null?pcs(ev.pr-1):'-'}) → 시즌 감안 초과분 ${fUs(ev.sur)}`);
+ return f.length?`<ul class="df">${f.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}
+// ---------- ① 결과 (bento)
 function vCock(){const P=S.period,G=S.group,isR=G==='대경지역';
  let h=`<div class="cp-top"><div><div class="cp-k">① 결과 — 얼마나 했나</div><div class="cp-t">${gname(G)} · ${plabel(P)}</div></div>${unitT()}</div>`;
- h+=headline(P,G)+tiles(P,G)+exBanner(G,P);
- h+=sec('매장 지도',`가로 전년비 · 세로 목표 달성률 · 원 크기 실적 · ${plabel(P)} — 점을 누르면 그 매장`,`${quad(P)}<div class="qlg"><span><i style="background:#1f56c9"></i>달성·성장</span><span><i style="background:#e3a400"></i>달성·역신장</span><span><i style="background:#7b8bb0"></i>미달·성장</span><span><i style="background:#d4342b"></i>미달·역신장</span><span><i style="background:#9aa3b5"></i>신규(전년 없음)</span></div>`);
- h+=sec('매장 × 월 색 지도',S.hm==='ach'?'목표 달성률(%) · 파랑 100%↑ · 노랑 95~100 · 주황 90~95 · 빨강 90 미만':'전년비(%) · 파랑 성장 · 빨강 역신장 · 회색 비교 불가',heat(),`<span class="seg"><button class="sg ${S.hm==='ach'?'on':''}" data-hm="ach">달성률</button><button class="sg ${S.hm==='yoy'?'on':''}" data-hm="yoy">전년비</button></span>`);
- if(isR)h+=sec('누가 지역 증감을 만들었나',`매장별 전년 대비 증감액 상·하위 5 · ${plabel(P)}`,contrib(P,5)+`<div class="more"><a class="sn-go" data-t="why">② 원인 탭에서 전체 보기 →</a></div>`);
- return h}
-// ---------- ② 원인
+ h+=`<div class="bento">`+`<div class="b-12">${headline(P,G)}</div>`+tiles(P,G).replace(/^<div class="kts">/,'').replace(/<\/div>$/,'')+`</div>`+exBanner(G,P);
+ h+='<div class="bento">';
+ h+=sec('매장 지도',`가로 전년비 · 세로 목표 달성률 · 원 크기 실적 · ${plabel(P)}`,`${quad(P)}<div class="qlg"><span><i style="background:#1f56c9"></i>달성·성장</span><span><i style="background:#e3a400"></i>달성·역신장</span><span><i style="background:#7b8bb0"></i>미달·성장</span><span><i style="background:#d4342b"></i>미달·역신장</span><span><i style="background:#9aa3b5"></i>신규</span></div>`,'',isR?'b-7':'b-12');
+ if(isR)h+=sec('누가 지역 증감을 만들었나',`매장별 증감 상·하위 5`,contrib(P,5)+`<div class="more"><a class="sn-go" data-t="why">② 원인에서 브랜드·분류까지 보기 →</a></div>`,'','b-5');
+ h+=sec('매장 × 월 색 지도',S.hm==='ach'?'목표 달성률(%) · 파랑 100%↑ · 노랑 95~100 · 주황 90~95 · 빨강 90 미만':'전년비(%) · 파랑 성장 · 빨강 역신장 · 회색 비교 불가',heat(),`<span class="seg"><button class="sg ${S.hm==='ach'?'on':''}" data-hm="ach">달성률</button><button class="sg ${S.hm==='yoy'?'on':''}" data-hm="yoy">전년비</button></span>`,'b-12');
+ return h+'</div>'}
+// ---------- ② 원인 (bento)
 function vWhy(){const P=S.period,G=S.group,isR=G==='대경지역';
- let h=`<div class="cp-top"><div><div class="cp-k">② 원인 — 왜 그렇게 됐나</div><div class="cp-t">${gname(G)} · ${plabel(P)}</div></div>${unitT()}</div>`;
- h+=sec('요인 다리',`전년 매장매출에서 금년까지 — 무엇이 얼마나 바꿨나`,bridge(P,G));
- if(isR)h+=sec('매장별 기여도 (전체 22개점)',`지역 증감 = 각 매장 증감의 합 · 막대를 누르면 그 매장`,contrib(P,0));
- h+=sec('분류별 증감 상위',`어느 상품군이 늘고 줄었나 · ${gname(G)}`,catMove(P,G));
- if(isR)h+=sec('매장별 요인 표',`매장매출 감소가 큰 순 · 칸 색 = 전년비(파랑 증가·빨강 감소)`,drvTable(P));
- const C=S.D.kpi[P][G],ch=C&&C.py_off&&C.py_int!=null?`<div class="kts two-c"><div class="kt"><div class="kt-t">매장매출(오프라인) 증감</div><div class="kt-v">${fUs(yc(C,'off')-C.py_off)}</div><div class="kt-s">${pcs(dv(yc(C,'off'),C.py_off))}</div></div><div class="kt"><div class="kt-t">재고통합(온라인) 증감</div><div class="kt-v">${fUs(yc(C,'int')-C.py_int)}</div><div class="kt-s">${pcs(dv(yc(C,'int'),C.py_int))}</div></div></div>`:'';
- if(ch)h+=sec('채널별 증감','매장매출 vs 재고통합',ch);
- return h}
+ let h=`<div class="cp-top"><div><div class="cp-k">② 원인 — 왜 그렇게 됐나</div><div class="cp-t">${gname(G)} · ${plabel(P)} · ${S.basis}</div></div>${unitT()}</div><div class="bento">`;
+ const df=deepFind(P,G);if(df)h+=`<div class="b-12 dfw"><div class="dft">🔎 숫자로 찾은 핵심</div>${df}</div>`;
+ h+=sec('요인 다리',`전년 → 입점객 → 전환율 → 객단가 → 금년 (매장매출)`,bridge(P,G),'','b-7');
+ const C=S.D.kpi[P][G];
+ h+=sec('채널별 증감','매장매출 vs 재고통合'.replace('合','합'),C&&C.py_off?`<div class="chs"><div class="kt"><div class="kt-t">매장매출(오프라인)</div><div class="kt-v">${fUs(yc(C,'off')-C.py_off)}</div><div class="kt-s">${pcs(dv(yc(C,'off'),C.py_off))}</div></div><div class="kt"><div class="kt-t">재고통합(온라인)</div><div class="kt-v">${fUs(yc(C,'int')-(C.py_int||0))}</div><div class="kt-s">${pcs(dv(yc(C,'int'),C.py_int))}</div></div></div>`:'<div class="note">전년 비교 없음</div>','','b-5');
+ h+=sec('신발 브랜드 증감','기여율 = 감소(증가) 합계 중 몫',moveTable('brand',P,G),'','b-6');
+ h+=sec('분류(소분류) 증감','대분류·중분류 › 소분류',moveTable('small',P,G),'','b-6');
+ const sk=S.spk&&(S.spk!=='sb'||isR)?S.spk:'brand';
+ h+=sec('평소 대비 튄 값',`직전 3개월 평균 대비 크게 움직인 항목 · 전년 같은 시기 흐름으로 시즌 영향을 걸러냄 · 시즌 감안 초과분이 큰 순`,spikeTable(sk,P,G,10),`<span class="seg">${[['brand','브랜드'],['small','분류'],...(isR?[['sb','매장×브랜드']]:[])].map(([k,t])=>`<button class="sg ${sk===k?'on':''}" data-spk="${k}">${t}</button>`).join('')}</span>`,'b-12');
+ if(isR){h+=sec('매장 × 브랜드 증감','어느 매장의 어느 브랜드가 지역 증감을 만들었나 · 행을 누르면 그 매장',moveTable('sb',P,G,8),'','b-6');
+  h+=sec('매장별 요인 표',`칸 색 = 전년비`,drvTable(P),'','b-6');
+  h+=sec('매장별 기여도 (22개점)',`지역 증감 = 매장 증감의 합`,contrib(P,0),'','b-12');}
+ return h+'</div>'}
 // ---------- 탭 구조(질문형 5개)
 NAV.length=0;NAV.push(['res','① 결과',['cock','summary']],['why','② 원인',['why','tz','ins','brief']],['st','③ 매장',['home','area']],['prd','④ 상품·재고',['bun','brd','best','inv']],['act','⑤ 할 일',['todo','ai']]);
 Object.assign(SUBN,{cock:'핵심 요약',summary:'지표·순위표',why:'원인 분석',tz:'시간대별',ins:'인시생산성',brief:'브리핑 문장',home:'매장 현황판',area:'상권',todo:'매장 TO DO',ai:'AI 분석'});
-TABS.push(['cock','핵심 요약'],['why','원인 분석']);VIEWS.cock=vCock;VIEWS.why=vWhy;NEED.cock=[];NEED.why=['bun'];NEED.todo=['adv'];
+TABS.push(['cock','핵심 요약'],['why','원인 분석']);VIEWS.cock=vCock;VIEWS.why=vWhy;NEED.cock=[];NEED.why=['bun','brd'];NEED.todo=['adv'];
 // ---------- 클릭 처리(차트·히트맵·단위)
 document.addEventListener('click',e=>{if(!S.D)return;const st=()=>e.stopPropagation();
  const u=e.target.closest('[data-u]');if(u){st();S.unit=u.dataset.u;try{localStorage.setItem('dg_unit',S.unit)}catch(x){}render();return}
+ const sk=e.target.closest('[data-spk]');if(sk){st();S.spk=sk.dataset.spk;render();return}
  const hm=e.target.closest('[data-hm]');if(hm){st();S.hm=hm.dataset.hm;render();return}
  const hc=e.target.closest('td.hc');if(hc){st();S.group=hc.dataset.g;S.period=hc.dataset.p;render();return}
  const g=e.target.closest('.qp,.go,.cb[data-g]');if(g&&g.dataset.g){st();S.group=g.dataset.g;render();window.scrollTo({top:0,behavior:'smooth'});return}
@@ -155,6 +198,20 @@ document.addEventListener('DOMContentLoaded',()=>{const sel=$('#group');if(!sel)
  inp.addEventListener('change',()=>{const v=inp.value.trim();if(!S.D)return;const g=S.D.meta.groups.find(x=>x===v)||S.D.meta.groups.find(x=>x.replace(/\s/g,'').includes(v.replace(/\s/g,'')));if(g){S.group=g;render();inp.value='';inp.blur()}})});
 // ---------- 스타일
 const css=`
+
+.bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-bottom:12px;grid-auto-flow:row dense}
+.bento>*{margin:0!important;min-width:0}.b-2{grid-column:span 2}.b-4{grid-column:span 4}.b-5{grid-column:span 5}.b-6{grid-column:span 6}.b-7{grid-column:span 7}.b-12{grid-column:span 12}.r-2{grid-row:span 2}
+.bento .kt.hero{display:flex;flex-direction:column;justify-content:space-between}.bento .kt.hero .kt-v{font-size:38px}.bento .kt.hero .kt-sp,.bento .kt.hero .spk{height:70px}
+.bento .hl{margin:0}.dfw{background:#fff;border:1px solid #e6ddff;border-radius:18px;padding:14px 18px;box-shadow:0 6px 20px rgba(80,60,160,.08);background:linear-gradient(135deg,#fff,#f7f4ff)}
+.dft{font-weight:800;color:#4b2fb3;font-size:14px;margin-bottom:6px}ul.df{margin:0;padding-left:18px;display:grid;gap:4px;font-size:13.5px;line-height:1.55}
+.chs{display:grid;gap:10px}.chs .kt{box-shadow:none;background:#f7f9fc}
+table.mv td.mn{text-align:left;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis;font-weight:600}table.mv tr.sub td{background:#f7f9fc;text-align:left;font-weight:700;font-size:12px;color:#56607a}
+.mb{height:9px;background:#f0f2f7;border-radius:5px;overflow:hidden}.mb i{display:block;height:100%;border-radius:5px}.mb i.n{background:#e0675d}.mb i.p{background:#4f7be3}
+.mn small.bg{display:inline-block;background:#eef1f6;color:#66708a;border-radius:4px;padding:0 4px;margin-right:4px;font-size:10.5px}
+.cb-b i,.mb i{min-width:2px}
+.tg{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800}.tg.ev{background:#fde8e6;color:#b42318}.tg.ss{background:#e8f0ff;color:#2f5fd0}.tg.sa{background:#fff3dc;color:#a15c00}.tg.na{background:#eef1f6;color:#66708a}
+@media(max-width:1000px){.b-5,.b-6,.b-7{grid-column:span 12}}
+@media(max-width:700px){table.mvt td:nth-child(2),table.mvt th:nth-child(2){display:none}table.mv td.mn{max-width:150px}.bento{grid-template-columns:1fr 1fr;gap:8px}.bento>*{grid-column:span 2}.bento>.kt.b-2{grid-column:span 1}.r-2{grid-row:auto}.bento .kt.hero .kt-v{font-size:28px}}
 .cp-top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:2px 2px 12px;flex-wrap:wrap}.cp-k{font-size:12px;font-weight:800;color:#2f5fd0;letter-spacing:.02em}.cp-t{font-size:22px;font-weight:800;letter-spacing:-.03em;color:#0c1d3e}
 .seg{display:inline-flex;background:#eef1f6;border-radius:10px;padding:3px;gap:2px}.sg{border:0;background:transparent;padding:5px 11px;border-radius:8px;font:600 12px inherit;font-family:inherit;color:#56607a;cursor:pointer}.sg.on{background:#fff;color:#0c1d3e;box-shadow:0 1px 3px rgba(16,24,40,.12)}
 .hl{background:linear-gradient(135deg,#0f2552,#1d3f8f);color:#e8eefc;border-radius:18px;padding:16px 18px;margin-bottom:14px;box-shadow:0 12px 30px rgba(20,45,110,.25);display:grid;gap:10px}
