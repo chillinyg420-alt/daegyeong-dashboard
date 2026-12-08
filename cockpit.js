@@ -168,6 +168,7 @@ function vCock(){const P=S.period,G=S.group,isR=G==='대경지역';
 function vWhy(){const P=S.period,G=S.group,isR=G==='대경지역';
  let h=`<div class="cp-top"><div><div class="cp-k">② 원인 — 왜 그렇게 됐나</div><div class="cp-t">${gname(G)} · ${plabel(P)} · ${S.basis}</div></div>${unitT()}</div><div class="bento">`;
  const df=deepFind(P,G);if(df)h+=`<div class="b-12 dfw"><div class="dft">🔎 숫자로 찾은 핵심</div>${df}</div>`;
+ if(window.AREA&&!isR)h+=AREA.whyLink(P,G);
  h+=sec('요인 다리',`전년 → 입점객 → 전환율 → 객단가 → 금년 (매장매출)`,bridge(P,G),'','b-7');
  const C=S.D.kpi[P][G];
  h+=sec('채널별 증감','매장매출 vs 재고통合'.replace('合','합'),C&&C.py_off?`<div class="chs"><div class="kt"><div class="kt-t">매장매출(오프라인)</div><div class="kt-v">${fUs(yc(C,'off')-C.py_off)}</div><div class="kt-s">${pcs(dv(yc(C,'off'),C.py_off))}</div></div><div class="kt"><div class="kt-t">재고통합(온라인)</div><div class="kt-v">${fUs(yc(C,'int')-(C.py_int||0))}</div><div class="kt-s">${pcs(dv(yc(C,'int'),C.py_int))}</div></div></div>`:'<div class="note">전년 비교 없음</div>','','b-5');
@@ -178,10 +179,11 @@ function vWhy(){const P=S.period,G=S.group,isR=G==='대경지역';
  if(isR){h+=sec('매장 × 브랜드 증감','어느 매장의 어느 브랜드가 지역 증감을 만들었나 · 행을 누르면 그 매장',moveTable('sb',P,G,8),'','b-6');
   h+=sec('매장별 요인 표',`칸 색 = 전년비`,drvTable(P),'','b-6');
   h+=sec('매장별 기여도 (22개점)',`지역 증감 = 매장 증감의 합`,contrib(P,0),'','b-12');}
+ if(window.AREA){if(isR)h+=AREA.whyLink(P,G);h+=AREA.whyFold(G)}
  return h+'</div>'}
 // ---------- 탭 구조(질문형 5개)
-NAV.length=0;NAV.push(['res','① 결과',['cock','summary']],['why','② 원인',['why','tz','ins','brief']],['st','③ 매장',['home','area']],['prd','④ 상품·재고',['bun','brd','best','inv']],['act','⑤ 할 일',['todo','ai']]);
-Object.assign(SUBN,{cock:'핵심 요약',summary:'지표·순위표',why:'원인 분석',tz:'시간대별',ins:'인시생산성',brief:'브리핑 문장',home:'매장 현황판',area:'상권',todo:'매장 TO DO',ai:'AI 분석'});
+NAV.length=0;NAV.push(['res','① 결과',['cock','summary']],['why','② 원인',['why','tz','ins','brief']],['st','③ 매장',['home']],['prd','④ 상품·재고',['bun','brd','best','inv']],['act','⑤ 할 일',['todo','ai']]);
+Object.assign(SUBN,{cock:'핵심 요약',summary:'지표·순위표',why:'원인 분석',tz:'시간대별',ins:'인시생산성',brief:'브리핑 문장',home:'매장 현황판',todo:'매장 TO DO',ai:'AI 분석'});
 TABS.push(['cock','핵심 요약'],['why','원인 분석']);VIEWS.cock=vCock;VIEWS.why=vWhy;NEED.cock=[];NEED.why=['bun','brd'];NEED.todo=['adv'];
 // ---------- 클릭 처리(차트·히트맵·단위)
 document.addEventListener('click',e=>{if(!S.D)return;const st=()=>e.stopPropagation();

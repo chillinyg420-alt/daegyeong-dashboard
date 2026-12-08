@@ -194,7 +194,7 @@ function vTodo(){
  const G=S.group,T=AV().todo;let h=latestNote();
  if(G==='대경지역'){
   h+=`<div class="panel"><h3>✅ 매장을 고르세요 <span class="note">(위 '대상'에서 선택하거나 아래 매장을 누르세요)</span></h3><div class="sgrid">`+
-   S.D.meta.stores.map(s=>{const st=T[s].status;return `<div class="card todo-go" data-g="${s}"><div class="t">${s}</div><div class="v" style="font-size:20px">${fP(st.ach)}</div><div class="s">${AM()} 달성률 · 전년비 ${fY(st.yoy)}</div></div>`}).join('')+'</div></div>';return h}
+   S.D.meta.stores.map(s=>{const st=T[s].status;return `<div class="card todo-go" data-g="${s}"><div class="t">${s}</div><div class="v" style="font-size:20px">${fP(st.ach)}</div><div class="s">${AM()} 달성률 · 전년비 ${fY(st.yoy)}</div></div>`}).join('')+'</div></div>'+(window.AREA?AREA.todoAll():'');return h}
  const t=T[G],st=t.status;
  h+=`<div class="panel"><h3>1. 우리 매장 최근 상태 · ${AV().month}</h3><div class="cards">
  <div class="card big"><div class="t">실적합계</div><div class="v">${fEok(st.tot)}원</div><div class="s">전년 대비 ${fY(st.yoy)}</div></div>
@@ -204,7 +204,7 @@ function vTodo(){
  <div class="two"><div><div class="sec">👍 좋아진 점</div>${t.good.length?ul(t.good):'<div class="note">해당 없음</div>'}</div><div><div class="sec">👎 나빠진 점</div>${t.bad.length?ul(t.bad):'<div class="note">해당 없음</div>'}</div></div>
  <div class="sec">주의해서 볼 지표</div><div>${t.watch.map(w=>chip(w[0]+' '+w[1],'mid')).join('')}</div></div>`;
  h+=`<div class="panel"><h3>2. 왜 이런 흐름이었을까</h3><div class="ai">${t.ai}</div><div class="sec">데이터로 확인된 변화 사실</div>${ul(t.facts)}<div class="sec">매장에서 점검이 필요한 요인</div>${ul(t.checks)}<div class="note">함께 나타난 숫자이며 원인을 확정한 것은 아닙니다.</div></div>`;
- h+=`<div class="panel"><h3>3. 이번 달 할 일 · 중요한 순 최대 3개</h3>${t.todo.map((x,i)=>`<div class="todo"><div class="n">${i+1}</div><div><div>${chip(x[0],'warn')} <b>${x[1]}</b></div><div class="w">근거: ${x[2]}</div></div></div>`).join('')}
+ h+=`<div class="panel"><h3>3. 이번 달 할 일 · 매출 기준 중요한 순 + 상권</h3>${t.todo.map((x,i)=>`<div class="todo"><div class="n">${i+1}</div><div><div>${chip(x[0],'warn')} <b>${x[1]}</b></div><div class="w">근거: ${x[2]}</div></div></div>`).join('')}${window.AREA?AREA.todoItems(G,t.todo.length):''}
  <div class="sec">다음 달에 확인할 숫자</div>${ul(t.next)}<div class="sec">주차별 상세</div><div class="tw"><table class="t"><thead><tr><th>주차</th><th>기간</th><th>매장매출</th><th>전년</th><th>전년비</th><th>주간 달성률</th></tr></thead><tbody>${wkRows(t.weeks)}</tbody></table></div></div>`;
  return h}
 function detailPanel(key){
@@ -273,7 +273,11 @@ async function gunzip(u8){
 async function loadPart(name){const r=await fetch(S.man.parts[name].f);if(!r.ok)throw new Error('자료 파일을 받지 못했습니다');
  const b=new Uint8Array(await r.arrayBuffer());const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},S.key,b.slice(12));
  return JSON.parse(new TextDecoder().decode(await gunzip(new Uint8Array(pt))))}
+// 상권 레이더(공개 d/area.json, 매주 일요일 갱신) — 받으면 암호화 자료의 S.D.area를 덮어쓰고, 실패하면 기존 자료 유지
+async function applyArea(p){try{const A=await p;if(!(A&&Array.isArray(A.clusters)&&A.clusters.length&&Array.isArray(A.grades)&&A.clusters.every(c=>c.id&&c.grade&&Array.isArray(c.stores)&&Array.isArray(c.act))))return;
+ S.D.area=A;S.areaLive=true;if(S.D.meta&&S.D.meta.note)S.D.meta.note=S.D.meta.note.replace(/상권=상권 레이더\(Notion\) [\d-]+ 기준/,'상권='+A.asof+' 기준')}catch(e){console.warn('area.json',e)}}
 async function unlock(pass){
+ const AP=fetch('d/area.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
  const mr=await fetch('manifest.json?v='+Date.now(),{cache:'no-store'});
  if(mr.ok){
   S.man=await mr.json();const te=new TextEncoder();
@@ -286,6 +290,7 @@ async function unlock(pass){
   const enc=await (await fetch('data.enc.json?v='+Date.now(),{cache:'no-store'})).json();
   S.D=await decrypt(enc,pass);S.ready=Promise.resolve();S.pending=0;
  }
+ await applyArea(AP);
  const h=new URLSearchParams(location.hash.slice(1));
  S.basis=BASES.includes(h.get('b'))?h.get('b'):'합계';
  S.period=S.D.meta.periods.includes(h.get('p'))?h.get('p'):S.D.meta.periods[0];
@@ -685,7 +690,7 @@ if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
  const GC=['#d93025','#e8833a','#2e9e55','#aab2c2'];
  function vArea(){const AR=S.D.area;if(!AR)return OLDDATA();const P=S.period,G=S.group,ms=MONTHS(),gi=c=>AR.grades.indexOf(c.grade);
   const mine=G==='대경지역'?null:CLof(G);const cnt={};AR.clusters.forEach(c=>cnt[c.grade]=(cnt[c.grade]||0)+1);
-  let h=`<div class="banner">📡 상권 내용은 <b>${AR.src}</b> 기준입니다 (${AR.cover}). 매출·입점객은 대시보드 실적 자료와 연결했습니다. <a href="${AR.url}" target="_blank" rel="noopener">상권 레이더 원문 열기 →</a></div>`;
+  let h=`<div class="banner">📡 상권 내용은 <b>${AR.src}</b> 기준입니다 (${AR.cover}). 매출·입점객은 대시보드 실적 자료와 연결했습니다. ${AR.url?`<a href="${AR.url}" target="_blank" rel="noopener">상권 레이더 원문 열기 →</a>`:''}</div>`;
   h+=`<div class="cards">${AR.grades.map((g,i)=>`<div class="card"><div class="t">${chipx(g,'gr'+i)}</div><div class="v">${cnt[g]||0}개</div><div class="s">${AR.clusters.filter(c=>c.grade===g).map(c=>c.name.split(' ')[0]+(c.name.split(' ')[1]&&c.name.split(' ')[1].length<6?' '+c.name.split(' ')[1]:'')).join(', ')||'-'}</div></div>`).join('')}</div>`;
   // 등급 추이
   h+=`<div class="panel"><h3>📈 상권 등급 추이 (주간 정기 점검 · ${AR.dates[0]} ~ ${AR.dates[AR.dates.length-1]})</h3><div class="tw"><table class="hm"><thead><tr><th>클러스터</th>${AR.dates.map(d=>`<th>${d.replace('-','/')}</th>`).join('')}<th>현재</th></tr></thead><tbody>`+
@@ -880,7 +885,7 @@ function vHome(){
   card('목표 달성률',fP(ach),gap==null?'목표 없음':gap>=0?`목표 초과 <b class="pos">+${fE(gap)}</b>`:`목표까지 <b class="neg">${fE(-gap)}</b> 부족`)+
   card('구매전환율 (매장)'+dqB(G,P,'입점객'),fP(cv),`전년 ${fP(pcv)} · ${cv!=null&&pcv!=null?fPP(cv-pcv):'-'}`)+
   card('객단가 (매장)',fN(at)+'원',`전년 ${fN(pat)} · ${fY(dv(at,pat))}`)+
-  (isR?'':card('지역 내 달성률 순위',(rk.findIndex(z=>z.s===G)+1||'-')+' / '+rk.length,'22개점 중'))+'</div>'+exBanner(G,P);
+  (isR?'':card('지역 내 달성률 순위',(rk.findIndex(z=>z.s===G)+1||'-')+' / '+rk.length,'22개점 중'))+'</div>'+exBanner(G,P)+(window.AREA?AREA.homeCard(G):'');
  // 요인 분해
  const d=drv(k);
  if(d){const mx=Math.max(...d.c.map(Math.abs))||1;const neg=d.c.map((v,i)=>[v,i]).sort((a,b)=>a[0]-b[0]);

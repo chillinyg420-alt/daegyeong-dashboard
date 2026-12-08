@@ -12,6 +12,11 @@ import raw, blocks, setup11, advnum, kpi11
 SP = blocks.SP
 N = 11
 D = json.load(open(SP + 'live_dash2.json', encoding='utf-8'))
+# 상권: 저장소의 공개 d/area.json(일요일 갱신)으로 예비본을 맞춘다 — 화면은 로그인 후 이 파일을 직접 받아 덮어씀
+import os
+_AREA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'd', 'area.json')
+if os.path.exists(_AREA):
+    D['area'] = json.load(open(_AREA, encoding='utf-8'))
 ST = D['meta']['stores']; G = ['대경지역'] + ST
 OY, NY = '누계(1-10월)', f'누계(1-{N}월)'
 MS = [f'{m}월' for m in range(1, N + 1)]
