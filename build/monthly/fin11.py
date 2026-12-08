@@ -6,6 +6,7 @@ import openpyxl
 from openpyxl.styles import Alignment
 import raw, blocks
 import kpi_onepage as KO
+import newform                      # 새 1쪽 A3 양식 엔진
 
 N = 11
 ST = blocks.STORES
@@ -16,8 +17,9 @@ D = json.load(open(blocks.SP + 'live_dash11t.json', encoding='utf-8'))
 A = D['adv']['months'][f'{N}월']
 P = raw.period(N)
 
-# 1) 매장 시트: 전년비 제외 + 총인원(계산) 재계산 후 다시 그림
+# 1) 매장 시트: 전년비 제외 반영 후 새 1쪽 A3 양식으로 재작성
 ex = {}
+_TSRC = newform.load_template_src()     # 새 양식 템플릿 1회 로드
 for s in ST:
     d = dd[s]
     cnt = [v for lab, v in d['basic'] if str(lab) in ('점장', '인턴', '단기사원') or str(lab).startswith(('매니저', '정규직('))]
@@ -25,9 +27,10 @@ for s in ST:
     if KO.apply_mask(d, s, MK):
         ex[s] = MK[1](s)
     idx = wf.sheetnames.index(s); tab = wf[s].sheet_properties.tabColor
-    wf.remove(wf[s]); ws = wf.create_sheet(s, idx)
+    wf.remove(wf[s])
+    ws = newform.clone_into(wf, _TSRC, s, idx)   # 새 양식 구조 복제
     if tab is not None: ws.sheet_properties.tabColor = tab
-    KO.build(ws, d)
+    newform.build(ws, d)                         # 데이터 주입
     print(s, d['_pct'], d.get('_yx_note', ''))
 
 # 2) 대경 요약
