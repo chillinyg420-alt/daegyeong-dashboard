@@ -245,3 +245,15 @@ dialog::backdrop{background:rgba(10,20,45,.45)}
 .sales-load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut);font-size:14px;pointer-events:none}
 body.in-sales{overflow:hidden}
 @media(max-width:1000px){.sales-wrap{left:0}}
+/* D-day 색: 촉박(연빨강) · 얼마 안 남음(연노랑) · 여유(하늘색) · 완료(초록) */
+.tag.r{background:#fde8e8;color:#c62828}.tag.y{background:#fff4cc;color:#946200}.tag.s{background:#e1f1fd;color:#1565a8}.tag.ok{background:var(--grnbg);color:var(--grn)}
+.dd{font-weight:800;font-size:12.5px;white-space:nowrap;color:var(--sub)}.dd.r{color:#d32f2f}.dd.y{color:#b07800}.dd.s{color:#1a73c0}.dd.ok{color:var(--grn)}.dd.g{color:var(--mut)}
+.item .ih .ihd{margin-left:auto;font-size:14px}.item .ih .ihd .dd{font-size:14px}
+.item h3 .tag{min-width:0;padding:2px 8px;font-size:12px;vertical-align:2px;margin-right:2px}
+.item.closed{background:#f7fbf8;border-color:#cfe9d8}.item.closed h3{color:var(--sub)}
+.todo li>.tag{min-width:64px}.todo .ts .dd{font-size:12px}
+.prog .pt .tag{min-width:0;padding:1px 7px;font-size:11.5px;margin-right:4px}.prog .pt .dd{margin-left:auto}
+.car .cc.s{border-top-color:#64b5f6}.car .cc.ok{border-top-color:#3fb36b}
+.tl .t .tag{min-width:0;padding:1px 6px;font-size:11px;vertical-align:1px}.tl .d .dd{font-size:12px}
+.legend .tag.s{background:#e1f1fd;color:#1565a8}
+.prog .pt .tag.r{color:#c62828}.prog .pt .tag.y{color:#946200}.prog .pt .tag.s{color:#1565a8}.prog .pt .tag.ok{color:var(--grn)}.prog .pt .tag.g{color:var(--sub)}
