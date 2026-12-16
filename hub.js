@@ -4,7 +4,7 @@
    - 동업계: 자료 있는 달끼리만 비교(수령 지연 대응), 자사 = 매장매출(offline) 기준 */
 (function(){
 if(typeof document==='undefined')return;
-const HUB_URL='';   // 종합 허브 주소가 생기면 입력 → 다른 메뉴가 그쪽으로 연결됨
+const HUB_URL='hub.html';   // 업무 허브(로그인 화면) — 다른 메뉴가 그쪽으로 연결됨
 
 // ── 아이콘(선 아이콘)
 const IC={

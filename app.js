@@ -308,9 +308,11 @@ function init(){
  const go=async()=>{$('#err').textContent='';$('#go').disabled=true;$('#go').textContent='여는 중…';const pw=$('#pw').value;
   try{await unlock(pw);if($('#remember')&&$('#remember').checked)lsSet('dg_pw',pw)}catch(e){console.error(e);$('#err').textContent='암호가 올바르지 않거나 자료를 읽지 못했습니다.'}
   finally{$('#go').disabled=false;$('#go').textContent='열기'}};
+ $('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()};
+ // 업무 허브에서 로그인하면 허브가 이 기기에 넣어 둔 열쇠로 바로 엽니다 (암호 입력 없음)
+ const hk=hubKey();if(hk){unlock(hk).catch(()=>{hubKeyDel();$('#err').textContent='허브 로그인 정보가 바뀌었습니다. 업무 허브에서 다시 로그인해 주세요.'});return}
  const saved=lsGet('dg_pw');if(saved){$('#pw').value=saved;if($('#remember'))$('#remember').checked=true;
   unlock(saved).catch(()=>{lsDel('dg_pw');$('#pw').value='';$('#err').textContent='저장된 암호가 바뀌었습니다. 새 암호를 입력해 주세요.'})}
- $('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()};
 }
 if(typeof document!=='undefined'){document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init()}
 if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
@@ -784,6 +786,8 @@ if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
+function hubKey(){try{return sessionStorage.getItem('dg_hub_key')||localStorage.getItem('dg_hub_key')}catch(e){return null}}
+function hubKeyDel(){try{sessionStorage.removeItem('dg_hub_key');localStorage.removeItem('dg_hub_key')}catch(e){}}
 function openPicker(first){
  const G=S.D.meta.groups,stores=G.filter(g=>g!=='대경지역'),my=lsGet('dg_store');
  const bySign={};stores.forEach(g=>{const k=g.split(' ')[0];(bySign[k]=bySign[k]||[]).push(g)});
@@ -838,7 +842,7 @@ function syncHome(){
   if(hb)hb.onclick=()=>{const my=lsGet('dg_store');if(my){S.group=my;render();window.scrollTo(0,0)}};
   if(sb)sb.onclick=()=>{lsSet('dg_store',S.group);syncHome();toast('🏠 내 매장: '+gname(S.group))};
   if(ch)ch.onclick=()=>openPicker(false);
-  if(lk)lk.onclick=()=>{lsDel('dg_pw');location.reload()};
+  if(lk)lk.onclick=()=>{lsDel('dg_pw');hubKeyDel();location.reload()};
   if(tt){window.addEventListener('scroll',()=>{tt.style.display=window.scrollY>600?'block':'none'},{passive:true});tt.onclick=()=>window.scrollTo({top:0,behavior:'smooth'})}};
  if(document.readyState!=='loading')setup();else document.addEventListener('DOMContentLoaded',setup);
 })();
