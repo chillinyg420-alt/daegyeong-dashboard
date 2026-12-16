@@ -304,16 +304,19 @@ async function unlock(pass){
 function showQA(){const q=S.D.meta.qa,dq=S.D.meta.dq||[];const w=document.createElement('div');w.className='qamask';
  w.innerHTML=`<div class="qapop"><h3>자료 점검 결과 <small>${q.at} · ${q.pass}/${q.total} 통과</small></h3><p class="note">매월 갱신 때 아래 대사(같은 숫자가 탭마다 같은지)를 자동으로 확인하고, 하나라도 틀리면 자료를 올리지 않습니다.</p><table class="t"><tbody>${q.items.map(r=>`<tr><td style="width:28px">${r[2]?'<span class="ok">✔</span>':'<span class="ng">✖</span>'}</td><td style="text-align:left;white-space:normal">${r[0]}. ${r[1]}${r[2]?'':` <small>(${r[3]}건)</small>`}</td></tr>`).join('')}</tbody></table>${dq.length?`<h4>이상치 ${dq.length}건 <small>(계산은 하되 화면에 ⚠ 표시)</small></h4><ul>${dq.map(x=>`<li>${x[0]} ${x[1]} · ${x[3]}</li>`).join('')}</ul>`:''}<p class="note">재고통합 집계 매장(판매상세 기준): ${(S.D.meta.intCov||[]).length}/22개점</p><button class="qclose">닫기</button></div>`;
  w.onclick=e=>{if(e.target===w||e.target.classList.contains('qclose'))w.remove()};document.body.appendChild(w)}
+const EMB=typeof location!=='undefined'&&/[?&]embed=1/.test(location.search)&&window.parent!==window;   // 업무 허브 안에 들어가 있는지
 function init(){
  const go=async()=>{$('#err').textContent='';$('#go').disabled=true;$('#go').textContent='여는 중…';const pw=$('#pw').value;
   try{await unlock(pw);if($('#remember')&&$('#remember').checked)lsSet('dg_pw',pw)}catch(e){console.error(e);$('#err').textContent='암호가 올바르지 않거나 자료를 읽지 못했습니다.'}
   finally{$('#go').disabled=false;$('#go').textContent='열기'}};
  $('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()};
+ // 매출 화면은 업무 허브 안에 넣어서 보여 줌(?embed=1). 따로 열면 허브로 보냄. 예전 공용 암호 화면은 ?gate=1 로만
+ const oldGate=/[?&]gate=1/.test(location.search);
+ if(!EMB&&!oldGate){toHub();return}
  // 업무 허브에서 로그인하면 허브가 이 기기에 넣어 둔 열쇠로 바로 엽니다 (암호 입력 없음)
  const hk=hubKey();if(hk){unlock(hk).catch(()=>{hubKeyDel();$('#err').textContent='허브 로그인으로 열지 못했습니다. 지역장에게 알려 주세요. (임시로 공용 암호를 넣으면 열립니다)'});return}
- // 허브 로그인 하나로 통합: 허브 열쇠가 없으면 허브 로그인으로 보냄 (예전 공용 암호 화면은 ?gate=1 로만)
- const oldGate=/[?&]gate=1/.test(location.search);
- const saved=lsGet('dg_pw');if(!saved&&!oldGate){toHub();return}if(saved){$('#pw').value=saved;if($('#remember'))$('#remember').checked=true;
+ if(EMB){toHub();return}
+ const saved=lsGet('dg_pw');if(saved){$('#pw').value=saved;if($('#remember'))$('#remember').checked=true;
   unlock(saved).catch(()=>{lsDel('dg_pw');$('#pw').value='';$('#err').textContent='저장된 암호가 바뀌었습니다. 새 암호를 입력해 주세요.'})}
 }
 if(typeof document!=='undefined'){document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init()}
@@ -789,7 +792,7 @@ function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
 function hubKey(){try{const g=k=>sessionStorage.getItem(k)||localStorage.getItem(k),e=+g('dg_hub_exp');if(e&&Date.now()>e){hubKeyDel();return null}return g('dg_hub_key')}catch(e){return null}}
-function toHub(){location.replace('hub.html#sales')}   // 허브 로그인 화면으로 (로그인하면 바로 돌아옴)
+function toHub(){if(EMB){try{parent.postMessage({dg:'login'},location.origin)}catch(e){}return}location.replace('hub.html#sales')}   // 허브 로그인 화면으로 (로그인하면 허브 안에서 바로 열림)
 function hubKeyDel(){try{['dg_hub_key','dg_hub_exp'].forEach(k=>{sessionStorage.removeItem(k);localStorage.removeItem(k)})}catch(e){}}
 function openPicker(first){
  const G=S.D.meta.groups,stores=G.filter(g=>g!=='대경지역'),my=lsGet('dg_store');

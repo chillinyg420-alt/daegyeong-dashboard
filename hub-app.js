@@ -5,7 +5,7 @@
   'use strict';
   var CFG = window.HUB_CONFIG || {};
   var K_TOK = 'dg_hub_tok', K_KEY = 'dg_hub_key', K_REM = 'dg_hub_rem', K_EXP = 'dg_hub_exp';
-  var SALES_URL = 'index.html';
+  var SALES_URL = 'index.html', EMBED_URL = 'index.html?embed=1';   // 매출 화면은 허브 안에 넣어서 보여 줌
 
   /* ---------- 아이콘(매출 대시보드와 같은 선 아이콘) ---------- */
   var IC = {
@@ -189,6 +189,7 @@
   function changePw() { closeDlg(); st.lastPw = ''; openChange(false); }
   function logout() {
     if (!confirm('로그아웃할까요? 이 기기에 저장된 로그인 정보와 매출 대시보드 열쇠를 지웁니다.')) return;
+    var sw = $('#salesWrap'); if (sw) sw.remove(); salesFrame = null; salesBad = false; document.body.classList.remove('in-sales'); $('#page').hidden = false;
     closeDlg(); clearAll(); st = { idToken: '', who: null, me: null, home: null, page: 'home', lastPw: '', tab: 'now', kind: 'all' };
     if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
     toLogin();
@@ -203,7 +204,6 @@
       h.items = h.items || []; h.notices = h.notices || []; h.menus = h.menus || []; st.home = h; st.me = st.me || { account: h.account, role: h.role };
       if (k.ok) {   // 매출 대시보드가 따로 로그인 없이 열리도록 이 기기에만 보관 (허브 로그인과 같은 기간만 유효)
         save(K_KEY, k.key); save(K_EXP, String(Date.now() + (remembered() ? 30 * 864e5 : 12 * 36e5)));
-        if (location.hash === '#sales') { location.replace(SALES_URL); return; }   // 대시보드에서 로그인하러 온 경우 바로 돌려보냄
       } else if (k.code !== 'AUTH') note = '매출 대시보드 열쇠를 받지 못했습니다. ' + (k.err || '') + ' 지역장에게 알려 주세요.';
       show('#v-app'); drawShell();
       go(fromHash());
@@ -288,12 +288,11 @@
     $('#tbDate').textContent = h.today.slice(5).replace('-', '월 ') + '일 (' + h.weekday + ') 기준';
     $('#sbnav').innerHTML = menus().map(function (m) {
       var c = m[0] === 'sched' && n ? '<span class="cnt">' + n + '</span>' : '';
-      return m[0] === 'sales' ? '<a class="sb-i" href="' + SALES_URL + '">' + ico(m[2]) + '<span>' + m[1] + '</span></a>'
-        : '<button class="sb-i" data-p="' + m[0] + '">' + ico(m[2]) + '<span>' + m[1] + '</span>' + c + '</button>';
+      return '<button class="sb-i" data-p="' + m[0] + '">' + ico(m[2]) + '<span>' + m[1] + '</span>' + c + '</button>';
     }).join('');
     $('#mbar').innerHTML = '<button class="mb-i" data-p="home">' + ico('home') + '<span>홈</span></button>' +
       '<button class="mb-i" data-p="sched">' + ico('cal') + '<span>일정·취합</span>' + (n ? '<span class="cnt">' + n + '</span>' : '') + '</button>' +
-      '<a class="mb-i" href="' + SALES_URL + '">' + ico('chart') + '<span>매출</span></a>' +
+      '<button class="mb-i" data-p="sales">' + ico('chart') + '<span>매출</span></button>' +
       (safeUrl(h.folder) ? '<a class="mb-i" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer">' + ico('folder') + '<span>업무 폴더</span></a>' : '') +
       '<button class="mb-i" data-act="more">' + ico('menu') + '<span>전체 메뉴</span></button>';
     var bn = $('#bellN'); bn.hidden = !al.length; bn.textContent = al.length;
@@ -374,7 +373,7 @@
         e.preventDefault(); e.stopPropagation();
         var o = out[+a.dataset.i]; box.hidden = true; $('#sq').value = ''; $('#tbSearch').classList.remove('open');
         if (o.item) focusItem(o.item);
-        else if (o.url) { if (o.url === SALES_URL) location.href = o.url; else window.open(o.url, '_blank', 'noopener'); }
+        else if (o.url) { if (o.url === SALES_URL) go('sales'); else window.open(o.url, '_blank', 'noopener'); }
         else go(o.p);
       };
     });
@@ -383,9 +382,47 @@
   function go(p, keepScroll) {
     st.page = p; if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
     markNav();
-    if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'acct') drawAcct(); else drawMenu(p);
+    salesShow(p === 'sales');
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'acct') drawAcct(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
+  /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
+  var salesFrame = null, salesBad = false;
+  function salesFit() {
+    var w = $('#salesWrap'); if (!w || w.hidden) return;
+    var tb = document.querySelector('.topbar'), mb = $('#mbar');
+    w.style.top = (tb ? Math.round(tb.getBoundingClientRect().bottom) : 0) + 'px';
+    w.style.bottom = (mb && getComputedStyle(mb).display !== 'none' ? mb.offsetHeight : 0) + 'px';
+  }
+  function salesShow(on) {
+    var w = $('#salesWrap'), pg = $('#page');
+    if (!on || salesBad || !load(K_KEY)) { if (w) w.hidden = true; pg.hidden = false; document.body.classList.remove('in-sales'); return; }
+    if (!w) {
+      w = document.createElement('div'); w.id = 'salesWrap'; w.className = 'sales-wrap';
+      w.innerHTML = '<div class="sales-load" id="salesLoad"><div class="spin"></div>매출 자료 여는 중…</div>';
+      salesFrame = document.createElement('iframe'); salesFrame.title = '매출·실적'; salesFrame.src = EMBED_URL;
+      salesFrame.onload = function () { var l = $('#salesLoad'); if (l) l.remove(); };
+      w.appendChild(salesFrame); document.querySelector('.hw').appendChild(w);
+    }
+    w.hidden = false; pg.hidden = true; document.body.classList.add('in-sales'); salesFit();
+  }
+  function drawSales() {
+    if (!salesBad && load(K_KEY)) return;
+    $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>매출·실적</div><h1>매출·실적</h1></div></div>' +
+      '<div class="card"><div class="empty"><b>매출 자료를 열지 못했습니다</b><br>허브 로그인으로 받은 열쇠가 없거나 맞지 않습니다. 로그아웃했다가 다시 로그인해 보시고, 그래도 안 되면 지역장에게 알려 주세요.' +
+      '<div style="margin-top:12px"><button class="btn" data-act="out">다시 로그인하기</button></div></div></div>';
+    bindActs($('#page'));
+  }
+  window.addEventListener('resize', salesFit);
+  window.addEventListener('message', function (e) {   // 매출 화면이 "열쇠가 없거나 틀림"을 알려 올 때
+    if (e.origin !== location.origin || !e.data || e.data.dg !== 'login') return;
+    salesBad = true; if (st.page === 'sales') go('sales');
+  });
+  document.addEventListener('click', function (e) {   // 허브 곳곳의 "매출 대시보드" 바로가기도 허브 안에서 열기
+    var a = e.target.closest && e.target.closest('a[href="' + SALES_URL + '"]');
+    if (!a || $('#v-app').hidden) return; e.preventDefault(); go('sales');
+  });
+
   function focusItem(id) {
     var it = st.home.items.filter(function (x) { return x.id === id; })[0]; if (!it) return;
     st.tab = phase(it); st.kind = 'all'; go('sched');
@@ -489,7 +526,7 @@
 
     /* 6) 빠른 실행 */
     var quick = [];
-    quick.push('<a class="qa" href="' + SALES_URL + '"><span class="ki t-p">' + ico('chart') + '</span>매출 대시보드<small>암호 없이 바로 열림</small></a>');
+    quick.push('<a class="qa" href="' + SALES_URL + '"><span class="ki t-p">' + ico('chart') + '</span>매출 대시보드<small>허브 안에서 바로 보기</small></a>');
     if (safeUrl(h.folder)) quick.push('<a class="qa" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-y">' + ico('folder') + '</span>업무 메인 폴더<small>가이드·양식·자료</small></a>');
     if (A) quick.push('<button class="qa" data-act="new"><span class="ki t-b">' + ico('plus') + '</span>새 일정·취합<small>일정 등록, 매장 취합</small></button>');
     quick.push('<button class="qa" data-goto="sched"><span class="ki t-g">' + ico('cal') + '</span>일정·취합 보기<small>' + (A ? '제출 현황 확인' : '내 할 일 처리') + '</small></button>');
