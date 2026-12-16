@@ -913,7 +913,7 @@ function vHome(){
  }
  // 동업계
  const pg=isR?Object.keys(S.D.peer||{}):[G];const pr=[];pg.forEach(g=>peerRows(g,P).forEach(r=>pr.push([g,r])));
- if(pr.length)h+=`<div class="panel"><h3>🏪 동업계 대비 · 매장매출 전년비 · ${plabel(P)}</h3><div class="tw"><table class="t"><thead><tr>${isR?'<th>매장</th>':''}<th>동업계</th><th>자사 전년비</th><th>동업계 전년비</th><th>차이</th><th>동업계 규모(자사=100)</th></tr></thead><tbody>`+
+ if(window.peerCard)h+=window.peerCard(G,P,isR);else if(pr.length)h+=`<div class="panel"><h3>🏪 동업계 대비 · 매장매출 전년비 · ${plabel(P)}</h3><div class="tw"><table class="t"><thead><tr>${isR?'<th>매장</th>':''}<th>동업계</th><th>자사 전년비</th><th>동업계 전년비</th><th>차이</th><th>동업계 규모(자사=100)</th></tr></thead><tbody>`+
   pr.map(([g,r])=>`<tr${isR?` class="clk" data-g="${g}"`:''}>${isR?`<td>${g}</td>`:''}<td>${r.n}</td><td>${fY(r.a)}</td><td>${fY(r.b)}</td><td>${r.gap==null?'-':`<span class="${r.gap<0?'neg':'pos'}">${r.gap>=0?'+':''}${(r.gap*100).toFixed(1)}%p</span>`}</td><td>${r.share==null?'-':Math.round(r.share*100)}</td></tr>`).join('')+
   `</tbody></table></div><div class="note">※ 동업계 매출 자료가 있는 매장·월만 비교(같은 달끼리). 차이가 +면 자사가 동업계보다 잘한 것.</div></div>`;
  const pm=promoOf(G);
