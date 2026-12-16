@@ -310,8 +310,10 @@ function init(){
   finally{$('#go').disabled=false;$('#go').textContent='열기'}};
  $('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()};
  // 업무 허브에서 로그인하면 허브가 이 기기에 넣어 둔 열쇠로 바로 엽니다 (암호 입력 없음)
- const hk=hubKey();if(hk){unlock(hk).catch(()=>{hubKeyDel();$('#err').textContent='허브 로그인 정보가 바뀌었습니다. 업무 허브에서 다시 로그인해 주세요.'});return}
- const saved=lsGet('dg_pw');if(saved){$('#pw').value=saved;if($('#remember'))$('#remember').checked=true;
+ const hk=hubKey();if(hk){unlock(hk).catch(()=>{hubKeyDel();$('#err').textContent='허브 로그인으로 열지 못했습니다. 지역장에게 알려 주세요. (임시로 공용 암호를 넣으면 열립니다)'});return}
+ // 허브 로그인 하나로 통합: 허브 열쇠가 없으면 허브 로그인으로 보냄 (예전 공용 암호 화면은 ?gate=1 로만)
+ const oldGate=/[?&]gate=1/.test(location.search);
+ const saved=lsGet('dg_pw');if(!saved&&!oldGate){toHub();return}if(saved){$('#pw').value=saved;if($('#remember'))$('#remember').checked=true;
   unlock(saved).catch(()=>{lsDel('dg_pw');$('#pw').value='';$('#err').textContent='저장된 암호가 바뀌었습니다. 새 암호를 입력해 주세요.'})}
 }
 if(typeof document!=='undefined'){document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init()}
@@ -786,8 +788,9 @@ if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
-function hubKey(){try{return sessionStorage.getItem('dg_hub_key')||localStorage.getItem('dg_hub_key')}catch(e){return null}}
-function hubKeyDel(){try{sessionStorage.removeItem('dg_hub_key');localStorage.removeItem('dg_hub_key')}catch(e){}}
+function hubKey(){try{const g=k=>sessionStorage.getItem(k)||localStorage.getItem(k),e=+g('dg_hub_exp');if(e&&Date.now()>e){hubKeyDel();return null}return g('dg_hub_key')}catch(e){return null}}
+function toHub(){location.replace('hub.html#sales')}   // 허브 로그인 화면으로 (로그인하면 바로 돌아옴)
+function hubKeyDel(){try{['dg_hub_key','dg_hub_exp'].forEach(k=>{sessionStorage.removeItem(k);localStorage.removeItem(k)})}catch(e){}}
 function openPicker(first){
  const G=S.D.meta.groups,stores=G.filter(g=>g!=='대경지역'),my=lsGet('dg_store');
  const bySign={};stores.forEach(g=>{const k=g.split(' ')[0];(bySign[k]=bySign[k]||[]).push(g)});
@@ -842,7 +845,7 @@ function syncHome(){
   if(hb)hb.onclick=()=>{const my=lsGet('dg_store');if(my){S.group=my;render();window.scrollTo(0,0)}};
   if(sb)sb.onclick=()=>{lsSet('dg_store',S.group);syncHome();toast('🏠 내 매장: '+gname(S.group))};
   if(ch)ch.onclick=()=>openPicker(false);
-  if(lk)lk.onclick=()=>{lsDel('dg_pw');hubKeyDel();location.reload()};
+  if(lk)lk.onclick=()=>{if(!confirm('로그아웃할까요? 업무 허브와 매출 대시보드 모두에서 로그아웃됩니다.'))return;lsDel('dg_pw');hubKeyDel();try{['dg_hub_tok','dg_hub_rem'].forEach(k=>{sessionStorage.removeItem(k);localStorage.removeItem(k)})}catch(e){}location.href='hub.html'};
   if(tt){window.addEventListener('scroll',()=>{tt.style.display=window.scrollY>600?'block':'none'},{passive:true});tt.onclick=()=>window.scrollTo({top:0,behavior:'smooth'})}};
  if(document.readyState!=='loading')setup();else document.addEventListener('DOMContentLoaded',setup);
 })();

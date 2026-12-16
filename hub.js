@@ -34,7 +34,7 @@ NAV.splice(actI<0?NAV.length:actI,0,['peer','⑤ 동업계',['peer']]);
 NAV.forEach(n=>{if(n[0]==='act')n[1]='⑥ 할 일'});
 SUBN.peer='동업계 비교';TABS.push(['peer','동업계 비교']);NEED.peer=[];
 const SHORT={res:'결과',why:'원인',st:'매장',prd:'상품·재고',peer:'동업계',act:'할 일'};
-const HUBM=[['home','home','홈'],['sales','chart','매출·실적'],['hr','people','인사·근태'],['stock','box','재고·상품'],['ops','store','매장 운영'],['week','cal','주간·일정'],['lib','file','자료실'],['ai','spark','AI 업무 도우미']];
+const HUBM=[['home','home','홈'],['sales','chart','매출·실적'],['hr','people','인사·근태'],['stock','box','재고·상품'],['ops','store','매장 운영'],['week','cal','일정·취합'],['ai','spark','AI 업무 도우미']];
 const curGrp=()=>NAV.find(g=>g[2].includes(S.tab))||NAV[0];
 const plain=t=>t.replace(/^[①-⑳]\s*/,'');
 
