@@ -216,8 +216,15 @@ document.addEventListener('click',e=>{
 },true);
 // 아래로 내리면 필터를 '구분' 한 줄로 접음 (화면을 넓게) · 요약 단추를 누르면 펼침
 let miniOff=false;
-window.addEventListener('scroll',()=>{const c=document.querySelector('.hc .ctrl');if(!c)return;if(window.scrollY<120)miniOff=false;c.classList.toggle('mini',!miniOff&&window.scrollY>260)},{passive:true});
-document.addEventListener('click',e=>{if(e.target.id==='miniSum'){miniOff=true;const c=document.querySelector('.hc .ctrl');if(c)c.classList.remove('mini')}});
+// 접힘·펼침에 여유 구간을 둬서(260px 넘으면 접고 100px 안쪽에서만 펼침) 경계에서 깜빡이지 않게 함.
+// 브라우저의 '스크롤 위치 자동 보정'도 끔 — 필터 높이가 바뀔 때 위치를 고치면서 접힘↔펼침이 반복되던 원인
+document.documentElement.style.overflowAnchor='none';
+let miniOn=false,miniTick=false;
+window.addEventListener('scroll',()=>{if(miniTick)return;miniTick=true;requestAnimationFrame(()=>{miniTick=false;
+ const c=document.querySelector('.hc .ctrl');if(!c)return;const y=window.scrollY;
+ if(y<100){miniOff=false;if(miniOn){miniOn=false;c.classList.remove('mini')}}
+ else if(y>260&&!miniOn&&!miniOff){miniOn=true;c.classList.add('mini')}})},{passive:true});
+document.addEventListener('click',e=>{if(e.target.id==='miniSum'){miniOff=true;miniOn=false;const c=document.querySelector('.hc .ctrl');if(c)c.classList.remove('mini')}});
 document.addEventListener('change',e=>{if(e.target.id==='wsel'){S.wk=+e.target.value;render()}});
 document.addEventListener('keydown',e=>{if(S.tab!=='wk'||!S.D||/input|select|textarea/i.test((e.target.tagName||'')))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){S.wk=Math.min(last(),Math.max(0,curW()+(e.key==='ArrowLeft'?-1:1)));render()}});
