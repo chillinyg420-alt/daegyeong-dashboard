@@ -36,7 +36,9 @@
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     send: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
-    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    clip: '<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.3-8.3a3.3 3.3 0 0 1 4.7 4.7l-8.2 8.2a1.6 1.6 0 0 1-2.3-2.3l7.4-7.4"/>',
+    img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'
   };
   function ico(k, cls) { return '<svg class="svi ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (IC[k] || '') + '</svg>'; }
 
@@ -44,6 +46,7 @@
   var MENUS = [
     ['home', '홈', 'home'],
     ['sched', '일정·취합', 'cal', 0, 'g1', '일정 확인과 매장 취합을 한곳에서'],
+    ['shift', '근무현황', 'people', 0, 'g7', '점장 근무와 매장 근무 인원'],
     ['sales', '매출·실적', 'chart', 0, 'g2', '매출 대시보드와 실적 자료'],
     ['hr', '인사·근태', 'people', 0, 'g3', '인원·평가·인사 업무'],
     ['stock', '재고·상품', 'box', 0, 'g4', '재고와 상품 업무'],
@@ -391,7 +394,7 @@
     st.page = p; if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'acct') drawAcct(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -546,7 +549,7 @@
     var noticeCard = drawNoticeCard();
 
     var hubs = menus().filter(function (m) { return m[0] !== 'home'; }).map(function (m) {
-      var cnt = m[0] === 'sched' ? (A ? '진행 중 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') : m[0] === 'acct' ? '발급·초기화' : '도구 ' + h.menus.filter(function (x) { return x.menu === m[0]; }).length + '개';
+      var cnt = m[0] === 'sched' ? (A ? '진행 중 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') : m[0] === 'acct' ? '발급·초기화' : m[0] === 'shift' ? (A ? '주간표·확인' : '이번 주 적기') : '도구 ' + h.menus.filter(function (x) { return x.menu === m[0]; }).length + '개';
       var inner = ico(m[2]) + '<div><b>' + m[1] + '</b><br><span>' + esc(m[5]) + ' · ' + cnt + '</span></div>';
       return m[0] === 'sales' ? '<a class="hubc ' + m[4] + '" href="' + SALES_URL + '">' + inner + '</a>' : '<button class="hubc ' + m[4] + '" data-goto="' + m[0] + '">' + inner + '</button>';
     }).join('');
@@ -554,19 +557,19 @@
     var legend = '<span class="legend"><span class="tag r">~D-2</span><span class="tag y">D-3~7</span><span class="tag s">D-8~</span><span class="tag ok">✓ 완료</span></span>';
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈</div><h1>' + esc(hello) + '</h1><p>' + md(h.today) + ' · 오늘 마감 ' + todayN + '건 · ' + (A ? '진행 중 취합 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') + '</p></div>' +
-      (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al +
+      (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + noticeCard +
       '<div class="grid">' + kpis +
       '<section class="card c7 span2"><h2>' + ico('list') + '오늘의 업무 ' + legend + '<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
       '<section class="card c5">' + '<h2>' + ico('target') + (A ? '제출 달성률' : '내 완료율') + '</h2>' + gaugeCard + '</section>' +
       '<section class="card c5">' + flowCard + '</section>' +
+      shiftCardHtml() +
       '<section class="card c12"><h2>' + ico('cal') + '다가오는 일정·취합 <span class="mut sm" style="font-weight:600">2주</span><button class="link" data-goto="sched">일정·취합 ›</button></h2>' + carHtml + '</section>' +
-      '<section class="card c7"><h2>' + ico('send') + '빠른 업무 실행</h2><div class="quick">' + quick.join('') + '</div></section>' +
-      noticeCard +
+      '<section class="card c12"><h2>' + ico('send') + '빠른 업무 실행</h2><div class="quick">' + quick.join('') + '</div></section>' +
       '<section class="card c12"><h2>' + ico('box') + '업무 허브</h2><div class="hubs">' + hubs + '</div></section>' +
       '</div>';
     var nb = $('#nmoreBtn'); if (nb) nb.onclick = function (e) { e.stopPropagation(); var box = $('#nstack'); box.classList.toggle('open'); nb.textContent = box.classList.contains('open') ? '접기' : '+' + (urgent.length - 1) + '건 더'; };
     $$('#page [data-car]').forEach(function (b) { b.onclick = function () { var t = $('#carT'); t.scrollBy({ left: +b.dataset.car * (t.clientWidth * 0.8), behavior: 'smooth' }); }; });
-    bindPage(); bindNotices();
+    bindPage(); bindNotices(); loadShiftCard();
   }
 
   /* ---------- 공지사항: 홈 카드, 누르면 펼침 ---------- */
@@ -580,24 +583,29 @@
       return '<span class="mut sm">' + esc(n.date) + (A && n.target && n.target !== '전체' ? ' · ' + esc(n.targets && n.targets.length ? n.targets.length + '곳' : n.target) : '') + (A && n.pub === false ? ' · 비공개' : '') + '</span>' +
         (A && n.id ? '<span class="nrd">읽음 ' + n.readN + '/' + n.total + '</span>' : '') + (!A && n.id && !n.read ? '<i class="ndot" title="안 읽음"></i>' : '');
     };
+    if (!open) {   // 접힌 상태: 급한 알림 아래 한 줄 띠
+      var top = list.filter(function (n) { return n.important && (A || !n.read); })[0] || list.filter(function (n) { return !A && n.id && !n.read; })[0] || list[0];
+      return '<section class="nband' + (unread ? ' un' : '') + '" id="noticeCard"><div class="nbm"' + (list.length ? ' data-ntoggle role="button" tabindex="0"' : '') + '>' +
+        '<span class="nbi">' + ico('bell') + '<b>공지</b></span>' + (unread ? '<span class="nnew">새 글 ' + unread + '</span>' : '') +
+        (top ? (top.important ? '<span class="tag r">중요</span>' : '') + '<span class="nbt">' + esc(top.title) + '</span>' + (top.files && top.files.length ? '<span class="nbf" title="첨부 ' + top.files.length + '개">' + ico('clip') + '</span>' : '') + '<span class="nbd">' + esc(top.date) + '</span>' + (A && top.id ? '<span class="nrd">읽음 ' + top.readN + '/' + top.total + '</span>' : '') +
+          (list.length > 1 ? '<span class="nbc">외 ' + (list.length - 1) + '건</span>' : '') : '<span class="nbt mut">새 공지가 없습니다.</span>') + '</div>' +
+        (A ? '<button class="btn sm pri" data-nnew>' + ico('plus') + '쓰기</button>' : '') +
+        (list.length ? '<button class="btn sm" data-ntoggle>펼치기 ▼</button>' : '') + '</section>';
+    }
     var body;
     if (!list.length) body = '<p class="empty">새 공지가 없습니다.' + (A ? '<br><br><button class="btn pri" data-nnew>' + ico('plus') + '첫 공지 쓰기</button>' : '') + '</p>';
-    else if (!open) {
-      body = '<div class="nlist" data-ntoggle role="button">' + list.slice(0, 4).map(function (n) {
-        return '<div class="nrow' + (!A && n.id && !n.read ? ' unread' : '') + '">' + (n.important ? '<span class="tag r">중요</span>' : '') + '<b>' + esc(n.title) + '</b>' + meta(n) + '</div>';
-      }).join('') + (list.length > 4 ? '<div class="nmore2">+ ' + (list.length - 4) + '건 더 · 눌러서 펼치기</div>' : '<div class="nmore2">눌러서 내용 보기</div>') + '</div>';
-    } else {
+    else {
       body = '<div class="nacc">' + list.map(function (n) {
         var on = st.nItem === n.id;
         return '<div class="nit' + (on ? ' on' : '') + (!A && n.id && !n.read ? ' unread' : '') + '" data-nid="' + esc(n.id || '') + '">' +
-          '<button class="nh" data-nopen="' + esc(n.id || '') + '">' + (n.important ? '<span class="tag r">중요</span>' : '') + '<b>' + esc(n.title) + '</b>' + meta(n) + '<span class="nar">' + (on ? '▲' : '▼') + '</span></button>' +
-          '<div class="nb"' + (on ? '' : ' hidden') + '>' + (n.body ? '<p>' + esc(n.body) + '</p>' : '<p class="mut">내용 없음</p>') +
+          '<button class="nh" data-nopen="' + esc(n.id || '') + '">' + (n.important ? '<span class="tag r">중요</span>' : '') + '<b>' + esc(n.title) + '</b>' + (n.files && n.files.length ? '<span class="nclip" title="첨부 ' + n.files.length + '개">' + ico('clip') + n.files.length + '</span>' : '') + meta(n) + '<span class="nar">' + (on ? '▲' : '▼') + '</span></button>' +
+          '<div class="nb"' + (on ? '' : ' hidden') + '>' + (n.body ? '<p>' + esc(n.body) + '</p>' : (n.files && n.files.length ? '' : '<p class="mut">내용 없음</p>')) + attHtml(n) +
           '<div class="ia">' + (safeUrl(n.link) ? '<a class="btn sm pri" href="' + esc(n.link) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '링크 열기</a>' : '') +
           (A && n.id ? '<button class="btn sm" data-nreads="' + esc(n.id) + '">' + ico('list') + '읽음 현황 ' + n.readN + '/' + n.total + '</button><button class="btn sm" data-nedit="' + esc(n.id) + '">' + ico('edit') + '수정</button><button class="btn sm warn" data-ndel="' + esc(n.id) + '">' + ico('trash') + '삭제</button>' : '') +
           '</div></div></div>';
       }).join('') + '</div>';
     }
-    return '<section class="card ' + (open ? 'c12' : 'c5') + ' ncard" id="noticeCard">' + head + body + '</section>';
+    return '<section class="card ncard nopen" id="noticeCard">' + head + body + '</section>';
   }
   function findN(id) { return st.home.notices.filter(function (x) { return x.id === id; })[0]; }
   function bindNotices() {
@@ -610,6 +618,7 @@
         box.classList.toggle('on', on); nb.hidden = !on; b.querySelector('.nar').textContent = on ? '▲' : '▼';
         st.nItem = on ? b.dataset.nopen : null;
         var n = findN(b.dataset.nopen);
+        if (on) loadAtt(box, n);
         if (on && n && !isAdmin() && !n.read) {
           n.read = true; box.classList.remove('unread'); var d = box.querySelector('.ndot'); if (d) d.remove();
           var badge = C.querySelector('.nnew'), left = st.home.notices.filter(function (x) { return x.id && !x.read; }).length;
@@ -621,6 +630,79 @@
     C.querySelectorAll('[data-nedit]').forEach(function (b) { b.onclick = function () { editNotice(findN(b.dataset.nedit)); }; });
     C.querySelectorAll('[data-ndel]').forEach(function (b) { b.onclick = function () { delNotice(findN(b.dataset.ndel)); }; });
     C.querySelectorAll('[data-nreads]').forEach(function (b) { b.onclick = function () { noticeReads(b.dataset.nreads); }; });
+    C.querySelectorAll('.nit.on').forEach(function (box) { loadAtt(box, findN(box.dataset.nid)); });
+  }
+
+  /* ---------- 공지 첨부: 사진은 펼치면 바로 보이고, 파일은 받기 ---------- */
+  var SHOW_IMG = /^image\/(jpeg|png|gif|webp)$/;
+  function fsize(b) { b = +b || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB'; }
+  function attHtml(n) {
+    var f = (n && n.files) || []; if (!f.length) return '';
+    var imgs = f.filter(function (x) { return SHOW_IMG.test(x.mime); }), docs = f.filter(function (x) { return !SHOW_IMG.test(x.mime); });
+    return '<div class="natt">' +
+      (imgs.length ? '<div class="nimgs">' + imgs.map(function (x) { return '<button class="nimg" data-fimg="' + esc(x.id) + '" title="' + esc(x.name) + ' · 크게 보기"><span class="mut sm">사진 불러오는 중…</span></button>'; }).join('') + '</div>' : '') +
+      (docs.length ? '<div class="nfiles">' + docs.map(function (x) { return '<button class="nfile" data-fget="' + esc(x.id) + '">' + ico('file') + '<span class="nfn">' + esc(x.name) + '</span><span class="mut sm">' + fsize(x.size) + '</span><span class="nfd">' + ico('down') + '받기</span></button>'; }).join('') + '</div>' : '') +
+      '</div>';
+  }
+  function getFile(nid, fid) {
+    var k = nid + '|' + fid, fc = st.fcache || (st.fcache = {});
+    if (!fc[k]) fc[k] = api('noticeFile', { id: nid, file: fid }).then(function (r) { if (!r.ok) delete fc[k]; return r; });
+    return fc[k];
+  }
+  function loadAtt(box, n) {
+    if (!box || !n || !n.files || !n.files.length) return;
+    box.querySelectorAll('[data-fimg]').forEach(function (b) {
+      if (b.dataset.done) return; b.dataset.done = '1';
+      getFile(n.id, b.dataset.fimg).then(function (r) {
+        if (!r.ok) { b.innerHTML = '<span class="err sm">' + esc(r.code === 'AUTH' ? '' : oldServer(r)) + '</span>'; delete b.dataset.done; return; }
+        if (!SHOW_IMG.test(r.mime)) { b.innerHTML = '<span class="mut sm">' + esc(r.name) + '</span>'; return; }
+        var src = 'data:' + r.mime + ';base64,' + r.data;
+        b.innerHTML = '<img alt="' + esc(r.name) + '" src="' + src + '">';
+        b.onclick = function () { openDlg(r.name, '<div class="nbig"><img alt="' + esc(r.name) + '" src="' + src + '"></div>', '<button class="btn" data-close>닫기</button><button class="btn pri" id="fSave">' + ico('down') + '저장</button>'); $('#fSave').onclick = function () { saveBlob(r); }; };
+      });
+    });
+    box.querySelectorAll('[data-fget]').forEach(function (b) {
+      b.onclick = function () {
+        var t = b.querySelector('.nfd'); t.innerHTML = '받는 중…'; b.disabled = true;
+        getFile(n.id, b.dataset.fget).then(function (r) {
+          b.disabled = false; t.innerHTML = ico('down') + '받기';
+          if (!r.ok) { if (r.code !== 'AUTH') toast(oldServer(r)); return; }
+          saveBlob(r);
+        });
+      };
+    });
+  }
+  function saveBlob(r) {
+    var bin = atob(r.data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([u], { type: r.mime || 'application/octet-stream' })), a = document.createElement('a');
+    a.href = url; a.download = r.name || '첨부파일'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+  }
+  /* 올리기 전: 큰 사진은 긴 변 1600px로 줄임 (글씨 사진도 읽히는 크기) */
+  function shrinkImg(file) {
+    return new Promise(function (res) {
+      if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) || (file.size < 1.5 * 1048576 && /^image\/(jpeg|png|webp)$/.test(file.type))) return res(file);
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h));
+        var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function (bl) {
+          if (!bl || bl.size >= file.size) return res(file);
+          res(new File([bl], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }));
+        }, 'image/jpeg', 0.85);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); res(file); };
+      im.src = url;
+    });
+  }
+  function b64(file) {
+    return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result).split(',')[1] || ''); }; fr.onerror = rej; fr.readAsDataURL(file); });
+  }
+  function mimeOf(f) {
+    if (f.type) return f.type;
+    var e = (f.name.split('.').pop() || '').toLowerCase();
+    return { hwp: 'application/x-hwp', hwpx: 'application/vnd.hancom.hwpx', heic: 'image/heic', csv: 'text/csv' }[e] || 'application/octet-stream';
   }
   function oldServer(r) { return r.err === '알 수 없는 요청입니다.' ? '서버를 새 버전으로 배포한 뒤에 쓸 수 있습니다.' : r.err; }
 
@@ -636,6 +718,9 @@
         return '<label><input type="radio" name="ntm" value="' + x[0] + '"' + ((pick ? 'pick' : 'all') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>';
       }).join('') + '</div><div id="nPickW"' + (pick ? '' : ' hidden') + '><span class="mut sm" id="nCnt"></span><div class="stores">' +
       stores.map(function (x, i) { return '<label><input type="checkbox" data-nst="' + i + '"' + (sel.indexOf(x) >= 0 ? ' checked' : '') + '>' + esc(x) + '</label>'; }).join('') + '</div></div></div>' +
+      '<div class="fld">사진·첨부 파일 <span class="mut">(선택 · 5개까지 · 하나에 10MB)</span><div id="nFiles" class="nfl"></div>' +
+      '<label class="btn sm nadd" id="nAddL">' + ico('clip') + '사진·파일 고르기<input type="file" id="nAdd" multiple accept="image/*,.pdf,.xlsx,.xls,.docx,.doc,.pptx,.ppt,.hwp,.hwpx,.txt,.csv,.zip" hidden></label>' +
+      '<span class="mut sm nhint">큰 사진은 올릴 때 자동으로 줄여서 빨리 열립니다. 매장은 허브에 로그인해야만 볼 수 있습니다.</span></div>' +
       '<label class="chk"><input type="checkbox" id="nImp"' + (n.important ? ' checked' : '') + '> 중요 공지 (맨 위에 고정)</label>' +
       '<label class="chk"><input type="checkbox" id="nPub"' + (n.pub !== false ? ' checked' : '') + '> 매장에 보이기 (끄면 지역장만 봅니다)</label>' +
       '<p class="err" id="nErr"></p>';
@@ -644,6 +729,30 @@
     var cnt = function () { var k = 0; B.querySelectorAll('[data-nst]').forEach(function (b) { if (b.checked) k++; }); $('#nCnt').textContent = '(' + k + ' / ' + stores.length + '곳)'; };
     B.querySelectorAll('input[name="ntm"]').forEach(function (r) { r.onchange = function () { $('#nPickW').hidden = B.querySelector('input[name="ntm"]:checked').value !== 'pick'; }; });
     B.querySelectorAll('[data-nst]').forEach(function (b) { b.onchange = cnt; }); cnt();
+    var files = (n.files || []).map(function (x) { return { id: x.id, name: x.name, mime: x.mime, size: x.size }; }), busy = 0;
+    var drawFiles = function () {
+      $('#nFiles').innerHTML = files.map(function (x, i) {
+        return '<div class="nfr' + (x.err ? ' bad' : '') + '">' + ico(/^image\//.test(x.mime || '') ? 'img' : 'file') + '<span class="nfn">' + esc(x.name) + '</span>' +
+          '<span class="mut sm">' + (x.up ? '올리는 중…' : x.err ? esc(x.err) : fsize(x.size)) + '</span>' +
+          (x.up ? '' : '<button class="link" data-frm="' + i + '" aria-label="빼기">빼기</button>') + '</div>';
+      }).join('');
+      $('#nAddL').hidden = files.length >= 5;
+      B.querySelectorAll('[data-frm]').forEach(function (b) { b.onclick = function () { files.splice(+b.dataset.frm, 1); drawFiles(); }; });
+    };
+    drawFiles();
+    $('#nAdd').onchange = function () {
+      var picked = Array.prototype.slice.call(this.files || []); this.value = '';
+      var room = 5 - files.length; if (picked.length > room) toast('첨부는 5개까지라서 ' + Math.max(room, 0) + '개만 올립니다.');
+      picked.slice(0, Math.max(room, 0)).forEach(function (f) {
+        var it = { name: f.name, mime: mimeOf(f), size: f.size, up: true }; files.push(it); busy++; drawFiles();
+        var done = function (msg, file) { busy--; it.up = false; if (msg) it.err = msg; else { it.id = file.id; it.name = file.name; it.mime = file.mime; it.size = file.size; } drawFiles(); };
+        shrinkImg(f).then(function (g) {
+          if (g.size > 10 * 1048576) return done('10MB가 넘어 올릴 수 없습니다.');
+          return b64(g).then(function (data) { return api('noticeUpload', { name: g.name, mime: mimeOf(g), data: data }); })
+            .then(function (r) { if (!r.ok) return done(r.code === 'AUTH' ? '다시 로그인해 주세요.' : oldServer(r)); done('', r.file); });
+        }).catch(function () { done('파일을 읽지 못했습니다.'); });
+      });
+    };
     $('#nSave').onclick = function () {
       var err = function (m) { $('#nErr').textContent = m; };
       var title = $('#nTitle').value.trim(), link = $('#nLink').value.trim(), mode = B.querySelector('input[name="ntm"]:checked').value, targets = [];
@@ -651,7 +760,9 @@
       if (!title) return err('제목을 적어 주세요.');
       if (link && !safeUrl(link)) return err('링크는 https:// 로 시작하는 주소만 넣을 수 있습니다.');
       if (mode === 'pick' && !targets.length) return err('매장을 한 곳 이상 골라 주세요.');
-      var payload = { title: title, body: $('#nBody').value, link: link, important: $('#nImp').checked, pub: $('#nPub').checked, targets: mode === 'pick' && targets.length < stores.length ? targets : [] };
+      if (busy) return err('파일을 올리는 중입니다. 끝난 뒤 다시 눌러 주세요.');
+      if (files.some(function (x) { return x.err; })) return err('올리지 못한 파일이 있습니다. 「빼기」를 누른 뒤 저장해 주세요.');
+      var payload = { title: title, body: $('#nBody').value, link: link, important: $('#nImp').checked, pub: $('#nPub').checked, targets: mode === 'pick' && targets.length < stores.length ? targets : [], files: files.map(function (x) { return { id: x.id }; }) };
       if (!isNew) payload.id = n.id;
       var b = $('#nSave'); b.disabled = true; b.textContent = '저장 중…'; err('');
       api('noticeSave', { notice: payload }).then(function (r) {
@@ -1080,6 +1191,348 @@
     });
   }
 
+  /* ---------- 근무현황 (점장 근무·매장 인원) ---------- */
+  var SHORT = { '휴일의대체': '대체휴무', '오전반차': '오전반', '오후반차': '오후반', '오전반반차': '오전¼', '오후반반차': '오후¼', '공휴일휴무': '공휴휴무',
+    '초과근무(휴무이월)': '초과근무', '보상휴가': '보상휴가', '타매장지원': '타점지원', '경조휴가': '경조' };
+  function scCls(v) {
+    if (!v) return 'n';
+    if (/^(근무|교육|타매장지원|초과근무)/.test(v)) return 'w';
+    if (/연차|반차|반반차/.test(v)) return 'l';
+    return 'o';
+  }
+  function chip(v) { return v ? '<span class="sc ' + scCls(v) + '">' + esc(SHORT[v] || v) + '</span>' : '<span class="sc n">-</span>'; }
+  function isWork(v) { return /^(근무|교육|타매장지원|초과근무)/.test(v || ''); }
+  function sendSum(o) { return (o.send || []).reduce(function (a, x) { return a + (x.n || 0); }, 0); }
+  function recvOf(d, store, date) { return (d.recv && d.recv[store + '|' + date]) || []; }
+  function realN(d, o, store, date) {   // 실 근무 = 인원 − 보낸 인원 + 받은 인원 + 기타 받음
+    if (!o || o.staff == null) return null;
+    return o.staff - sendSum(o) + (o.etc || 0) + recvOf(d, store, date).reduce(function (a, x) { return a + x.n; }, 0);
+  }
+  function weekDays(from) { var a = []; for (var i = 0; i < 7; i++) a.push(addDays(from, i)); return a; }
+  function holMap(d) { var m = {}; (d.hol || []).forEach(function (h) { m[h.date] = h; }); return m; }
+  function holNote(h, v) {   // 공휴일에 근무하면 수당 또는 대체휴무
+    if (!h) return '';
+    if (isWork(v)) return h.pay ? '<span class="hn pay">휴일 근무수당</span>' : '<span class="hn sub">대체휴무 생김</span>';
+    return '';
+  }
+  function shiftState() { if (!st.sh) st.sh = { view: 'week' }; if (!st.sh.from) st.sh.from = weekRange(st.home.today)[0]; return st.sh; }
+
+  function drawShift() {
+    var S = shiftState(), A = isAdmin();
+    var head = '<div class="ph"><div><div class="crumb">홈<span>›</span>근무현황</div><h1>근무현황</h1><p>' +
+      (A ? '점장 근무와 매장 근무 인원 · 점장이 보낸 내용은 지역장님이 확인하면 반영됩니다' : '이번 주 점장 근무와 매장 근무 인원을 적어 확인 요청을 보내 주세요') + '</p></div>' +
+      '<div class="pha"><button class="btn" data-hol>' + ico('cal') + '공휴일·수당일</button></div></div>';
+    var tabs = A ? '<div class="tabs"><button data-shv="week" class="' + (S.view === 'week' ? 'on' : '') + '">주간표</button><button data-shv="month" class="' + (S.view === 'month' ? 'on' : '') + '">월 집계</button></div>' : '';
+    $('#page').innerHTML = head + tabs + '<div id="shBody"><div class="card"><p class="empty">불러오는 중…</p></div></div>';
+    bindShiftHead();
+    if (A && S.view === 'month') return drawShiftMonth();
+    var from = S.from, to = addDays(from, 6);
+    api('shiftGet', { from: from, to: to }).then(function (d) {
+      if (st.page !== 'shift') return;
+      if (!d.ok) { if (d.code !== 'AUTH') $('#shBody').innerHTML = '<div class="hb-alert r">' + ico('alert') + '<span>' + esc(d.err) + '</span></div>'; return; }
+      S.data = d;
+      $('#shBody').innerHTML = (A ? shiftAdminHtml(d) : shiftStoreHtml(d));
+      bindShiftBody(d);
+    });
+  }
+  function bindShiftHead() {
+    $$('#page [data-shv]').forEach(function (b) { b.onclick = function () { st.sh.view = b.dataset.shv; drawShift(); }; });
+    $$('#page [data-hol]').forEach(function (b) { b.onclick = function () { holDlg(Number(st.sh.from.slice(0, 4))); }; });
+  }
+  function weekNav(from) {
+    var to = addDays(from, 6), cur = weekRange(st.home.today)[0];
+    return '<div class="wnav"><button class="btn sm" data-wk="-7" aria-label="지난주">‹</button><b>' + md(from) + ' ~ ' + md(to) + '</b>' +
+      '<button class="btn sm" data-wk="7" aria-label="다음 주">›</button>' + (from !== cur ? '<button class="link" data-wk="0">이번 주로</button>' : '<span class="mut sm">이번 주</span>') + '</div>';
+  }
+
+  /* 지역장: 주간표 */
+  function shiftAdminHtml(d) {
+    var days = weekDays(d.from), hm = holMap(d), today = st.home.today, nStore = d.allStores.length;
+    var out = '';
+    if (!d.imported) out += '<div class="hb-alert y">' + ico('alert') + '<span>예전 구글 시트의 12월 근무 기록을 아직 옮기지 않았습니다.</span><button class="btn sm" data-imp>12월 기록 가져오기</button></div>';
+    if (d.pendList.length) {
+      var by = {}; d.pendList.forEach(function (p) { (by[p.store] = by[p.store] || []).push(p.date); });
+      out += '<section class="card pendc"><h2>' + ico('bell') + '확인 대기 <span class="nnew">' + d.pendList.length + '일</span><span style="flex:1"></span><button class="btn sm pri" data-okall>모두 확인</button></h2>' +
+        Object.keys(by).map(function (s) {
+          var ds = by[s].sort();
+          return '<div class="prow"><b>' + esc(s) + '</b><span class="mut sm">' + md(ds[0]) + (ds.length > 1 ? ' ~ ' + md(ds[ds.length - 1]) : '') + ' · ' + ds.length + '일</span><span style="flex:1"></span>' +
+            '<button class="btn sm" data-pview="' + esc(s) + '">보기</button><button class="btn sm pri" data-pok="' + esc(s) + '">확인</button><button class="btn sm warn" data-pno="' + esc(s) + '">반려</button></div>';
+        }).join('') + '</section>';
+    }
+    var cnt = days.map(function () { return { mgr: 0, real: 0, any: 0 }; });
+    var body = d.stores.map(function (s) {
+      var self = s === '지역장';
+      var tds = days.map(function (dd, i) {
+        var k = s + '|' + dd, o = d.rows[k], p = d.pend[k], show = p && p.state === '대기' ? p : o, rn = self ? null : realN(d, show, s, dd);
+        if (!self && o && isWork(o.status)) cnt[i].mgr++;
+        if (!self) { var cr = realN(d, o, s, dd); if (cr != null) { cnt[i].real += cr; cnt[i].any++; } }
+        var cls = (p && p.state === '대기' ? ' pend' : '') + (p && p.state === '반려' ? ' rej' : '') + (dd === today ? ' today' : '');
+        return '<td class="shc' + cls + '">' + chip(show && show.status) + (rn != null ? '<span class="rn' + (rn <= 1 ? ' low' : '') + '">실 ' + rn + '</span>' : '') +
+          (show && show.note ? '<i class="nt" title="' + esc(show.note) + '">메모</i>' : '') + (p && p.state === '대기' ? '<i class="pd">대기</i>' : '') + '</td>';
+      }).join('');
+      return '<tr><th class="shs"><button class="shn" data-edit="' + esc(s) + '">' + esc(s) + '</button></th>' + tds + '</tr>';
+    }).join('');
+    var thead = '<tr><th class="shs">매장</th>' + days.map(function (dd) {
+      var h = hm[dd], dow = dt(dd).getUTCDay();
+      return '<th class="' + (dd === today ? 'today ' : '') + (h || dow === 0 ? 'hol' : dow === 6 ? 'sat' : '') + '">' + md(dd) + (h ? '<small>' + esc(h.name) + (h.pay ? ' · 수당' : '') + '</small>' : '') + '</th>';
+    }).join('') + '</tr>';
+    var foot = '<tr><th class="shs">점장 근무</th>' + cnt.map(function (c) { return '<td><b>' + c.mgr + '</b>/' + nStore + '</td>'; }).join('') + '</tr>' +
+      '<tr><th class="shs">실 근무 합계</th>' + cnt.map(function (c) { return '<td>' + (c.any ? '<b>' + c.real + '</b>명' : '-') + '</td>'; }).join('') + '</tr>';
+    out += '<section class="card c12">' + weekNav(d.from) +
+      '<div class="shw"><table class="sht"><thead>' + thead + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
+      '<p class="hint">매장 이름을 누르면 그 주를 바로 고칠 수 있습니다(지역장이 고치면 바로 반영). 노란 칸은 점장이 보낸 확인 대기, <b class="low">빨간 실 인원</b>은 1명 이하입니다. 실 = 인원 − 보낸 인원 + 받은 인원.</p></section>';
+    return out;
+  }
+
+  /* 점장: 이번 주 입력 */
+  function shiftStoreHtml(d) {
+    var s = d.stores[0], days = weekDays(d.from), mine = d.mine || {}, msg = '';
+    var rej = days.filter(function (dd) { var p = d.pend[s + '|' + dd]; return p && p.state === '반려'; });
+    var wait = days.filter(function (dd) { var p = d.pend[s + '|' + dd]; return p && p.state === '대기'; });
+    if (rej.length) msg += '<div class="hb-alert r">' + ico('alert') + '<span><b>반려 ' + rej.length + '일</b> · ' + esc(d.pend[s + '|' + rej[0]].reason || '사유 없음') + ' — 고쳐서 다시 보내 주세요.</span></div>';
+    else if (wait.length) msg += '<div class="hb-alert y">' + ico('clock') + '<span>이번 주 ' + wait.length + '일이 지역장 확인을 기다리고 있습니다. 고쳐서 다시 보내도 됩니다.</span></div>';
+    else if (mine['대기']) msg += '<div class="hb-alert y">' + ico('clock') + '<span>다른 주에 확인 대기 ' + mine['대기'] + '일이 있습니다.</span></div>';
+    return msg + '<section class="card c12">' + weekNav(d.from) + shiftForm(d, s) +
+      '<div class="shbar"><button class="btn" data-copy>' + ico('copy') + '지난주 복사</button><span style="flex:1"></span><button class="btn pri" data-send>' + ico('send') + '확인 요청 보내기</button></div>' +
+      '<p class="hint">보낸 내용은 지역장님이 확인하면 반영됩니다. 다른 매장이 보낸 지원 인원은 자동으로 더해집니다.</p></section>';
+  }
+
+  /* 한 매장 한 주 입력표 (점장 화면, 지역장 고치기 창 공용) */
+  function shiftForm(d, s) {
+    var days = weekDays(d.from), hm = holMap(d), opts = function (v) {
+      return '<option value="">선택</option>' + d.statuses.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
+    };
+    var self = s === '지역장';
+    var sendLine = function (x) {
+      return '<span class="sl"><select data-f="to"><option value="">지원 보냄 없음</option>' + d.allStores.filter(function (z) { return z !== s; }).map(function (z) {
+        return '<option' + (x && x.to === z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '<option value="기타"' + (x && x.to === '기타' ? ' selected' : '') + '>기타(행사 등)</option></select>' +
+        '<input data-f="n" type="number" min="0" max="99" inputmode="numeric" placeholder="명" value="' + (x ? x.n : '') + '"></span>';
+    };
+    return '<div class="shf">' + days.map(function (dd) {
+      var k = s + '|' + dd, o = d.pend[k] || d.rows[k] || {}, h = hm[dd], rcv = recvOf(d, s, dd), dow = dt(dd).getUTCDay();
+      var sends = o.send && o.send.length ? o.send : [null];
+      var tag = d.pend[k] ? (d.pend[k].state === '반려' ? '<span class="tag r">반려</span>' : '<span class="tag y">확인 대기</span>') : d.rows[k] ? '<span class="tag ok">반영됨</span>' : '';
+      return '<div class="shd' + (h || dow === 0 ? ' hol' : '') + '" data-day="' + dd + '" data-had="' + (d.pend[k] || d.rows[k] ? 1 : 0) + '">' +
+        '<div class="shdh"><b>' + md(dd) + '</b>' + (h ? '<span class="hname">' + esc(h.name) + (h.pay ? ' · 수당일' : '') + '</span>' : '') + tag + '</div>' +
+        '<div class="shdb"><label>점장<select data-f="status">' + opts(o.status) + '</select></label>' +
+        (self ? '' : '<label>근무 인원<input data-f="staff" type="number" min="0" max="99" inputmode="numeric" value="' + (o.staff == null ? '' : o.staff) + '"></label>' +
+          '<label class="wide">지원 보냄<span class="sends">' + sends.map(sendLine).join('') + '</span><button type="button" class="link" data-addsend>+ 한 줄 더</button></label>' +
+          '<label>기타 받음<input data-f="etc" type="number" min="0" max="99" inputmode="numeric" placeholder="명" value="' + (o.etc || '') + '"></label>') +
+        '<label class="wide">비고<input data-f="note" maxlength="300" value="' + esc(o.note || '') + '"></label></div>' +
+        (rcv.length ? '<div class="rcv">받은 지원: ' + rcv.map(function (x) { return esc(x.from) + ' ' + x.n + '명'; }).join(', ') + '</div>' : '') +
+        '<div class="hnw">' + holNote(h, o.status) + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function readForm(root) {   // 입력표 → 저장할 줄 (빈 날은 빼되, 예전에 적은 날은 지운 내용도 보냄)
+    var rows = [];
+    Array.prototype.slice.call(root.querySelectorAll('[data-day]')).forEach(function (el) {
+      var f = function (n) { var x = el.querySelector('[data-f="' + n + '"]'); return x ? String(x.value).trim() : ''; };
+      var send = Array.prototype.slice.call(el.querySelectorAll('.sl')).map(function (sl) {
+        return { to: sl.querySelector('[data-f="to"]').value, n: Number(sl.querySelector('[data-f="n"]').value) || 0 };
+      }).filter(function (x) { return x.to && x.n > 0; });
+      var r = { date: el.dataset.day, status: f('status'), staff: f('staff'), send: send, etc: f('etc'), note: f('note') };
+      var empty = !r.status && r.staff === '' && !send.length && !r.etc && !r.note;
+      if (!empty || el.dataset.had === '1') rows.push(r);
+    });
+    return rows;
+  }
+  function bindForm(root) {
+    Array.prototype.slice.call(root.querySelectorAll('[data-addsend]')).forEach(function (b) {
+      b.onclick = function () {
+        var box = b.parentNode.querySelector('.sends'); if (box.querySelectorAll('.sl').length >= 4) return;
+        var first = box.querySelector('.sl'), n = first.cloneNode(true);
+        n.querySelector('select').value = ''; n.querySelector('input').value = ''; box.appendChild(n);
+      };
+    });
+    Array.prototype.slice.call(root.querySelectorAll('[data-f="status"]')).forEach(function (sel) {
+      sel.onchange = function () { var el = sel.closest('[data-day]'), h = holMap(st.sh.data)[el.dataset.day]; el.querySelector('.hnw').innerHTML = holNote(h, sel.value); };
+    });
+  }
+  function copyLastWeek(root, store) {
+    var from = addDays(st.sh.from, -7);
+    api('shiftGet', { from: from, to: addDays(from, 6) }).then(function (r) {
+      if (!r.ok) { if (r.code !== 'AUTH') alert(r.err); return; }
+      var n = 0;
+      Array.prototype.slice.call(root.querySelectorAll('[data-day]')).forEach(function (el, i) {
+        var k = store + '|' + addDays(from, i), o = r.rows[k] || (r.pend[k] && r.pend[k].state === '대기' ? r.pend[k] : null); if (!o) return;
+        var set = function (nm, v) { var x = el.querySelector('[data-f="' + nm + '"]'); if (x) x.value = v == null ? '' : v; };
+        set('status', o.status); set('staff', o.staff); set('etc', o.etc || ''); n++;
+        var sl = el.querySelector('.sl'); if (sl && o.send && o.send[0]) { sl.querySelector('select').value = o.send[0].to; sl.querySelector('input').value = o.send[0].n; }
+      });
+      toast(n ? '지난주 내용 ' + n + '일을 넣었습니다. 확인 후 보내 주세요.' : '지난주 기록이 없습니다.');
+    });
+  }
+  function sendShift(root, store, btn) {
+    var rows = readForm(root); if (!rows.length) { alert('적은 내용이 없습니다.'); return; }
+    btn.disabled = true;
+    api('shiftSave', { store: store, rows: rows }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) { if (r.code !== 'AUTH') alert(r.err); return; }
+      toast(r.pending ? '확인 요청을 보냈습니다. 지역장님이 확인하면 반영됩니다.' : '저장했습니다.');
+      st.shHome = null; closeDlg(); drawShift();
+    });
+  }
+  function bindShiftBody(d) {
+    var P = $('#page'), A = isAdmin();
+    $$('#page [data-wk]').forEach(function (b) { b.onclick = function () { var n = +b.dataset.wk; st.sh.from = n ? addDays(st.sh.from, n) : weekRange(st.home.today)[0]; drawShift(); }; });
+    if (!A) {
+      bindForm(P);
+      $$('#page [data-copy]').forEach(function (b) { b.onclick = function () { copyLastWeek(P, d.stores[0]); }; });
+      $$('#page [data-send]').forEach(function (b) { b.onclick = function () { sendShift(P, d.stores[0], b); }; });
+      return;
+    }
+    $$('#page [data-edit]').forEach(function (b) {
+      b.onclick = function () {
+        var s = b.dataset.edit;
+        openDlg(s + ' · ' + md(d.from) + ' 주', shiftForm(d, s) + '<p class="hint">지역장님이 저장하면 확인 없이 바로 반영됩니다.' + (d.pendList.some(function (p) { return p.store === s; }) ? ' 이 매장이 보낸 확인 대기 내용이 있다면 저장한 날짜는 대기에서 빠집니다.' : '') + '</p>',
+          '<button class="btn" data-copy2>' + ico('copy') + '지난주 복사</button><span style="flex:1"></span><button class="btn" data-close>닫기</button><button class="btn pri" data-save2>저장</button>');
+        var B = $('#dlgB'); bindForm(B);
+        $('#dlgF').querySelector('[data-copy2]').onclick = function () { copyLastWeek(B, s); };
+        var sv = $('#dlgF').querySelector('[data-save2]'); sv.onclick = function () { sendShift(B, s, sv); };
+      };
+    });
+    $$('#page [data-pview]').forEach(function (b) { b.onclick = function () { pendView(d, b.dataset.pview); }; });
+    $$('#page [data-pok]').forEach(function (b) { b.onclick = function () { decide(b.dataset.pok, true); }; });
+    $$('#page [data-pno]').forEach(function (b) { b.onclick = function () { decide(b.dataset.pno, false); }; });
+    $$('#page [data-okall]').forEach(function (b) { b.onclick = function () { if (confirm('확인 대기 ' + d.pendList.length + '일을 모두 반영할까요?')) decide('', true); }; });
+    $$('#page [data-imp]').forEach(function (b) {
+      b.onclick = function () {
+        if (!confirm('예전 구글 시트(근무인원 일정)의 12월 기록을 허브로 옮길까요?\n허브에 이미 적힌 날은 그대로 둡니다.')) return;
+        b.disabled = true;
+        api('shiftImport').then(function (r) {
+          b.disabled = false;
+          if (!r.ok) { if (r.code !== 'AUTH') alert(r.err); return; }
+          alert('12월 기록 ' + r.n + '칸을 옮겼습니다.' + (r.missing && r.missing.length ? '\n매장 이름이 맞지 않아 빠진 줄: ' + r.missing.join(', ') : ''));
+          drawShift();
+        });
+      };
+    });
+  }
+  function decide(store, ok) {
+    var reason = '';
+    if (!ok) { reason = prompt(store + ' 반려 사유를 적어 주세요. (점장 화면에 보입니다)', ''); if (reason === null) return; }
+    api('shiftDecide', { store: store, ok: ok, reason: reason }).then(function (r) {
+      if (!r.ok) { if (r.code !== 'AUTH') alert(r.err); return; }
+      toast((ok ? '반영했습니다: ' : '반려했습니다: ') + r.n + '일'); st.shHome = null; closeDlg(); drawShift();
+    });
+  }
+  function pendView(d, store) {
+    var ds = d.pendList.filter(function (p) { return p.store === store; }).map(function (p) { return p.date; }).sort();
+    var from = ds[0], to = ds[ds.length - 1];
+    if ((dt(to) - dt(from)) / 864e5 > 60) to = addDays(from, 60);
+    openDlg(store + ' 확인 대기', '<p class="empty">불러오는 중…</p>', false);
+    api('shiftGet', { from: from, to: to }).then(function (r) {
+      if (!r.ok) { if (r.code !== 'AUTH') $('#dlgB').innerHTML = '<p class="err">' + esc(r.err) + '</p>'; return; }
+      var rows = ds.filter(function (x) { return x <= to; }).map(function (dd) {
+        var p = r.pend[store + '|' + dd] || {}, o = r.rows[store + '|' + dd];
+        var txt = function (x) { return x ? chip(x.status) + ' 인원 ' + (x.staff == null ? '-' : x.staff) + (sendSum(x) ? ' · 보냄 ' + x.send.map(function (y) { return esc(y.to) + ' ' + y.n; }).join(', ') : '') + (x.etc ? ' · 기타 받음 ' + x.etc : '') + (x.note ? '<br><span class="mut sm">' + esc(x.note) + '</span>' : '') : '<span class="mut">없음</span>'; };
+        return '<tr><td>' + md(dd) + '</td><td>' + txt(p) + '</td><td class="hide-m">' + txt(o) + '</td></tr>';
+      }).join('');
+      $('#dlgB').innerHTML = '<div class="tblw"><table class="tbl"><thead><tr><th>날짜</th><th>보낸 내용</th><th class="hide-m">지금 반영된 내용</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      $('#dlgF').hidden = false;
+      $('#dlgF').innerHTML = '<button class="btn warn" data-dno>반려</button><span style="flex:1"></span><button class="btn" data-close>닫기</button><button class="btn pri" data-dok>확인(반영)</button>';
+      $$('#dlg [data-close]').forEach(function (b) { b.onclick = closeDlg; });
+      $('#dlgF').querySelector('[data-dok]').onclick = function () { decide(store, true); };
+      $('#dlgF').querySelector('[data-dno]').onclick = function () { decide(store, false); };
+    });
+  }
+
+  /* 지역장: 월 집계 */
+  function drawShiftMonth() {
+    var S = st.sh; if (!S.ym) S.ym = st.home.today.slice(0, 7);
+    api('shiftMonth', { ym: S.ym }).then(function (r) {
+      if (st.page !== 'shift') return;
+      if (!r.ok) { if (r.code !== 'AUTH') $('#shBody').innerHTML = '<div class="hb-alert r">' + esc(r.err) + '</div>'; return; }
+      var y = +S.ym.slice(0, 4), m = +S.ym.slice(5, 7);
+      var cols = [['work', '근무'], ['off', '휴무'], ['leave', '연차'], ['sub', '대체휴무 사용'], ['holPay', '수당일 근무'], ['holSub', '공휴일 근무(대체 생김)'], ['holOff', '공휴일휴무'], ['blank', '미입력']];
+      $('#shBody').innerHTML = '<section class="card c12"><div class="wnav"><button class="btn sm" data-ym="-1" aria-label="지난달">‹</button><b>' + y + '년 ' + m + '월</b><button class="btn sm" data-ym="1" aria-label="다음 달">›</button></div>' +
+        '<div class="shw"><table class="sht mt"><thead><tr><th class="shs">매장</th>' + cols.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        r.rows.map(function (t) {
+          return '<tr><th class="shs">' + esc(t.store) + '</th>' + cols.map(function (c) {
+            var v = t[c[0]], cls = c[0] === 'blank' && v ? ' class="wv"' : c[0] === 'holPay' && v ? ' class="pv"' : '';
+            return '<td' + cls + '>' + (v ? v : '<span class="mut">0</span>') + '</td>';
+          }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div><p class="hint">반영(확인)된 기록만 셉니다. 연차는 반차 0.5일, 반반차 0.25일로 셉니다. 미입력은 ' + r.days + '일 중 아무것도 없는 날입니다.</p></section>';
+      $$('#page [data-ym]').forEach(function (b) {
+        b.onclick = function () { var d = new Date(Date.UTC(y, m - 1 + (+b.dataset.ym), 1)); S.ym = d.toISOString().slice(0, 7); drawShift(); };
+      });
+    });
+  }
+
+  /* 공휴일·수당일 (지역장은 고치기, 점장은 보기만) */
+  function holDlg(year) {
+    var A = isAdmin();
+    openDlg(year + '년 공휴일·수당일', '<p class="empty">불러오는 중…</p>', false);
+    api('holList', { year: String(year) }).then(function (r) {
+      if (!r.ok) { if (r.code !== 'AUTH') $('#dlgB').innerHTML = '<p class="err">' + esc(r.err) + '</p>'; return; }
+      var grp = function (h) { return /설날/.test(h.name) && !/대체/.test(h.name) ? '설날' : /추석/.test(h.name) && !/대체/.test(h.name) ? '추석' : ''; };
+      var warn = ['설날', '추석'].filter(function (g) { return r.hol.some(function (h) { return grp(h) === g; }) && !r.hol.some(function (h) { return grp(h) === g && h.pay; }); });
+      var nav = '<div class="wnav"><button class="btn sm" data-hy="-1"' + (year <= 2026 ? ' disabled' : '') + ' aria-label="지난해">‹</button><b>' + year + '년</b><button class="btn sm" data-hy="1" aria-label="다음 해">›</button></div>';
+      var list = r.hol.map(function (h) {
+        var g = grp(h);
+        return '<div class="hrow' + (h.pay ? ' pay' : '') + '"><b>' + md(h.date) + '</b><span>' + esc(h.name) + '</span>' + (h.pay ? '<span class="tag b">수당일</span>' : '') +
+          '<span style="flex:1"></span>' +
+          (A && g && !h.pay ? '<button class="btn sm" data-hpay="' + h.date + '">수당일로</button>' : '') +
+          (A && h.pay && h.date.slice(5) !== '05-01' ? '<button class="btn sm" data-hunpay="' + h.date + '">수당 해제</button>' : '') +
+          (A ? '<button class="btn sm warn" data-hdel="' + h.date + '" aria-label="지우기">' + ico('trash') + '</button>' : '') + '</div>';
+      }).join('');
+      var add = A ? '<div class="hadd"><b>공휴일 추가</b> <span class="mut sm">선거일·임시공휴일이 발표되면 넣어 주세요</span><div class="row2"><input id="hD" type="date" value="' + year + '-01-01"><input id="hN" placeholder="이름 (예: 국회의원 선거일)" maxlength="40"></div>' +
+        '<label class="chk"><input type="checkbox" id="hP"> 근무하면 수당 지급하는 날</label><button class="btn pri" data-hadd>' + ico('plus') + '추가</button></div>' : '';
+      $('#dlgB').innerHTML = nav + (warn.length ? '<div class="hb-alert y">' + ico('alert') + '<span>' + warn.join('·') + ' 수당일 미정 · 연휴 중 수당 줄 날을 「수당일로」로 골라 주세요</span></div>' : '') +
+        '<div class="hl">' + (list || '<p class="empty">공휴일이 없습니다.</p>') + '</div>' +
+        '<p class="hint">5월 1일 노동절은 해마다 수당일입니다. 설·추석은 연휴 중 하루만 수당일로 고를 수 있습니다. 공휴일에 근무하면 수당일은 휴일 근무수당, 나머지는 대체휴무가 생깁니다. 2026년 6월 3일 지방선거일까지 넣어 두었고, 그 뒤 선거일·임시공휴일은 발표되면 추가해 주세요.</p>' + add;
+      $('#dlgF').hidden = false; $('#dlgF').innerHTML = '<button class="btn" data-close>닫기</button>';
+      $$('#dlg [data-close]').forEach(function (b) { b.onclick = closeDlg; });
+      var B = $('#dlgB'), q = function (s) { return Array.prototype.slice.call(B.querySelectorAll(s)); };
+      var save = function (body) { api('holSave', body).then(function (x) { if (!x.ok) { if (x.code !== 'AUTH') alert(x.err); return; } st.shHome = null; holDlg(year); if (st.page === 'shift') drawShift(); }); };
+      q('[data-hy]').forEach(function (b) { b.onclick = function () { holDlg(year + (+b.dataset.hy)); }; });
+      q('[data-hpay]').forEach(function (b) { b.onclick = function () { save({ date: b.dataset.hpay, pay: true, payOnly: true }); }; });
+      q('[data-hunpay]').forEach(function (b) { b.onclick = function () { save({ date: b.dataset.hunpay, pay: false, payOnly: true }); }; });
+      q('[data-hdel]').forEach(function (b) { b.onclick = function () { if (confirm(md(b.dataset.hdel) + ' 공휴일을 지울까요?')) save({ date: b.dataset.hdel, del: true }); }; });
+      q('[data-hadd]').forEach(function (b) { b.onclick = function () { save({ date: $('#hD').value, name: $('#hN').value, pay: $('#hP').checked }); }; });
+    });
+  }
+
+  /* 홈 카드: 오늘 근무현황 */
+  function shiftCardHtml() { return '<section class="card c12" id="shiftCard"><h2>' + ico('people') + '오늘 근무현황<button class="link" data-goto="shift">근무현황 ›</button></h2><p class="empty">불러오는 중…</p></section>'; }
+  function loadShiftCard() {
+    var h = st.home, w = weekRange(h.today), A = isAdmin();
+    var paint = function (d) {
+      var c = $('#shiftCard'); if (!c || st.page !== 'home') return;
+      var head = '<h2>' + ico('people') + '오늘 근무현황 <span class="mut sm" style="font-weight:600">' + md(h.today) + '</span><button class="link" data-goto="shift">근무현황 ›</button></h2>';
+      if (!d.ok) { c.innerHTML = head + '<p class="empty">' + esc(d.err || '불러오지 못했습니다.') + '</p>'; bindPage(); return; }
+      var hm = holMap(d), ho = hm[h.today], body;
+      if (A) {
+        var off = [], low = [], work = 0, blank = 0;
+        d.allStores.forEach(function (s) {
+          var o = d.rows[s + '|' + h.today]; if (!o || !o.status) { blank++; return; }
+          if (isWork(o.status)) work++; else off.push(s.replace(/^[A-Z]+\s*/, '') + '(' + (SHORT[o.status] || o.status) + ')');
+          var rn = realN(d, o, s, h.today); if (rn != null && rn <= 1) low.push(s.replace(/^[A-Z]+\s*/, '') + ' ' + rn + '명');
+        });
+        var k = [['t-b', '점장 근무', work, '/ ' + d.allStores.length], ['t-g', '휴무·연차', off.length, '곳'], ['t-r', '1명 이하 근무', low.length, '곳'], ['t-y', '확인 대기', d.pendList.length, '일']];
+        body = (ho ? '<div class="hb-alert ' + (ho.pay ? 'y' : 'b') + '">' + ico('cal') + '<span>오늘은 ' + esc(ho.name) + ' · 근무하면 ' + (ho.pay ? '휴일 근무수당' : '대체휴무가 생깁니다') + '</span></div>' : '') +
+          '<div class="shk">' + k.map(function (x) { return '<div class="shki ' + x[0] + '"><b>' + x[2] + '<small>' + x[3] + '</small></b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
+          (low.length ? '<p class="shl r"><b>1명 이하</b> ' + esc(low.join(', ')) + '</p>' : '') +
+          (off.length ? '<p class="shl"><b>휴무·연차</b> ' + esc(off.join(', ')) + '</p>' : '') +
+          (blank ? '<p class="shl mut">아직 안 적은 매장 ' + blank + '곳</p>' : '');
+      } else {
+        var s = d.stores[0], days = weekDays(w[0]);
+        var wait = days.filter(function (dd) { var p = d.pend[s + '|' + dd]; return p && p.state === '대기'; }).length;
+        var rej = days.filter(function (dd) { var p = d.pend[s + '|' + dd]; return p && p.state === '반려'; }).length;
+        var blankN = days.filter(function (dd) { return !d.rows[s + '|' + dd] && !d.pend[s + '|' + dd]; }).length;
+        body = '<div class="shwk">' + days.map(function (dd) {
+          var k = s + '|' + dd, o = d.pend[k] || d.rows[k], rn = realN(d, o, s, dd);
+          return '<div class="shwd' + (dd === h.today ? ' today' : '') + (hm[dd] ? ' hol' : '') + (d.pend[k] ? ' pend' : '') + '"><small>' + md(dd) + '</small>' + chip(o && o.status) + '<span class="rn' + (rn != null && rn <= 1 ? ' low' : '') + '">' + (rn != null ? '실 ' + rn : '&nbsp;') + '</span></div>';
+        }).join('') + '</div>' +
+          (rej ? '<p class="shl r"><b>반려 ' + rej + '일</b> 고쳐서 다시 보내 주세요.</p>' : wait ? '<p class="shl"><b>확인 대기 ' + wait + '일</b> 지역장 확인 후 반영됩니다.</p>' : blankN ? '<p class="shl">이번 주 ' + blankN + '일을 아직 적지 않았습니다.</p>' : '<p class="shl">이번 주 모두 반영됐습니다.</p>') +
+          '<button class="btn sm pri" data-goto="shift">' + ico('edit') + '이번 주 적기</button>';
+      }
+      c.innerHTML = head + body; bindPage();
+    };
+    if (st.shHome && st.shHome.at > Date.now() - 60000 && st.shHome.today === h.today) return paint(st.shHome.d);
+    api('shiftGet', { from: w[0], to: w[1] }).then(function (d) { if (d.code === 'AUTH') return; st.shHome = { at: Date.now(), today: h.today, d: d }; paint(d); });
+  }
+
   /* ---------- 시작 ---------- */
   function start() {
     if (!CFG.API || /여기에/.test(CFG.API)) { show('#v-login'); step(1); $('#gbtn').innerHTML = '<p class="err">관리자 설정이 아직 끝나지 않았습니다. (서버 주소)</p>'; return; }
@@ -1091,6 +1544,6 @@
       if (r.mustChange) openChange(true); else enterApp();
     });
   }
-  window.__hubTest = { editNotice: editNotice, noticeReads: noticeReads, drawHome: drawHome,  st: st, go: go, drawShell: drawShell, show: show, editItem: editItem, results: results, fillForm: fillForm, find: find };
+  window.__hubTest = { editNotice: editNotice, noticeReads: noticeReads, drawHome: drawHome,  st: st, go: go, drawShell: drawShell, show: show, editItem: editItem, results: results, fillForm: fillForm, find: find, drawShift: drawShift, holDlg: holDlg, shiftForm: shiftForm, readForm: readForm, loadAtt: loadAtt, attHtml: attHtml };
   start();
 })();
