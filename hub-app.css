@@ -805,3 +805,6 @@ th.sdh span{font-size:12px;font-weight:800;color:#334155}
 .tool{padding:10px 12px;gap:10px;align-items:center}
 .tool .ki{width:32px;height:32px;border-radius:9px}.tool .ki .svi{width:17px;height:17px}
 .tool span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* 근무 계열 도장(근무·교육·타점지원·초과근무): 올리브·세이지 (2026-12-17 지역장 요청) — 휴무·공휴일·연차 계열은 그대로 */
+.k-W{--k:#5f7a2a;--kt:#fff}.k-E{--k:#8fa65e;--kt:#fff}.k-S{--k:#d3dfb4;--kt:#3a4a17}.k-T{--k:#3d4f17;--kt:#fff}
