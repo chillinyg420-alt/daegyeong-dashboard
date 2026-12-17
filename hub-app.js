@@ -204,7 +204,7 @@
     Promise.all([api('home'), api('dataKey')]).then(function (rs) {
       var h = rs[0], k = rs[1];
       if (!h.ok) { if (h.code !== 'AUTH') { show('#v-login'); step(1); alertBox(h.err); initGoogle(); } return; }
-      h.items = h.items || []; h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; st.me = st.me || { account: h.account, role: h.role };
+      h.items = h.items || []; splitPromo(h); h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; st.me = st.me || { account: h.account, role: h.role };
       if (k.ok) {   // 매출 대시보드가 따로 로그인 없이 열리도록 이 기기에만 보관 (허브 로그인과 같은 기간만 유효)
         save(K_KEY, k.key); save(K_EXP, String(Date.now() + (remembered() ? 30 * 864e5 : 12 * 36e5)));
       } else if (k.code !== 'AUTH') note = '매출 대시보드 열쇠를 받지 못했습니다. ' + (k.err || '') + ' 지역장에게 알려 주세요.';
@@ -214,7 +214,7 @@
     });
   }
   function reload() {
-    return api('home').then(function (h) { if (!h.ok) { if (h.code !== 'AUTH') toast(h.err); return; } h.items = h.items || []; h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; drawChrome(); go(st.page, true); });
+    return api('home').then(function (h) { if (!h.ok) { if (h.code !== 'AUTH') toast(h.err); return; } h.items = h.items || []; splitPromo(h); h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; drawChrome(); go(st.page, true); });
   }
   function fromHash() {
     var want = location.hash.slice(1) || 'home';
@@ -318,7 +318,39 @@
         e.preventDefault();
         var a = b.dataset.act;
         if (a === 'pw') changePw(); else if (a === 'out') logout(); else if (a === 'more') moreSheet();
-        else if (a === 'new') editItem(null); else if (a === 'go') { closeDlg(); go(b.dataset.to); }
+        else if (a === 'new') editItem(null); else if (a === 'promo') promoDlg(); else if (a === 'go') { closeDlg(); go(b.dataset.to); }
+      };
+    });
+  }
+  /* 프로모션 일정 불러오기 (지역장): 최근 「프로모션 내용」 시트 → 미리보기 → 고른 것만 일정으로 */
+  function promoDlg() {
+    openDlg('프로모션 불러오기', '<p class="hint">드라이브에서 가장 최근의 프로모션 파일을 읽고 있습니다…</p>', false);
+    api('promoPreview', {}).then(function (r) {
+      if (!r.ok) { if (r.code !== 'AUTH') $('#dlgB').innerHTML = '<p class="hb-alert r">' + esc(r.err) + '</p>'; $('#dlgF').hidden = false; $('#dlgF').innerHTML = '<button class="btn" data-close>닫기</button>'; $$('#dlg [data-close]').forEach(function (b) { b.onclick = closeDlg; }); return; }
+      var lab = { 'new': ['새 행사', 'b'], changed: ['기간 바뀜', 'y'], same: ['이미 있음', 'n'] };
+      var rows = r.list.map(function (x, i) {
+        var l = lab[x.state];
+        return '<label class="prw ' + x.state + '"><input type="checkbox" data-pk="' + esc(x.kind + '|' + x.title) + '"' + (x.state === 'same' ? ' disabled' : ' checked') + '>' +
+          '<span class="prk ' + (x.kind === '스팟' ? 's' : '') + '">' + esc(x.kind) + '</span><b>' + esc(x.title) + '</b>' +
+          '<span class="prd">' + md(x.start) + ' ~ ' + md(x.due) + (x.state === 'changed' ? ' <s>' + md(x.oldStart) + ' ~ ' + md(x.oldDue) + '</s>' : '') + '</span>' +
+          '<i class="prs ' + l[1] + '">' + l[0] + '</i></label>';
+      }).join('');
+      var todo = r.list.filter(function (x) { return x.state !== 'same'; }).length;
+      $('#dlgB').innerHTML = '<p class="hint">읽은 파일: <b>' + esc(r.file) + '</b><br>체크한 행사만 일정(모든 매장)으로 넣습니다. 이미 있는 행사는 기간만 고칩니다.</p>' +
+        (r.list.length ? '<div class="prl">' + rows + '</div>' : '<p class="empty">파일의 report 탭에서 "(정규) 12/11 ~ 12/31 …" 같은 줄을 찾지 못했습니다.</p>');
+      $('#dlgF').hidden = false;
+      $('#dlgF').innerHTML = '<button class="btn" data-close>닫기</button>' + (todo ? '<button class="btn pri" id="prGo">' + ico('check') + '일정에 넣기</button>' : '');
+      $$('#dlg [data-close]').forEach(function (b) { b.onclick = closeDlg; });
+      var go = $('#prGo'); if (!go) return;
+      go.onclick = function () {
+        var picks = Array.prototype.map.call($('#dlgB').querySelectorAll('[data-pk]:checked'), function (c) { return c.dataset.pk; });
+        if (!picks.length) { toast('넣을 행사를 골라 주세요.'); return; }
+        go.disabled = true;
+        api('promoImport', { fileId: r.fileId, picks: picks }).then(function (q) {
+          go.disabled = false;
+          if (!q.ok) { if (q.code !== 'AUTH') alert(q.err); return; }
+          closeDlg(); toast(q.n ? '프로모션 ' + q.n + '건을 일정에 넣었습니다.' : '바뀐 것이 없습니다.'); reload();
+        });
       };
     });
   }
@@ -558,7 +590,7 @@
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈</div><h1>' + esc(hello) + '</h1><p>' + md(h.today) + ' · 오늘 마감 ' + todayN + '건 · ' + (A ? '진행 중 취합 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') + '</p></div>' +
       (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + noticeCard +
-      '<div class="grid">' + kpis +
+      '<div class="grid">' + kpis + promoCardHtml() +
       '<section class="card c7 span2"><h2>' + ico('list') + '오늘의 업무 ' + legend + '<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
       '<section class="card c5">' + '<h2>' + ico('target') + (A ? '제출 달성률' : '내 완료율') + '</h2>' + gaugeCard + '</section>' +
       '<section class="card c5">' + flowCard + '</section>' +
@@ -574,7 +606,7 @@
 
   /* ---------- 공지사항: 홈 카드, 누르면 펼침 ---------- */
   function drawNoticeCard() {
-    var h = st.home, A = isAdmin(), list = h.notices, open = !!st.nOpen;
+    var h = st.home, A = isAdmin(), list = h.notices, open = st.nOpen !== false;   // 기본은 펼침, 접기는 선택
     var unread = A ? 0 : list.filter(function (n) { return n.id && !n.read; }).length;
     var head = '<h2>' + ico('bell') + '공지사항' + (unread ? ' <span class="nnew">새 글 ' + unread + '</span>' : '') +
       '<span style="flex:1"></span>' + (A ? '<button class="btn sm pri" data-nnew>' + ico('plus') + '쓰기</button>' : '') +
@@ -610,7 +642,7 @@
   function findN(id) { return st.home.notices.filter(function (x) { return x.id === id; })[0]; }
   function bindNotices() {
     var C = $('#noticeCard'); if (!C) return;
-    C.querySelectorAll('[data-ntoggle]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); st.nOpen = !st.nOpen; if (!st.nOpen) st.nItem = null; drawHome(); if (st.nOpen) { var c = $('#noticeCard'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }; });
+    C.querySelectorAll('[data-ntoggle]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); st.nOpen = st.nOpen === false; if (!st.nOpen) st.nItem = null; drawHome(); if (st.nOpen) { var c = $('#noticeCard'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }; });
     C.querySelectorAll('[data-nnew]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); editNotice(null); }; });
     C.querySelectorAll('[data-nopen]').forEach(function (b) {
       b.onclick = function () {
@@ -871,7 +903,30 @@
     P.querySelectorAll('[data-fill]').forEach(function (b) { b.onclick = function () { fillForm(find(b.dataset.fill)); }; });
     bindActs(P);
   }
-  function find(id) { return st.home.items.filter(function (x) { return x.id === id; })[0]; }
+  function find(id) { return st.home.items.concat(st.home.promos || []).filter(function (x) { return x.id === id; })[0]; }
+  /* ---------- 프로모션: 일정·취합 목록에서 빼고 홈에서만 요약 ---------- */
+  var PROMO_RE = /^\[프로모션\]\s*/;
+  function isPromo(it) { return it && it.type === '일정' && PROMO_RE.test(it.title || ''); }
+  function splitPromo(h) { h.promos = h.items.filter(isPromo); h.items = h.items.filter(function (it) { return !isPromo(it); }); }
+  function promoCardHtml() {
+    var h = st.home, A = isAdmin(), t = h.today, end = addDays(t, 14);
+    var rows = (h.promos || []).filter(function (it) { var s0 = it.start || it.due, e0 = it.due || it.start; return e0 && e0 >= t && s0 <= end; })
+      .map(function (it) {
+        var s0 = it.start || it.due, e0 = it.due || it.start, on = s0 <= t;
+        return { it: it, s0: s0, e0: e0, on: on, left: Math.round((dt(on ? e0 : s0) - dt(t)) / 864e5) };
+      })
+      .sort(function (a, b) { return (a.on === b.on ? 0 : a.on ? -1 : 1) || (a.on ? a.e0.localeCompare(b.e0) : a.s0.localeCompare(b.s0)); });
+    var nOn = rows.filter(function (r) { return r.on; }).length, nSoon = rows.length - nOn;
+    var list = rows.length ? '<ul class="pml">' + rows.map(function (r) {
+      var it = r.it, kind = /^스팟/.test(it.body || '') ? '스팟' : '정규';
+      var st0 = r.on ? (r.left === 0 ? '오늘 종료' : r.left + '일 남음') : (r.left === 1 ? '내일 시작' : r.left + '일 뒤 시작');
+      return '<li class="' + (r.on ? 'on' : 'soon') + '"><span class="prk' + (kind === '스팟' ? ' s' : '') + '">' + kind + '</span><b>' + esc(it.title.replace(PROMO_RE, '')) + '</b>' +
+        '<span class="pmd">' + md(r.s0) + ' ~ ' + md(r.e0) + '</span><span class="pms ' + (r.on ? (r.left <= 2 ? 'r' : 'b') : 'y') + '">' + st0 + '</span>' +
+        (A ? '<span class="pma"><button class="link" data-edit="' + esc(it.id) + '">수정</button><button class="link warn" data-del="' + esc(it.id) + '">삭제</button></span>' : '') + '</li>';
+    }).join('') + '</ul>' : '<p class="empty">진행 중이거나 2주 안에 시작하는 프로모션이 없습니다.' + (A ? ' 「불러오기」로 최신 파일을 읽어 오세요.' : '') + '</p>';
+    return '<section class="card c12 pmc"><h2>' + ico('cal') + '프로모션 <span class="mut sm" style="font-weight:600">진행 중 ' + nOn + '건 · 2주 안 시작 ' + nSoon + '건</span>' +
+      (A ? '<button class="btn sm" data-act="promo" style="margin-left:auto">' + ico('cal') + '불러오기</button>' : '') + '</h2>' + list + '</section>';
+  }
   function doItem(id) { var it = find(id); if (!it) return; if (it.type === '양식') fillForm(it); else focusItem(id); }
 
   /* 근무현황 화면으로 옮겨서 예전 「주요 일정·근무인원」 시트 바로가기는 숨김 */
@@ -1275,10 +1330,81 @@
   }
 
   /* ---------- 메뉴별 도구 ---------- */
+  /* ---------- 매장 기본 정보 (매장정보 MASTER) ---------- */
+  var MS = { d: null, i: 0, busy: false };
+  function masterLoad() {
+    var box = $('#msBox'); if (!box) return;
+    box.innerHTML = '<p class="hint">매장 정보를 불러오는 중…</p>';
+    api('masterGet', {}).then(function (r) {
+      var b = $('#msBox'); if (!b) return;
+      if (!r.ok) { if (r.code !== 'AUTH') b.innerHTML = '<p class="hint">' + (/action|알 수 없는|unknown/i.test(r.err || '') ? '서버를 새 버전으로 배포하면 여기서 매장 정보를 보고 고칠 수 있습니다.' : esc(r.err)) + '</p>'; return; }
+      var first = !MS.d; MS.d = r; if (MS.i >= r.rows.length) MS.i = 0;
+      if (first && !isAdmin()) r.rows.forEach(function (x, i) { if (x.store === st.home.account) MS.i = i; });   // 점장은 우리 매장부터
+      masterDraw();
+    });
+  }
+  function masterDraw() {
+    var b = $('#msBox'), d = MS.d; if (!b || !d) return;
+    if (!d.rows.length) { b.innerHTML = '<p class="empty">매장정보 시트에서 우리 매장 줄을 찾지 못했습니다.</p>'; return; }
+    var row = d.rows[MS.i], secs = [], by = {};
+    d.cols.forEach(function (k, j) { if (!by[k.sec]) { by[k.sec] = []; secs.push(k.sec); } by[k.sec].push(j); });
+    var pick = d.rows.length > 1 ? '<label class="fld msp">매장 고르기<select id="msSel">' + d.rows.map(function (x, i) {
+      return '<option value="' + i + '"' + (i === MS.i ? ' selected' : '') + '>' + esc(x.store) + '</option>'; }).join('') + '</select></label>' : '';
+    b.innerHTML = pick + '<div class="msh"><b>' + esc(row.store) + '</b><span>회색 칸은 여기서 고칠 수 없습니다.</span></div>' +
+      secs.map(function (sn) {
+        return '<details class="mss"' + (sn === secs[0] ? ' open' : '') + '><summary>' + esc(sn) + '<i>' + by[sn].length + '칸</i></summary><div class="msg">' +
+          by[sn].map(function (j) {
+            var k = d.cols[j], lock = k.ro || row.fx[j];
+            return '<label class="fld' + (lock ? ' lk' : '') + '">' + esc(k.label) + (row.fx[j] ? ' <em>자동 계산</em>' : k.ro ? ' <em>잠김</em>' : '') +
+              '<input data-mc="' + k.c + '" data-j="' + j + '" value="' + esc(row.v[j]) + '"' + (lock ? ' readonly tabindex="-1"' : '') + '></label>';
+          }).join('') + '</div></details>';
+      }).join('') +
+      '<div class="msf"><span id="msN" class="muted sm">바꾼 칸 없음</span><button class="btn" id="msUndo" disabled>되돌리기</button><button class="btn pri" id="msSave" disabled>' + ico('check') + '저장</button></div>';
+    var sel = $('#msSel');
+    if (sel) sel.onchange = function () {
+      if (masterDirty().n && !confirm('저장하지 않은 내용이 있습니다. 다른 매장으로 넘어갈까요?')) { sel.value = MS.i; return; }
+      MS.i = +sel.value; masterDraw();
+    };
+    $$('#msBox input[data-mc]').forEach(function (inp) {
+      inp.oninput = function () { inp.classList.toggle('chg', inp.value !== row.v[+inp.dataset.j]); masterCount(); };
+    });
+    $('#msUndo').onclick = function () { masterDraw(); };
+    $('#msSave').onclick = masterSave;
+  }
+  function masterDirty() {
+    var row = MS.d.rows[MS.i], ch = {}, n = 0;
+    $$('#msBox input[data-mc]').forEach(function (inp) {
+      if (inp.readOnly) return;
+      if (inp.value !== row.v[+inp.dataset.j]) { ch[inp.dataset.mc] = inp.value; n++; }
+    });
+    return { ch: ch, n: n };
+  }
+  function masterCount() {
+    var n = masterDirty().n;
+    $('#msN').textContent = n ? n + '칸 바뀜' : '바꾼 칸 없음';
+    $('#msSave').disabled = !n || MS.busy; $('#msUndo').disabled = !n;
+  }
+  function masterSave() {
+    var dd = masterDirty(), row = MS.d.rows[MS.i]; if (!dd.n || MS.busy) return;
+    MS.busy = true; $('#msSave').disabled = true;
+    api('masterSave', { row: row.row, store: row.store, changes: dd.ch }).then(function (r) {
+      MS.busy = false;
+      if (!r.ok) { if (r.code !== 'AUTH') alert(r.err); masterCount(); return; }
+      toast(row.store + ' 정보 ' + (r.n || dd.n) + '칸을 저장했습니다.');
+      masterLoad();
+    });
+  }
+  function masterCardHtml() {
+    return '<section class="card ms"><h2>' + ico('store') + '매장 기본 정보 <span class="muted sm">매장정보 MASTER 시트와 연결</span></h2>' +
+      '<p class="hint">여기서 고치면 시트에 바로 저장되고, 누가 언제 무엇을 바꿨는지 기록이 남습니다.</p><div id="msBox"></div></section>';
+  }
+
   function drawMenu(p) {
     var m = menuOf(p), items = st.home.menus.filter(function (x) { return x.menu === p; });
     $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>' + m[1] + '</div><h1>' + m[1] + '</h1><p>' + esc(m[5] || '') + '</p></div></div>' +
+      (p === 'ops' ? masterCardHtml() : '') +
       '<section class="card"><h2>' + ico(m[2]) + '도구와 바로가기</h2>' + (items.length ? '<div class="tools">' + items.map(function (x) { return toolCard(x, false); }).join('') + '</div>' : '<p class="empty">아직 연결된 도구가 없습니다.</p>') + '</section>';
+    if (p === 'ops') masterLoad();
   }
 
   /* ---------- 계정 관리 (지역장) ---------- */

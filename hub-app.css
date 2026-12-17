@@ -669,3 +669,41 @@ th.sdh span{font-size:12px;font-weight:800;color:#334155}
 .sg.dense.s7 th.sdh b{font-size:15px}.sg.dense.s7 th.sdh span{font-size:13.5px}
 .sg.dense.s14 th.sdh b{font-size:12.5px}.sg.dense.s14 th.sdh span{font-size:12px}
 .sg.dense.s31 th.sdh span{font-size:11px}
+/* 프로모션 불러오기 */
+.ph>.pha{flex:0 0 auto;min-width:0}
+.prl{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.prw{display:grid;grid-template-columns:22px auto 1fr auto;grid-template-areas:"c k t s" "c k d s";align-items:center;column-gap:8px;padding:9px 10px;border:1px solid var(--line,#dbe1ea);border-radius:10px;cursor:pointer}
+.prw input{grid-area:c;width:18px;height:18px}.prw b{grid-area:t;font-size:14px}.prw .prd{grid-area:d;font-size:12.5px;color:var(--sub)}.prw .prd s{color:#94a3b8;margin-left:4px}
+.prk{grid-area:k;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:#1e3a8a;color:#fff}.prk.s{background:#be185d}
+.prs{grid-area:s;font-style:normal;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px}
+.prs.b{background:#dbeafe;color:#1e40af}.prs.y{background:#fef3c7;color:#92400e}.prs.n{background:#f1f5f9;color:#64748b}
+.prw.same{opacity:.65;cursor:default}
+/* 매장 기본 정보 */
+.ms .msp{max-width:320px}
+.msh{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin:6px 0 10px}
+.msh b{font-size:17px}.msh span{font-size:12.5px;color:var(--sub)}
+.mss{border:1px solid #e3e8f0;border-radius:12px;margin:8px 0;background:#fff}
+.mss>summary{cursor:pointer;padding:11px 14px;font-weight:800;font-size:14.5px;list-style:none;display:flex;justify-content:space-between}
+.mss>summary::-webkit-details-marker{display:none}
+.mss>summary i{font-style:normal;font-weight:600;font-size:12px;color:var(--sub)}
+.mss[open]>summary{border-bottom:1px solid #eef1f6}
+.msg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;padding:2px 14px 8px}
+.msg .fld{margin:8px 0}
+.msg .fld em{font-style:normal;font-size:11px;font-weight:700;color:#64748b;background:#eef1f6;border-radius:6px;padding:1px 6px;margin-left:4px}
+.msg .fld input{padding:9px 11px;font-size:14px}
+.msg .fld.lk input{background:#f3f5f9;color:#64748b}
+.msg .fld input.chg{border-color:#d4a106;background:#fff9e3}
+.msf{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:10px 0 2px;background:linear-gradient(transparent,#fff 30%)}
+.msf #msN{margin-right:auto}
+/* 홈: 프로모션 요약 */
+.pmc h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pml{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.pml li{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"k t s" "k d a";align-items:center;gap:2px 10px;padding:10px 12px;border:1px solid #e3e8f0;border-radius:12px;background:#fff}
+.pml li.on{border-left:4px solid #2f5fd0}
+.pml li.soon{border-left:4px solid #e0a400;background:#fffdf5}
+.pml .prk{grid-area:k}.pml b{grid-area:t;font-size:14.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pml .pmd{grid-area:d;font-size:12.5px;color:var(--sub)}
+.pml .pms{grid-area:s;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.pml .pms.b{background:#e6eeff;color:#1f4fbf}.pml .pms.r{background:#fde8e8;color:#c01d22}.pml .pms.y{background:#fff3c4;color:#7a5600}
+.pml .pma{grid-area:a;display:flex;gap:8px;justify-content:flex-end}
+.pml .pma .link{font-size:12px}.pml .pma .warn{color:#c01d22}
