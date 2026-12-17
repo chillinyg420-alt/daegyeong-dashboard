@@ -234,6 +234,9 @@
   function myDone(it) { return !!(it.mine && it.mine.done); }
   function isOpen(it) { return !!it.open; }   // 대상 지정 안 함: 낸 매장만 집계, 미제출 없음
   function missing(it) { return isOpen(it) ? 0 : Math.max(0, (it.total || 0) - (it.done || 0)); }
+  /* 지역장이 아직 챙길 것: 일정, 대상 지정 안 한 취합(완료하기 전까지), 미제출 매장이 남은 취합 */
+  function pendA(it) { return !it.closed && (!isColl(it) || isOpen(it) || missing(it) > 0); }
+  function subTxt(it) { return isOpen(it) ? '제출 ' + (it.done || 0) + '곳 · 완료하기 전' : '미제출 ' + missing(it) + '곳 / ' + it.total + '곳'; }
   function needsMe(it) { return isColl(it) && !isOpen(it) && !myDone(it) && phase(it) !== 'soon'; }
   function dLabel(n) { return n === 0 ? 'D-DAY' : n > 0 ? 'D-' + n : 'D+' + (-n); }
   function dOf(it) { return it.due ? it.dday : it.start ? it.startIn : null; }
@@ -246,8 +249,8 @@
     var week = items.filter(function (it) { return inWeek(it, w); }).length;
     if (isAdmin()) {
       var miss = live.reduce(function (a, it) { return a + missing(it); }, 0);
-      var soon = items.filter(function (it) { return !it.closed && (it.dday === 0 || it.dday === 1); }).filter(function (it) { return !isColl(it) || missing(it) > 0; });
-      var over = colls.filter(function (it) { return phase(it) === 'past' && missing(it) > 0 && it.dday >= -7; });
+      var soon = items.filter(function (it) { return !it.closed && (it.dday === 0 || it.dday === 1); }).filter(pendA);
+      var over = colls.filter(function (it) { return phase(it) === 'past' && pendA(it) && it.dday >= -7; });
       return { live: live, miss: miss, soon: soon, over: over, week: week };
     }
     var mine = colls.filter(function (it) { return phase(it) !== 'soon' && (!isOpen(it) || myDone(it)); }), todo = mine.filter(function (it) { return !myDone(it); });
@@ -343,7 +346,7 @@
     var al = alerts();
     $('#bellPop').innerHTML = '<h4>알림</h4>' + (al.length ? al.map(function (it) {
       var t = tagOf(it);
-      return '<div class="pi" data-item="' + esc(it.id) + '"><span class="tag ' + t[0] + '">' + t[1] + '</span><div><b>' + esc(it.title) + '</b><div class="sm muted">' + (isAdmin() ? '미제출 ' + missing(it) + '곳' : '아직 제출하지 않았어요') + '</div></div></div>';
+      return '<div class="pi" data-item="' + esc(it.id) + '"><span class="tag ' + t[0] + '">' + t[1] + '</span><div><b>' + esc(it.title) + '</b><div class="sm muted">' + (isAdmin() ? subTxt(it) : '아직 제출하지 않았어요') + '</div></div></div>';
     }).join('') : '<p class="empty">급한 알림이 없습니다.</p>');
     $$('#bellPop [data-item]').forEach(function (d) { d.onclick = function () { $('#bellPop').hidden = true; focusItem(d.dataset.item); }; });
   }
@@ -448,14 +451,14 @@
   function drawHome() {
     var h = st.home, s = stats(), A = isAdmin();
     var hello = A ? '지역장님, 안녕하세요' : h.account + ' 점장님, 안녕하세요';
-    var todayN = h.items.filter(function (it) { return !it.closed && it.dday === 0 && (A ? (!isColl(it) || missing(it) > 0) : (!isColl(it) || !myDone(it))); }).length;
+    var todayN = h.items.filter(function (it) { return !it.closed && it.dday === 0 && (A ? pendA(it) : (!isColl(it) || !myDone(it))); }).length;
 
     /* 1) 급한 알림 쌓기: 가장 급한 것이 맨 위 */
     var urgent = A ? s.over.concat(s.soon.filter(isColl)) : s.urgent;
     var arow = function (it) {
       var t = tagOf(it), lv = it.dday !== null && it.dday <= 0 ? 'r' : 'y';
-      return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + esc(t[1]) + '</b><span>[' + TYPE[it.type][0] + '] ' + esc(it.title) + ' · ' + (A ? '미제출 ' + missing(it) + '곳 / ' + it.total + '곳' : '아직 제출하지 않았어요') + ' · ' + period(it) + '</span>' +
-        (A ? '<button class="btn sm warn" data-res="' + esc(it.id) + '">미제출 확인</button>' : '<button class="btn sm warn" data-do="' + esc(it.id) + '">지금 하기</button>') + '</div>';
+      return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + esc(t[1]) + '</b><span>[' + TYPE[it.type][0] + '] ' + esc(it.title) + ' · ' + (A ? subTxt(it) : '아직 제출하지 않았어요') + ' · ' + period(it) + '</span>' +
+        (A ? '<button class="btn sm warn" data-res="' + esc(it.id) + '">' + (isOpen(it) ? '제출 현황' : '미제출 확인') + '</button>' : '<button class="btn sm warn" data-do="' + esc(it.id) + '">지금 하기</button>') + '</div>';
     };
     var al;
     if (urgent.length) {
@@ -485,7 +488,7 @@
       if (it.closed) return false;
       if (phase(it) === 'soon') return it.startIn !== null && it.startIn <= 7;   // 7일 안에 시작하는 것도 미리 보이기
       if (!A && isOpen(it) && !myDone(it)) return it.dday !== null && it.dday >= 0 && it.dday <= 7;
-      if (A) { if (isColl(it) && missing(it) === 0) return false; } else if (isColl(it) && myDone(it)) return false;
+      if (A) { if (!pendA(it)) return false; } else if (isColl(it) && myDone(it)) return false;
       if (phase(it) === 'past') return isColl(it) && it.dday >= -7;
       return it.dday === null ? !isColl(it) : it.dday <= 7;
     }).slice(0, 8);
@@ -522,7 +525,7 @@
     /* 5) 다가오는 일정·취합 넘기기 카드 (2주) */
     var end = addDays(h.today, 14);
     var up = h.items.filter(function (it) {
-      var d = it.due || it.start; return !it.closed && d && d >= h.today && d <= end && !(A ? (isColl(it) && missing(it) === 0) : (isColl(it) && myDone(it)));
+      var d = it.due || it.start; return !it.closed && d && d >= h.today && d <= end && (A ? pendA(it) : !(isColl(it) && myDone(it)));
     }).slice(0, 12);
     var carHtml = up.length ? '<div class="car"><button class="cn pv" data-car="-1" aria-label="이전">‹</button><div class="track" id="carT">' + up.map(function (it) {
       var t = tagOf(it);
@@ -755,7 +758,7 @@
 
   function itemCard(it) {
     var A = isAdmin(), T = TYPE[it.type], t = tagOf(it), coll = isColl(it), link = safeUrl(it.link);
-    var hot = !it.closed && coll && !isOpen(it) && (A ? missing(it) > 0 : !myDone(it)) && it.dday !== null && it.dday <= 1 && phase(it) !== 'soon';
+    var hot = !it.closed && coll && (A ? pendA(it) : !isOpen(it) && !myDone(it)) && it.dday !== null && it.dday <= 1 && phase(it) !== 'soon';
     var meta = '<span>' + ico('clock', '') .replace('class="svi ', 'style="width:14px;height:14px;vertical-align:-2px" class="svi ') + ' <b>' + period(it) + '</b></span>';
     if (A) meta += '<span>대상 <b>' + (isOpen(it) ? '지정 안 함' : it.target === '전체' ? '전체 매장' : it.total + '곳') + '</b></span>';
     if (it.closed) meta += '<span>완료 <b>' + esc(it.closed) + '</b></span>';
