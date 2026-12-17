@@ -242,7 +242,7 @@
     return menus().some(function (m) { return m[0] === want; }) ? want : 'home';
   }
   /* 일정·취합: 휴대폰 ↔ PC 폭이 바뀌면 보기(주간 띠 ↔ 흐름·달력)를 다시 그림 */
-  (function () { var mq = window.matchMedia('(max-width:700px)'), f = function () { if (st.home && st.page === 'sched') drawSched(); };
+  (function () { var mq = window.matchMedia('(max-width:700px)'), f = function () { if (st.home && st.page === 'sched') drawSched(); else if (st.home && st.page === 'shift' && st.sh && st.sh.view !== 'month') drawShift(); };
     if (mq.addEventListener) mq.addEventListener('change', f); else if (mq.addListener) mq.addListener(f); })();
   window.addEventListener('hashchange', function () { if (st.home && !$('#v-app').hidden) { var p = fromHash(); if (p !== st.page) go(p); } });
 
@@ -1860,7 +1860,11 @@
   }
   function shortStore(s) { return String(s).replace(/^([A-Z]+)\s+/, '<i class="chn">$1</i>'); }
   function shiftState() { if (!st.sh) st.sh = { view: 'grid', span: 7 }; if (!st.sh.span) st.sh.span = 7; if (!st.sh.from) st.sh.from = weekRange(st.home.today)[0]; return st.sh; }
+  function mobStore(s) { var m = String(s).match(/^([A-Z]+)\s+(.*)$/); if (!m) return s; var n = m[2].replace(/^대구(?=.{3,})/, '').replace(/점$/, ''); return '<i class="chn">' + m[1] + '</i>' + n; }
+  function shMob() { return !!(window.matchMedia && window.matchMedia('(max-width:700px)').matches); }   // 휴대폰: 근무표는 늘 한 주
+  function spanEff() { return shMob() ? 7 : st.sh.span; }
   function spanRange(S) {
+    if (shMob()) return { from: weekRange(S.from)[0], n: 7 };
     if (S.span === 31) { var y = +S.from.slice(0, 4), m = +S.from.slice(5, 7), last = new Date(Date.UTC(y, m, 0)).getUTCDate(); return { from: S.from.slice(0, 8) + '01', n: last }; }
     return { from: S.from, n: S.span };
   }
@@ -1896,7 +1900,7 @@
   }
   function rangeNav(d, A, kpi) {
     var S = st.sh, first = d.days[0], last = d.days[d.days.length - 1];
-    var lbl = A && S.span === 31 ? (+first.slice(0, 4)) + '년 ' + (+first.slice(5, 7)) + '월' : md(first) + ' ~ ' + md(last);
+    var lbl = A && spanEff() === 31 ? (+first.slice(0, 4)) + '년 ' + (+first.slice(5, 7)) + '월' : md(first) + ' ~ ' + md(last);
     var isNow = st.home.today >= first && st.home.today <= last;
     return '<div class="sgbar"><div class="wnav"><button class="btn sm" data-wk="-1" aria-label="이전">‹</button><b>' + lbl + '</b><button class="btn sm" data-wk="1" aria-label="다음">›</button>' +
       (isNow ? '<span class="nowb">오늘 포함</span>' : '<button class="link" data-wk="0">오늘로</button>') + '</div>' +
@@ -1917,7 +1921,7 @@
 
   /* 지역장: 근무표 (1주·2주·한 달 / 한눈에·자세히) */
   function shiftAdminHtml(d, ro) {   // ro: 점장 화면의 지역 전체 보기 (읽기만)
-    var days = d.days, hm = holMap(d), today = st.home.today, nStore = d.allStores.length, S = st.sh, dense = true, SP = ro ? 7 : S.span;
+    var days = d.days, hm = holMap(d), today = st.home.today, nStore = d.allStores.length, S = st.sh, dense = true, SP = ro || shMob() ? 7 : S.span, MOB = shMob();
     var focus = days.indexOf(today) >= 0 ? today : days[0], out = '';
     var cellOf = function (s, dd) { var k = s + '|' + dd, o = d.rows[k], p = d.pend[k]; return { o: o, p: p, show: p && p.state === '대기' ? p : o }; };
     var fk = { mgr: 0, real: 0, any: 0, low: 0, notes: 0 };
@@ -1956,10 +1960,11 @@
         var inner;
         if (dense) {
           if (SP === 31) inner = '<div class="cx m" style="--k2:' + (sh && sh.status ? 'var(--k)' : 'transparent') + '"><span class="mb k-' + (sh && sh.status ? stampOf(sh.status)[0] : '0') + '"></span>' + (self ? '<span class="ms1">' + (sh && sh.status ? esc(miniLabel(sh.status).charAt(0)) : '') + '</span>' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') + '</div>';
+          else if (MOB) inner = '<div class="cx mo">' + miniStamp(sh && sh.status) + (self ? '' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') + '</div>' + (note ? '<i class="ncr"></i>' : '');
           else inner = '<div class="cx">' + miniStamp(sh && sh.status) + (self ? '' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') +
             (SP === 7 && (sn || rv) ? '<i class="mv">' + (sn ? '−' + sn : '') + (rv ? '+' + rv : '') + '</i>' : '') +
             (note && SP === 7 ? '<span class="nx">' + esc(note) + '</span>' : '') + '</div>';
-          if (note && SP !== 7) inner += '<i class="ncr"></i>';
+          if (note && SP !== 7 && !MOB) inner += '<i class="ncr"></i>';
           if (pend) inner += '<i class="pdot"></i>';
         } else {
           inner = stampHtml(sh && sh.status) + (self ? '' : '<span class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + (sn || rv ? '<i class="mv">' + (sn ? '−' + sn : '') + (rv ? '+' + rv : '') + '</i>' : '') + '</span>') +
@@ -1967,21 +1972,21 @@
         }
         return '<td class="' + cls + '"' + (ro ? '' : ' data-cell="' + esc(s) + '|' + dd + '"') + ' title="' + esc(cellTip(s, dd, sh, rn, sn, rv, pend)) + '">' + inner + '</td>';
       }).join('');
-      return '<tr class="' + (self ? 'self' : '') + (gsep ? ' gsep' : '') + (ro && s === d.me ? ' me' : '') + '"><th class="sl">' + (ro ? '<span class="shn" title="' + esc(s) + '">' + shortStore(esc(s)) + (s === d.me ? '<i class="meb">우리</i>' : '') + '</span>' : '<button class="shn" data-edit="' + esc(s) + '" title="' + esc(s) + ' 한 주 고치기">' + shortStore(esc(s)) + '</button>') + '</th>' + tds + '</tr>';
+      return '<tr class="' + (self ? 'self' : '') + (gsep ? ' gsep' : '') + (ro && s === d.me ? ' me' : '') + '"><th class="sl">' + (ro ? '<span class="shn" title="' + esc(s) + '">' + (MOB ? mobStore(esc(s)) : shortStore(esc(s))) + (s === d.me ? '<i class="meb">우리</i>' : '') + '</span>' : '<button class="shn" data-edit="' + esc(s) + '" title="' + esc(s) + ' 한 주 고치기">' + (MOB ? mobStore(esc(s)) : shortStore(esc(s))) + '</button>') + '</th>' + tds + '</tr>';
     }).join('');
     var head = days.map(function (dd, i) {
       var h = hm[dd], dow = dt(dd).getUTCDay();
-      return '<th class="sdh' + dcls(dd, i) + '" title="' + esc(md(dd) + (h ? ' ' + h.name + (h.pay ? ' (수당일)' : '') : '')) + '"><b>' + (SP === 31 ? '' : (+dd.slice(5, 7)) + '월 ') + (+dd.slice(8)) + '일</b><span>' + '일월화수목금토'.charAt(dow) + '</span>' +
-        (h && SP !== 31 ? '<em>' + esc(h.name) + '</em>' : '') + (h && h.pay ? '<i class="pay">수당</i>' : '') + '</th>';
+      return '<th class="sdh' + dcls(dd, i) + '" title="' + esc(md(dd) + (h ? ' ' + h.name + (h.pay ? ' (수당일)' : '') : '')) + '"><b>' + (SP === 31 || MOB ? '' : (+dd.slice(5, 7)) + '월 ') + (+dd.slice(8)) + (MOB ? '' : '일') + '</b><span>' + '일월화수목금토'.charAt(dow) + '</span>' +
+        (h && SP !== 31 && !MOB ? '<em>' + esc(h.name) + '</em>' : '') + (h && h.pay ? '<i class="pay">수당</i>' : '') + '</th>';
     }).join('');
     var thead = '<tr><th class="sl"></th>' + head + '</tr>';
-    var foot = '<tr class="ft"><th class="sl">점장 근무</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '"><b>' + c.mgr + '</b><small>/' + nStore + '</small></td>'; }).join('') + '</tr>' +
-      '<tr class="ft low"><th class="sl">1명 이하</th>' + cnt.map(function (c, i) { return '<td class="' + (c.low ? 'on' : '') + dcls(days[i], i) + '">' + (c.low ? c.low + '곳' : '–') + '</td>'; }).join('') + '</tr>' +
-      '<tr class="ft tot"><th class="sl">실 근무 합계</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '">' + (c.any ? c.real : '–') + '</td>'; }).join('') + '</tr>';
+    var foot = '<tr class="ft"><th class="sl">' + (MOB ? '점장' : '점장 근무') + '</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '"><b>' + c.mgr + '</b><small>/' + nStore + '</small></td>'; }).join('') + '</tr>' +
+      '<tr class="ft low"><th class="sl">' + (MOB ? '1명↓' : '1명 이하') + '</th>' + cnt.map(function (c, i) { return '<td class="' + (c.low ? 'on' : '') + dcls(days[i], i) + '">' + (c.low ? c.low + (MOB ? '' : '곳') : '–') + '</td>'; }).join('') + '</tr>' +
+      '<tr class="ft tot"><th class="sl">' + (MOB ? '실 근무' : '실 근무 합계') + '</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '">' + (c.any ? c.real : '–') + '</td>'; }).join('') + '</tr>';
     out += '<section class="card c12 sgcard' + (S.full ? ' sgfull' : '') + '">' + (ro ? '<div class="sgbar"><h2 class="sgh">' + ico('people') + '지역 전체 근무 <small>' + md(days[0]) + ' ~ ' + md(days[days.length - 1]) + ' · 모든 매장에 똑같이 보입니다 · 지역장 확인을 마친 내용</small></h2>' + kpi + '</div>' : rangeNav(d, true, kpi)) +
-      '<div class="sgw"><table class="sg s' + SP + (dense ? ' dense' : '') + '"><thead>' + thead + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
+      '<div class="sgw"><table class="sg s' + SP + (dense ? ' dense' : '') + (MOB ? ' mob' : '') + '"><thead>' + thead + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
       '<div class="sglg"><span><b class="lg r"></b>1명 이하</span><span><b class="lg o"></b>2명</span><span><b class="lg g"></b>3명 이상</span><span><b class="lg y"></b>비고</span><span><b class="lg p"></b>확인 대기</span>' +
-      '<span>숫자 = 실 근무(인원 − 보냄 + 받음) · ' + (ro ? '우리 매장 줄은 파란색으로 표시' : '칸에 마우스를 올리면 비고까지 보이고, 누르면 그 주를 고칩니다') + '</span></div></section>';
+      '<span>숫자 = 실 근무(인원 − 보냄 + 받음) · ' + (ro ? '우리 매장 줄은 파란색으로 표시' : MOB ? '칸을 누르면 그 주를 고칩니다 · 노란 모서리 = 비고(아래 목록)' : '칸에 마우스를 올리면 비고까지 보이고, 누르면 그 주를 고칩니다') + '</span></div></section>';
     if (ro) return out;
     notes.sort(function (a, b) { return a.dd < b.dd ? -1 : a.dd > b.dd ? 1 : a.s.localeCompare(b.s, 'ko'); });
     out += '<section class="card c12 ntcard"><h2>' + ico('edit') + (SP === 7 ? '이번 주' : SP === 14 ? '2주' : '이달') + ' 비고 <span class="mut sm" style="font-weight:600">' + notes.length + '건</span></h2>' +
@@ -2225,9 +2230,9 @@
     $$('#page [data-wk]').forEach(function (b) {
       b.onclick = function () {
         var n = +b.dataset.wk;
-        if (n === 0) S.from = A && S.span === 31 ? st.home.today.slice(0, 8) + '01' : weekRange(st.home.today)[0];
-        else if (A && S.span === 31) { var y = +d.days[0].slice(0, 4), m = +d.days[0].slice(5, 7); S.from = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10); }
-        else S.from = addDays(d.days[0], n * (A ? S.span : 7));
+        if (n === 0) S.from = A && spanEff() === 31 ? st.home.today.slice(0, 8) + '01' : weekRange(st.home.today)[0];
+        else if (A && spanEff() === 31) { var y = +d.days[0].slice(0, 4), m = +d.days[0].slice(5, 7); S.from = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10); }
+        else S.from = addDays(d.days[0], n * (A ? spanEff() : 7));
         drawShift();
       };
     });
