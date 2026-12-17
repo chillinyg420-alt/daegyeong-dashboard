@@ -61,7 +61,7 @@ function notices(){
  const stale=[];Object.values(S.D.peer||{}).flat().forEach(c=>{const li=lastIdx(c.cy);if(li>=0&&pa&&li+1<pa&&!stale.includes(c.n))stale.push(c.n+` (${li+1}월까지)`)});
  if(stale.length)L.push(['info','동업계 자료 끊김: '+stale.join(', ')+' — 폐점·집계 제외 여부 확인 필요']);
  const q=S.D.meta.qa;if(q&&q.pass!==q.total)L.push(['warn',`자료 점검 ${q.pass}/${q.total} — 점검 결과 확인 필요`]);
- (S.D.meta.dq||[]).slice(0,4).forEach(x=>L.push(['info','자료 경고: '+(x.msg||x.m||x[1]||JSON.stringify(x)).toString().slice(0,90)]));
+ (S.D.meta.dq||[]).slice(0,4).forEach(x=>L.push(['info','자료 경고: '+(Array.isArray(x)?`${gname(x[0])} ${x[1]} — ${x[3]||x[2]||''}`:(x.msg||x.m||JSON.stringify(x))).toString().slice(0,90)]));
  return L}
 function hubChrome(){
  if(!S.D)return;const pa=PI().asof;
@@ -69,7 +69,11 @@ function hubChrome(){
  const N=notices();$('#bellN').textContent=N.length||'';$('#bellN').style.display=N.length?'':'none';
  $('#bellList').innerHTML=N.length?N.map(([t,m])=>`<div class="bn ${t}">${m}</div>`).join(''):'<div class="bn">새 알림이 없습니다.</div>';
  const w=N.filter(x=>x[0]==='warn');
- $('#hbanner').innerHTML=w.length?`<div class="hb-alert">${ico('bell')}<b>확인 필요</b><span>${w[0][1]}</span>${w.length>1?`<em>외 ${w.length-1}건</em>`:''}</div>`:'';
+ if(document.documentElement.classList.contains('emb')){   // 허브 안: 종 아이콘이 없으므로 알림을 제목 위에 직접 표시
+  const inf=N.filter(x=>x[0]!=='warn');
+  $('#hbanner').innerHTML=w.map(x=>`<div class="hb-alert">${ico('bell')}<b>확인 필요</b><span>${x[1]}</span></div>`).join('')+
+   (inf.length?`<details class="hb-info"><summary>${ico('bell')}<b>알림 ${inf.length}건</b><span>${inf[0][1].slice(0,60)}${inf[0][1].length>60?'…':''}</span><em>펼치기</em></summary>${inf.map(x=>`<div class="bn">${x[1]}</div>`).join('')}</details>`:'');
+ }else $('#hbanner').innerHTML=w.length?`<div class="hb-alert">${ico('bell')}<b>확인 필요</b><span>${w[0][1]}</span>${w.length>1?`<em>외 ${w.length-1}건</em>`:''}</div>`:'';
  let my='';try{my=localStorage.getItem('dg_store')||''}catch(e){}
  $('#userNm').textContent=my?gname(my):'내 매장 미설정';$('#userAv').textContent=my?(my.split(' ')[1]||my).slice(0,1):'⭐';
 }
@@ -101,7 +105,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  hs.addEventListener('focus',()=>{if(!S.D)return;$('#hsl').innerHTML=S.D.meta.groups.map(g=>`<option value="${g}">`).join('')+Object.values(SUBN).map(t=>`<option value="${t}">`).join('')});
  hs.addEventListener('change',()=>{if(searchGo(hs.value)){hs.value='';hs.blur();window.scrollTo(0,0)}});
  hs.addEventListener('keydown',e=>{if(e.key==='Enter'&&searchGo(hs.value)){hs.value='';hs.blur()}});
- document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();hs.focus()}});
+ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();const t=hs.offsetParent?hs:$('#gsearch');if(t){t.focus();t.select&&t.select()}}});
 });
 
 // ══════════ 동업계 비교 ══════════
@@ -255,7 +259,8 @@ table.pt td.pn{text-align:left;font-size:12px;color:#56607a;line-height:1.45}tab
 svg.lc{width:100%;height:auto;display:block}
 .pr{display:grid;grid-template-columns:minmax(120px,200px) 56px 1fr 80px;gap:10px;align-items:center;font-size:13px;padding:6px 8px;border-radius:10px;cursor:pointer}.pr:hover{background:#f6f9ff}.pr-n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pr b{text-align:right}
 #gate .g-logo{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:900;color:#0f2552;font-size:13px;letter-spacing:.04em;margin-bottom:10px}
-@media(min-width:1001px){#gsearch{display:none}}
+.hb-info{background:#f5f7fb;border:1px solid #e3e8f1;border-radius:14px;padding:10px 16px;margin-bottom:14px;font-size:13px;color:#2b3550}.hb-info summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}.hb-info summary::-webkit-details-marker{display:none}.hb-info summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#56607a}.hb-info summary em{font-style:normal;font-size:12px;color:#2f5fd0;font-weight:700}.hb-info[open] summary em{visibility:hidden}.hb-info .bn{margin:8px 0 0;background:#fff}.hb-info .svi{width:16px;height:16px;color:#2f5fd0}
+@media(min-width:1001px){html:not(.emb) #gsearch{display:none}}
 @media(max-width:1000px){
  .sb{display:none}.hw{margin-left:0}
  .topbar{padding:10px 14px;gap:8px;background:#fff}
@@ -264,6 +269,7 @@ svg.lc{width:100%;height:auto;display:block}
  .tb-search:focus-within{position:absolute;left:10px;right:10px;top:8px;background:#e9edf5;z-index:3}.tb-search:focus-within input{display:block}
  .tb-live,.topbar .hbtn.qa{display:none}.tb-ico{margin-left:0}.tb-user #userNm{display:none}.av{width:30px;height:30px}
  .bellpop{right:10px;top:54px}
+ html.emb .ph .tb-live{display:inline-flex;margin-left:0;font-size:11.5px;padding:5px 11px;white-space:normal}.hb-alert{font-size:13px;padding:10px 12px}
  .hc{padding:12px 12px 90px}.ph h1{font-size:20px}.hc .ctrl{top:55px;border-radius:14px;padding:6px 10px}
  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:#fff;border-top:1px solid #e6eaf2;padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;box-shadow:0 -4px 16px rgba(16,24,40,.08)}
  .mb-i{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;color:#8a93a8;padding:4px 0;border-radius:10px;cursor:pointer;text-decoration:none}.mb-i .svi{width:21px;height:21px}.mb-i.on{color:#0f2552}.mb-i.on .svi{color:#2f5fd0}

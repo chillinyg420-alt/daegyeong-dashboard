@@ -457,10 +457,17 @@
       '<div style="margin-top:12px"><button class="btn" data-act="out">다시 로그인하기</button></div></div></div>';
     bindActs($('#page'));
   }
+  var salesRetry = false;
   window.addEventListener('resize', salesFit);
   window.addEventListener('message', function (e) {   // 매출 화면이 "열쇠가 없거나 틀림"을 알려 올 때
     if (e.origin !== location.origin || !e.data || e.data.dg !== 'login') return;
-    salesBad = true; if (st.page === 'sales') go('sales');
+    if (salesRetry) { salesBad = true; if (st.page === 'sales') go('sales'); return; }
+    salesRetry = true;   // 매출 자료 암호가 바뀐 경우: 새 열쇠를 한 번 다시 받아 자동으로 다시 열기
+    api('dataKey').then(function (k) {
+      if (k && k.ok) { save(K_KEY, k.key); save(K_EXP, String(Date.now() + (remembered() ? 30 * 864e5 : 12 * 36e5)));
+        var sw = $('#salesWrap'); if (sw) sw.remove(); salesFrame = null; if (st.page === 'sales') go('sales'); }
+      else { salesBad = true; if (st.page === 'sales') go('sales'); }
+    });
   });
   document.addEventListener('click', function (e) {   // 허브 곳곳의 "매출 대시보드" 바로가기도 허브 안에서 열기
     var a = e.target.closest && e.target.closest('a[href="' + SALES_URL + '"]');

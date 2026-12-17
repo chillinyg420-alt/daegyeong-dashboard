@@ -314,7 +314,7 @@ function init(){
  const oldGate=/[?&]gate=1/.test(location.search);
  if(!EMB&&!oldGate){toHub();return}
  // 업무 허브에서 로그인하면 허브가 이 기기에 넣어 둔 열쇠로 바로 엽니다 (암호 입력 없음)
- const hk=hubKey();if(hk){unlock(hk).catch(()=>{hubKeyDel();$('#err').textContent='허브 로그인으로 열지 못했습니다. 지역장에게 알려 주세요. (임시로 공용 암호를 넣으면 열립니다)'});return}
+ const hk=hubKey();if(hk){unlock(hk).catch(()=>{hubKeyDel();if(EMB)return toHub();$('#err').textContent='허브 로그인으로 열지 못했습니다. 지역장에게 알려 주세요. (임시로 공용 암호를 넣으면 열립니다)'});return}
  if(EMB){toHub();return}
  const saved=lsGet('dg_pw');if(saved){$('#pw').value=saved;if($('#remember'))$('#remember').checked=true;
   unlock(saved).catch(()=>{lsDel('dg_pw');$('#pw').value='';$('#err').textContent='저장된 암호가 바뀌었습니다. 새 암호를 입력해 주세요.'})}
