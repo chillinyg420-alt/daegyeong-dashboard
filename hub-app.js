@@ -788,8 +788,31 @@
   function toolCard(m, feat) {
     var u = m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url);
     var inner = '<span class="ki ' + (feat ? 't-b' : 't-t') + '">' + ico(u ? (u === SALES_URL ? 'chart' : 'ext') : 'file') + '</span><div><b>' + esc(m.name) + (m.admin ? ' <span class="badge bd-adm">관리자</span>' : '') + (u ? '' : ' <span class="badge bd-off">준비 중</span>') + '</b><span>' + esc(m.desc) + '</span></div>';
-    return u ? '<a class="tool' + (feat ? ' feat' : '') + '" href="' + esc(u) + '"' + (u === SALES_URL ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + inner + '</a>' : '<div class="tool off">' + inner + '</div>';
+    if (!u) return '<div class="tool off">' + inner + '</div>';
+    var card = '<a class="tool' + (feat ? ' feat' : '') + '" href="' + esc(u) + '"' + (u === SALES_URL ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + inner + '</a>';
+    var qu = u === SALES_URL ? '' : qrUrl(u), sv = qu && qrSvg(qu);
+    return sv ? '<div class="toolw">' + card + '<button type="button" class="qrb" data-qr="' + esc(qu) + '" data-qn="' + esc(m.name) + '" title="휴대폰으로 열기 (QR 크게 보기)" aria-label="' + esc(m.name) + ' QR 코드 크게 보기">' + sv + '</button></div>' : card;
   }
+
+  /* 휴대폰으로 바로 여는 QR (브라우저 안에서만 만듦, 바깥으로 주소를 보내지 않음) */
+  var qrCache = {};
+  function qrUrl(u) { try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
+  function qrSvg(text) {
+    if (!window.qrcode || !text) return '';
+    if (qrCache[text]) return qrCache[text];
+    try {
+      var q = qrcode(0, 'M'); q.addData(text, 'Byte'); q.make();
+      var n = q.getModuleCount(), m = 2, path = '';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) path += 'M' + (c + m) + ' ' + (r + m) + 'h1v1h-1z';
+      return (qrCache[text] = '<svg class="qrs" viewBox="0 0 ' + (n + m * 2) + ' ' + (n + m * 2) + '" shape-rendering="crispEdges" aria-hidden="true"><rect width="100%" height="100%" fill="#fff"/><path d="' + path + '" fill="#0b1b3a"/></svg>');
+    } catch (e) { return ''; }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.qrb'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var u = b.getAttribute('data-qr');
+    openDlg(b.getAttribute('data-qn') + ' QR', '<div class="qrbig">' + qrSvg(u) + '</div><p class="qrh">휴대폰 카메라로 비추면 바로 열립니다.</p>');
+  });
 
   /* 지역장: 완료하기 / 완료 취소 */
   function finItem(it, v, b) {
