@@ -960,8 +960,30 @@
     var inner = '<span class="ki ' + (feat ? 't-b' : 't-t') + '">' + ico(u ? (u === SALES_URL ? 'chart' : 'ext') : 'file') + '</span><div><b>' + esc(m.name) + (m.admin ? ' <span class="badge bd-adm">관리자</span>' : '') + (u ? '' : ' <span class="badge bd-off">준비 중</span>') + '</b><span>' + esc(m.desc) + '</span></div>';
     if (!u) return '<div class="tool off">' + inner + '</div>';
     var card = '<a class="tool' + (feat ? ' feat' : '') + '" href="' + esc(u) + '"' + (u === SALES_URL ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + inner + '</a>';
-    return card;
+    var qu = u === SALES_URL ? '' : qrUrl(u), sv = qu && qrSvg(qu);
+    return sv ? '<div class="toolw">' + card + '<button type="button" class="qrb" data-qr="' + esc(qu) + '" data-qn="' + esc(m.name) + '" title="휴대폰으로 열기 (QR 크게 보기)" aria-label="' + esc(m.name) + ' QR 코드 크게 보기">' + sv + '</button></div>' : card;
   }
+
+  /* 휴대폰으로 바로 여는 QR (브라우저 안에서만 만듦, 바깥으로 주소를 보내지 않음) */
+  var qrCache = {};
+  function qrUrl(u) { try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
+  function qrSvg(text) {
+    if (!window.qrcode || !text) return '';
+    if (qrCache[text]) return qrCache[text];
+    try {
+      var q = qrcode(0, 'M'); q.addData(text, 'Byte'); q.make();
+      var n = q.getModuleCount(), m = 2, path = '';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) path += 'M' + (c + m) + ' ' + (r + m) + 'h1v1h-1z';
+      return (qrCache[text] = '<svg class="qrs" viewBox="0 0 ' + (n + m * 2) + ' ' + (n + m * 2) + '" shape-rendering="crispEdges" aria-hidden="true"><rect width="100%" height="100%" fill="#fff"/><path d="' + path + '" fill="#0b1b3a"/></svg>');
+    } catch (e) { return ''; }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.qrb'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var u = b.getAttribute('data-qr');
+    openDlg(b.getAttribute('data-qn') + ' QR', '<div class="qrbig">' + qrSvg(u) + '</div><p class="qrh">휴대폰 카메라로 비추면 바로 열립니다.</p>');
+  });
+
 
   /* 지역장: 완료하기 / 완료 취소 */
   function finItem(it, v, b) {
@@ -1387,8 +1409,8 @@
   }
 
   /* 지역장: 근무표 (1주·2주·한 달 / 한눈에·자세히) */
-  function shiftAdminHtml(d) {
-    var days = d.days, hm = holMap(d), today = st.home.today, nStore = d.allStores.length, S = st.sh, dense = true;
+  function shiftAdminHtml(d, ro) {   // ro: 점장 화면의 지역 전체 보기 (읽기만)
+    var days = d.days, hm = holMap(d), today = st.home.today, nStore = d.allStores.length, S = st.sh, dense = true, SP = ro ? 7 : S.span;
     var focus = days.indexOf(today) >= 0 ? today : days[0], out = '';
     var cellOf = function (s, dd) { var k = s + '|' + dd, o = d.rows[k], p = d.pend[k]; return { o: o, p: p, show: p && p.state === '대기' ? p : o }; };
     var fk = { mgr: 0, real: 0, any: 0, low: 0, notes: 0 };
@@ -1399,9 +1421,9 @@
     days.forEach(function (dd) { d.stores.forEach(function (s) { var c = cellOf(s, dd); if (c.show && c.show.note) fk.notes++; }); });
     var kp = [['b', (focus === today ? '오늘' : md(focus)) + ' 점장 근무', fk.mgr, '/ ' + nStore], ['g', '실 근무 합계', fk.any ? fk.real : '-', fk.any ? '명' : ''],
       ['r', '1명 이하', fk.low, '곳'], ['y', '확인 대기', d.pendList.length, '일'], ['n', '비고', fk.notes, '건']];
-    var kpi = '<div class="kch">' + kp.filter(function (x) { return x[0] !== 'y'; }).map(function (x) { return '<span class="kc ' + x[0] + (x[0] === 'r' && x[2] ? ' on' : '') + '">' + x[1] + ' <b>' + x[2] + '</b><small>' + x[3] + '</small></span>'; }).join('') + '</div>';
-    if (!d.imported) out += '<div class="hb-alert y">' + ico('alert') + '<span>예전 구글 시트의 12월 근무 기록을 아직 옮기지 않았습니다.</span><button class="btn sm" data-imp>12월 기록 가져오기</button></div>';
-    if (d.pendList.length) {
+    var kpi = '<div class="kch">' + kp.filter(function (x) { return x[0] !== 'y' && !(ro && x[0] === 'n'); }).map(function (x) { return '<span class="kc ' + x[0] + (x[0] === 'r' && x[2] ? ' on' : '') + '">' + x[1] + ' <b>' + x[2] + '</b><small>' + x[3] + '</small></span>'; }).join('') + '</div>';
+    if (!ro && !d.imported) out += '<div class="hb-alert y">' + ico('alert') + '<span>예전 구글 시트의 12월 근무 기록을 아직 옮기지 않았습니다.</span><button class="btn sm" data-imp>12월 기록 가져오기</button></div>';
+    if (!ro && d.pendList.length) {
       var by = {}; d.pendList.forEach(function (p) { by[p.store] = (by[p.store] || 0) + 1; });
       out += '<div class="pbar">' + ico('bell') + '<b>확인 대기 ' + d.pendList.length + '일</b><span class="pbs">' +
         Object.keys(by).map(function (s) { return '<button class="pchip" data-pview="' + esc(s) + '">' + esc(s) + ' <em>' + by[s] + '일</em></button>'; }).join('') +
@@ -1426,35 +1448,36 @@
         var cls = 'c' + dcls(dd, i) + (pend ? ' pend' : rej ? ' rej' : '') + (!sh || !sh.status ? ' blank' : '');
         var inner;
         if (dense) {
-          if (S.span === 31) inner = '<div class="cx m" style="--k2:' + (sh && sh.status ? 'var(--k)' : 'transparent') + '"><span class="mb k-' + (sh && sh.status ? stampOf(sh.status)[0] : '0') + '"></span>' + (self ? '<span class="ms1">' + (sh && sh.status ? esc(miniLabel(sh.status).charAt(0)) : '') + '</span>' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') + '</div>';
+          if (SP === 31) inner = '<div class="cx m" style="--k2:' + (sh && sh.status ? 'var(--k)' : 'transparent') + '"><span class="mb k-' + (sh && sh.status ? stampOf(sh.status)[0] : '0') + '"></span>' + (self ? '<span class="ms1">' + (sh && sh.status ? esc(miniLabel(sh.status).charAt(0)) : '') + '</span>' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') + '</div>';
           else inner = '<div class="cx">' + miniStamp(sh && sh.status) + (self ? '' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') +
-            (S.span === 7 && (sn || rv) ? '<i class="mv">' + (sn ? '−' + sn : '') + (rv ? '+' + rv : '') + '</i>' : '') +
-            (note && S.span === 7 ? '<span class="nx">' + esc(note) + '</span>' : '') + '</div>';
-          if (note && S.span !== 7) inner += '<i class="ncr"></i>';
+            (SP === 7 && (sn || rv) ? '<i class="mv">' + (sn ? '−' + sn : '') + (rv ? '+' + rv : '') + '</i>' : '') +
+            (note && SP === 7 ? '<span class="nx">' + esc(note) + '</span>' : '') + '</div>';
+          if (note && SP !== 7) inner += '<i class="ncr"></i>';
           if (pend) inner += '<i class="pdot"></i>';
         } else {
           inner = stampHtml(sh && sh.status) + (self ? '' : '<span class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + (sn || rv ? '<i class="mv">' + (sn ? '−' + sn : '') + (rv ? '+' + rv : '') + '</i>' : '') + '</span>') +
             (note ? '<span class="nt">' + esc(note) + '</span>' : '') + (pend ? '<i class="pd">대기</i>' : rej ? '<i class="pd r">반려</i>' : '');
         }
-        return '<td class="' + cls + '" data-cell="' + esc(s) + '|' + dd + '" title="' + esc(cellTip(s, dd, sh, rn, sn, rv, pend)) + '">' + inner + '</td>';
+        return '<td class="' + cls + '"' + (ro ? '' : ' data-cell="' + esc(s) + '|' + dd + '"') + ' title="' + esc(cellTip(s, dd, sh, rn, sn, rv, pend)) + '">' + inner + '</td>';
       }).join('');
-      return '<tr class="' + (self ? 'self' : '') + (gsep ? ' gsep' : '') + '"><th class="sl"><button class="shn" data-edit="' + esc(s) + '" title="' + esc(s) + ' 한 주 고치기">' + shortStore(esc(s)) + '</button></th>' + tds + '</tr>';
+      return '<tr class="' + (self ? 'self' : '') + (gsep ? ' gsep' : '') + (ro && s === d.me ? ' me' : '') + '"><th class="sl">' + (ro ? '<span class="shn" title="' + esc(s) + '">' + shortStore(esc(s)) + (s === d.me ? '<i class="meb">우리</i>' : '') + '</span>' : '<button class="shn" data-edit="' + esc(s) + '" title="' + esc(s) + ' 한 주 고치기">' + shortStore(esc(s)) + '</button>') + '</th>' + tds + '</tr>';
     }).join('');
     var head = days.map(function (dd, i) {
       var h = hm[dd], dow = dt(dd).getUTCDay();
       return '<th class="sdh' + dcls(dd, i) + '" title="' + esc(md(dd) + (h ? ' ' + h.name + (h.pay ? ' (수당일)' : '') : '')) + '"><b>' + (+dd.slice(8)) + '</b><span>' + '일월화수목금토'.charAt(dow) + '</span>' +
-        (h && S.span !== 31 ? '<em>' + esc(h.name) + '</em>' : '') + (h && h.pay ? '<i class="pay">수당</i>' : '') + '</th>';
+        (h && SP !== 31 ? '<em>' + esc(h.name) + '</em>' : '') + (h && h.pay ? '<i class="pay">수당</i>' : '') + '</th>';
     }).join('');
     var thead = '<tr><th class="sl"></th>' + head + '</tr>';
     var foot = '<tr class="ft"><th class="sl">점장 근무</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '"><b>' + c.mgr + '</b><small>/' + nStore + '</small></td>'; }).join('') + '</tr>' +
       '<tr class="ft low"><th class="sl">1명 이하</th>' + cnt.map(function (c, i) { return '<td class="' + (c.low ? 'on' : '') + dcls(days[i], i) + '">' + (c.low ? c.low + '곳' : '–') + '</td>'; }).join('') + '</tr>' +
       '<tr class="ft tot"><th class="sl">실 근무 합계</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '">' + (c.any ? c.real : '–') + '</td>'; }).join('') + '</tr>';
-    out += '<section class="card c12 sgcard' + (S.full ? ' sgfull' : '') + '">' + rangeNav(d, true, kpi) +
-      '<div class="sgw"><table class="sg s' + S.span + (dense ? ' dense' : '') + '"><thead>' + thead + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
+    out += '<section class="card c12 sgcard' + (S.full ? ' sgfull' : '') + '">' + (ro ? '<div class="sgbar"><h2 class="sgh">' + ico('people') + '지역 전체 근무 <small>' + md(days[0]) + ' ~ ' + md(days[days.length - 1]) + ' · 모든 매장에 똑같이 보입니다 · 지역장 확인을 마친 내용</small></h2>' + kpi + '</div>' : rangeNav(d, true, kpi)) +
+      '<div class="sgw"><table class="sg s' + SP + (dense ? ' dense' : '') + '"><thead>' + thead + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
       '<div class="sglg"><span><b class="lg r"></b>1명 이하</span><span><b class="lg o"></b>2명</span><span><b class="lg g"></b>3명 이상</span><span><b class="lg y"></b>비고</span><span><b class="lg p"></b>확인 대기</span>' +
-      '<span>숫자 = 실 근무(인원 − 보냄 + 받음) · 칸에 마우스를 올리면 비고까지 보이고, 누르면 그 주를 고칩니다</span></div></section>';
+      '<span>숫자 = 실 근무(인원 − 보냄 + 받음) · ' + (ro ? '우리 매장 줄은 파란색으로 표시' : '칸에 마우스를 올리면 비고까지 보이고, 누르면 그 주를 고칩니다') + '</span></div></section>';
+    if (ro) return out;
     notes.sort(function (a, b) { return a.dd < b.dd ? -1 : a.dd > b.dd ? 1 : a.s.localeCompare(b.s, 'ko'); });
-    out += '<section class="card c12 ntcard"><h2>' + ico('edit') + (S.span === 7 ? '이번 주' : S.span === 14 ? '2주' : '이달') + ' 비고 <span class="mut sm" style="font-weight:600">' + notes.length + '건</span></h2>' +
+    out += '<section class="card c12 ntcard"><h2>' + ico('edit') + (SP === 7 ? '이번 주' : SP === 14 ? '2주' : '이달') + ' 비고 <span class="mut sm" style="font-weight:600">' + notes.length + '건</span></h2>' +
       (notes.length ? '<div class="ntl">' + notes.map(function (n) {
         return '<button class="ntr" data-cell="' + esc(n.s) + '|' + n.dd + '"><b class="' + (n.dd === today ? 'td' : '') + '">' + md(n.dd) + '</b><span class="stn">' + esc(n.s) + '</span><span class="ntt">' + esc(n.t) + '</span>' + (n.pend ? '<i class="pd">대기</i>' : '') + '</button>';
       }).join('') + '</div>' : '<p class="empty">이 기간에 적힌 비고가 없습니다.</p>') + '</section>';
@@ -1470,7 +1493,14 @@
     else if (mine['대기']) msg += '<div class="hb-alert y">' + ico('clock') + '<span>다른 주에 확인 대기 ' + mine['대기'] + '일이 있습니다.</span></div>';
     return msg + '<section class="card c12 sgcard">' + rangeNav(d, false) + '<div id="shEd"></div>' +
       '<div class="shbar"><button class="btn" data-copy>' + ico('copy') + '지난주 복사</button><span style="flex:1"></span><button class="btn pri" data-send>' + ico('send') + '확인 요청 보내기</button></div>' +
-      '<p class="hint">보낸 내용은 지역장님이 확인하면 반영됩니다. 다른 매장이 보낸 지원 인원은 자동으로 더해집니다.</p></section>';
+      '<p class="hint">보낸 내용은 지역장님이 확인하면 반영됩니다. 다른 매장이 보낸 지원 인원은 자동으로 더해집니다.</p></section>' +
+      shareHtml(d);
+  }
+  /* 점장: 지역 전체 근무 (모든 매장 공유, 읽기만) */
+  function shareHtml(d) {
+    if (!d.share) return '<section class="card c12"><p class="hint">지역 전체 근무는 서버를 새 버전으로 배포하면 보입니다.</p></section>';
+    var v = { days: d.days, hol: d.hol, rows: d.share.rows, recv: d.share.recv, pend: {}, pendList: [], imported: true, allStores: d.allStores, stores: d.allStores, me: d.stores[0] };
+    return shiftAdminHtml(v, true);
   }
 
   /* ---------- 한 매장 한 주 입력 (점장 화면·지역장 고치기 창 공용) ---------- */
