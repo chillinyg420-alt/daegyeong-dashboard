@@ -46,6 +46,7 @@
   var MENUS = [
     ['home', '홈', 'home'],
     ['sched', '일정·취합', 'cal', 0, 'g1', '일정 확인과 매장 취합을 한곳에서'],
+    ['my', '할 일·메모', 'check', 0, 'g8', '나만 보는 할 일·일정·메모'],
     ['shift', '근무현황', 'people', 0, 'g7', '점장 근무와 매장 근무 인원'],
     ['sales', '매출·실적', 'chart', 0, 'g2', '매출 대시보드와 실적 자료'],
     ['hr', '인사·근태', 'people', 0, 'g3', '인원·평가·인사 업무'],
@@ -304,7 +305,7 @@
     $('#mbar').innerHTML = '<button class="mb-i" data-p="home">' + ico('home') + '<span>홈</span></button>' +
       '<button class="mb-i" data-p="sched">' + ico('cal') + '<span>일정·취합</span>' + (n ? '<span class="cnt">' + n + '</span>' : '') + '</button>' +
       '<button class="mb-i" data-p="sales">' + ico('chart') + '<span>매출</span></button>' +
-      (safeUrl(h.folder) ? '<a class="mb-i" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer">' + ico('folder') + '<span>업무 폴더</span></a>' : '') +
+      '<button class="mb-i" data-p="my">' + ico('check') + '<span>할 일</span></button>' +
       '<button class="mb-i" data-act="more">' + ico('menu') + '<span>전체 메뉴</span></button>';
     var bn = $('#bellN'); bn.hidden = !al.length; bn.textContent = al.length;
     $$('#sbnav [data-p], #mbar [data-p]').forEach(function (b) { b.onclick = function () { go(b.dataset.p); }; });
@@ -426,7 +427,7 @@
     st.page = p; if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -581,7 +582,7 @@
     var noticeCard = drawNoticeCard();
 
     var hubs = menus().filter(function (m) { return m[0] !== 'home'; }).map(function (m) {
-      var cnt = m[0] === 'sched' ? (A ? '진행 중 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') : m[0] === 'acct' ? '발급·초기화' : m[0] === 'shift' ? (A ? '주간표·확인' : '이번 주 적기') : '도구 ' + h.menus.filter(function (x) { return x.menu === m[0]; }).length + '개';
+      var cnt = m[0] === 'sched' ? (A ? '진행 중 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') : m[0] === 'my' ? '나만 보기' : m[0] === 'acct' ? '발급·초기화' : m[0] === 'shift' ? (A ? '주간표·확인' : '이번 주 적기') : '도구 ' + h.menus.filter(function (x) { return x.menu === m[0]; }).length + '개';
       var inner = ico(m[2]) + '<div><b>' + m[1] + '</b><br><span>' + esc(m[5]) + ' · ' + cnt + '</span></div>';
       return m[0] === 'sales' ? '<a class="hubc ' + m[4] + '" href="' + SALES_URL + '">' + inner + '</a>' : '<button class="hubc ' + m[4] + '" data-goto="' + m[0] + '">' + inner + '</button>';
     }).join('');
@@ -590,18 +591,21 @@
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈</div><h1>' + esc(hello) + '</h1><p>' + md(h.today) + ' · 오늘 마감 ' + todayN + '건 · ' + (A ? '진행 중 취합 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') + '</p></div>' +
       (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + noticeCard +
-      '<div class="grid">' + kpis + promoCardHtml() +
-      '<section class="card c7 span2"><h2>' + ico('list') + '오늘의 업무 ' + legend + '<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
-      '<section class="card c5">' + '<h2>' + ico('target') + (A ? '제출 달성률' : '내 완료율') + '</h2>' + gaugeCard + '</section>' +
-      '<section class="card c5">' + flowCard + '</section>' +
-      shiftCardHtml() +
-      '<section class="card c12"><h2>' + ico('cal') + '다가오는 일정·취합 <span class="mut sm" style="font-weight:600">2주</span><button class="link" data-goto="sched">일정·취합 ›</button></h2>' + carHtml + '</section>' +
+      '<div class="grid">' + kpis + '</div>' +
+      '<div class="hcols"><div class="hcol">' +
+      '<section class="card"><h2>' + ico('list') + '오늘의 업무 ' + legend + '<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
+      promoCardHtml() +
+      '<section class="card"><h2>' + ico('cal') + '다가오는 일정·취합 <span class="mut sm" style="font-weight:600">2주</span><button class="link" data-goto="sched">일정·취합 ›</button></h2>' + carHtml + '</section>' +
+      '</div><div class="hcol">' + myCardHtml() +
+      '<section class="card"><h2>' + ico('target') + (A ? '제출 달성률' : '내 완료율') + '</h2>' + gaugeCard + '<div class="hsep"></div>' + flowCard.replace('<h2>', '<h3 class="hsub">').replace('</h2>', '</h3>') + '</section>' +
+      '</div></div>' +
+      '<div class="grid">' + shiftCardHtml() +
       '<section class="card c12"><h2>' + ico('send') + '빠른 업무 실행</h2><div class="quick">' + quick.join('') + '</div></section>' +
       '<section class="card c12"><h2>' + ico('box') + '업무 허브</h2><div class="hubs">' + hubs + '</div></section>' +
       '</div>';
     var nb = $('#nmoreBtn'); if (nb) nb.onclick = function (e) { e.stopPropagation(); var box = $('#nstack'); box.classList.toggle('open'); nb.textContent = box.classList.contains('open') ? '접기' : '+' + (urgent.length - 1) + '건 더'; };
     $$('#page [data-car]').forEach(function (b) { b.onclick = function () { var t = $('#carT'); t.scrollBy({ left: +b.dataset.car * (t.clientWidth * 0.8), behavior: 'smooth' }); }; });
-    bindPage(); bindNotices(); loadShiftCard();
+    bindPage(); bindNotices(); loadShiftCard(); myLoad().then(myCardPaint);
   }
 
   /* ---------- 공지사항: 홈 카드, 누르면 펼침 ---------- */
@@ -924,7 +928,7 @@
         '<span class="pmd">' + md(r.s0) + ' ~ ' + md(r.e0) + '</span><span class="pms ' + (r.on ? (r.left <= 2 ? 'r' : 'b') : 'y') + '">' + st0 + '</span>' +
         (A ? '<span class="pma"><button class="link" data-edit="' + esc(it.id) + '">수정</button><button class="link warn" data-del="' + esc(it.id) + '">삭제</button></span>' : '') + '</li>';
     }).join('') + '</ul>' : '<p class="empty">진행 중이거나 2주 안에 시작하는 프로모션이 없습니다.' + (A ? ' 「불러오기」로 최신 파일을 읽어 오세요.' : '') + '</p>';
-    return '<section class="card c12 pmc"><h2>' + ico('cal') + '프로모션 <span class="mut sm" style="font-weight:600">진행 중 ' + nOn + '건 · 2주 안 시작 ' + nSoon + '건</span>' +
+    return '<section class="card pmc"><h2>' + ico('cal') + '프로모션 <span class="mut sm" style="font-weight:600">진행 중 ' + nOn + '건 · 2주 안 시작 ' + nSoon + '건</span>' +
       (A ? '<button class="btn sm" data-act="promo" style="margin-left:auto">' + ico('cal') + '불러오기</button>' : '') + '</h2>' + list + '</section>';
   }
   function doItem(id) { var it = find(id); if (!it) return; if (it.type === '양식') fillForm(it); else focusItem(id); }
@@ -934,7 +938,7 @@
   /* ---------- 일정·취합 ---------- */
   function drawSched() {
     var h = st.home, A = isAdmin();
-    var tools = h.menus.filter(function (m) { return m.menu === 'sched'; });
+    var tools = h.menus.filter(function (m) { return m.menu === 'sched' && !/프로모션\s*일정|단독\s*행사/.test(String(m.name || '')); });   // 프로모션은 홈 요약으로, 단독행사 MASTER는 바로가기 불필요
     var all = h.items.filter(function (it) { return st.kind === 'all' || (st.kind === 'cal' ? !isColl(it) : isColl(it)); });
     var cnt = { now: 0, soon: 0, past: 0, all: all.length };
     all.forEach(function (it) { cnt[phase(it)]++; });
@@ -973,7 +977,7 @@
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈<span>›</span>일정·취합</div><h1>일정·취합</h1><p>' + (A ? '일정을 직접 올리고, 매장 취합을 만들어 제출 현황을 봅니다.' : '내 매장에 온 일정과 취합을 확인하고 바로 제출합니다.') + '</p></div>' +
       (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' +
-      '<section class="card" style="margin-bottom:14px"><h2>' + ico('cal') + '주요 바로가기</h2>' + toolHtml + '</section>' +
+      (tools.length ? '<section class="card" style="margin-bottom:14px"><h2>' + ico('cal') + '주요 바로가기</h2>' + toolHtml + '</section>' : '') +
       '<div class="grid"><div class="c8"><div class="tabs">' + tabs + '</div>' + cards + '</div>' +
       '<section class="card c4" style="align-self:start"><h2>' + ico('clock') + '다가오는 일정 <span class="mut sm" style="font-weight:600">2주</span></h2>' + tlHtml + '</section></div>';
     $$('#page [data-tab]').forEach(function (b) { b.onclick = function () { st.tab = b.dataset.tab; drawSched(); }; });
@@ -1330,80 +1334,316 @@
   }
 
   /* ---------- 메뉴별 도구 ---------- */
-  /* ---------- 매장 기본 정보 (매장정보 MASTER) ---------- */
-  var MS = { d: null, i: 0, busy: false };
+  /* ---------- 할 일·메모: 계정별 개인 목록 (그 계정만 봄) ---------- */
+  var MYK = { '할일': ['할 일', 'check'], '일정': ['일정', 'cal'], '메모': ['메모', 'edit'] };
+  var WD = '일월화수목금토';
+  function myLoad(force) {
+    if (st.my && !force) return Promise.resolve(st.my);
+    if (st.myP && !force) return st.myP;
+    st.myP = api('myList', {}).then(function (r) {
+      st.myP = null;
+      if (!r.ok) { st.my = { err: r.code === 'AUTH' ? '' : (/action|알 수 없는|unknown/i.test(r.err || '') ? '서버를 새 버전으로 배포하면 쓸 수 있습니다.' : r.err), list: [] }; return st.my; }
+      st.my = { list: r.list || [] }; return st.my;
+    });
+    return st.myP;
+  }
+  /* 적은 글에서 날짜·시간 읽기: 오늘/내일/모레, 12/20, 12월 20일, 20일, 금요일, 다음주 월요일, 오후 3시, 15:30 */
+  function myParse(txt, base) {
+    var t = ' ' + txt + ' ', date = '', time = '', today = base;
+    var take = function (re, fn) { var m = t.match(re); if (m) { var v = fn(m); if (v !== null) { t = t.replace(m[0], ' '); return v; } } return null; };
+    var ymdOfMD = function (mo, d) {
+      var y = +today.slice(0, 4), s = y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      if (!dt(s) || dt(s).getUTCDate() !== +d) return null;
+      return s < addDays(today, -60) ? (y + 1) + s.slice(4) : s;
+    };
+    var v;
+    if ((v = take(/\s(오늘)\s/, function () { return today; }))) date = v;
+    else if ((v = take(/\s(내일)\s/, function () { return addDays(today, 1); }))) date = v;
+    else if ((v = take(/\s(모레)\s/, function () { return addDays(today, 2); }))) date = v;
+    else if ((v = take(/\s(\d{1,2})\s*[\/.]\s*(\d{1,2})\s/, function (m) { return ymdOfMD(+m[1], +m[2]); }))) date = v;
+    else if ((v = take(/\s(\d{1,2})\s*월\s*(\d{1,2})\s*일\s/, function (m) { return ymdOfMD(+m[1], +m[2]); }))) date = v;
+    else if ((v = take(/\s(다음\s*주\s*)?([월화수목금토일])요일\s/, function (m) {
+      var cur = dt(today).getUTCDay(), want = WD.indexOf(m[2]);
+      if (m[1]) { var toMon = (8 - cur) % 7 || 7; return addDays(today, toMon + (want + 6) % 7); }   // 다음 주(월~일)
+      var add = (want - cur + 7) % 7; return addDays(today, add || 7);
+    }))) date = v;
+    else if ((v = take(/\s(\d{1,2})\s*일\s/, function (m) {
+      var d = +m[1], y = +today.slice(0, 4), mo = +today.slice(5, 7), s = ymdOfMD(mo, d);
+      if (s && s < today) { mo = mo === 12 ? 1 : mo + 1; s = (mo === 1 ? (y + 1) : y) + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0'); if (!dt(s) || dt(s).getUTCDate() !== d) s = null; }
+      return s;
+    }))) date = v;
+    if ((v = take(/\s(오전|오후)?\s*(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?\s/, function (m) {
+      var h = +m[2], mi = m[3] === '반' ? 30 : (m[4] ? +m[4] : 0);
+      if (m[1] === '오후' && h < 12) h += 12; if (m[1] === '오전' && h === 12) h = 0;
+      if (!m[1] && h >= 1 && h <= 7) h += 12;   // "3시" 는 오후로
+      return h < 24 && mi < 60 ? String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0') : null;
+    }))) time = v;
+    else if ((v = take(/\s([01]?\d|2[0-3]):([0-5]\d)\s/, function (m) { return String(+m[1]).padStart(2, '0') + ':' + m[2]; }))) time = v;
+    return { title: t.replace(/\s+/g, ' ').trim(), date: date, time: time };
+  }
+  function myWhen(it, today) {
+    if (!it.date) return '';
+    var n = Math.round((dt(it.date) - dt(today)) / 864e5);
+    var w = n === 0 ? '오늘' : n === 1 ? '내일' : n === -1 ? '어제' : md(it.date);
+    return w + (it.time ? ' ' + it.time : '');
+  }
+  function myGroup(it, today) {
+    if (it.kind === '메모') return 'memo';
+    if (it.done) return 'done';
+    if (!it.date) return 'none';
+    var n = Math.round((dt(it.date) - dt(today)) / 864e5);
+    if (n < 0) return it.kind === '일정' ? 'pastcal' : 'over';
+    if (n === 0) return 'today';
+    if (n === 1) return 'tmr';
+    return n <= 7 ? 'week' : 'later';
+  }
+  function mySort(a, b) {
+    return (b.star ? 1 : 0) - (a.star ? 1 : 0) || (a.date || '9').localeCompare(b.date || '9') || (a.time || '99').localeCompare(b.time || '99') || a.created.localeCompare(b.created);
+  }
+  function myRow(it, today) {
+    var g = myGroup(it, today), chk = it.kind === '할일';
+    return '<li class="myr k-' + it.kind + (it.done ? ' dn' : '') + (g === 'over' ? ' ov' : '') + '" data-myid="' + esc(it.id) + '">' +
+      (chk ? '<button class="myc' + (it.done ? ' on' : '') + '" data-mydone="' + esc(it.id) + '" aria-label="' + (it.done ? '완료 취소' : '완료') + '">' + ico('check') + '</button>'
+        : '<span class="myi">' + ico(MYK[it.kind][1]) + '</span>') +
+      '<div class="myt" data-myedit="' + esc(it.id) + '"><b>' + esc(it.title) + '</b>' +
+      '<span class="mym">' + (it.date ? '<em class="' + (g === 'over' ? 'r' : g === 'today' ? 'b' : '') + '">' + esc(myWhen(it, today)) + '</em>' : '') +
+      (it.kind === '일정' ? '<i>일정</i>' : '') + (it.memo ? '<span class="mmo">' + esc(it.memo.split('\n')[0].slice(0, 60)) + '</span>' : '') + '</span></div>' +
+      '<button class="mys' + (it.star ? ' on' : '') + '" data-mystar="' + esc(it.id) + '" aria-label="중요">★</button></li>';
+  }
+  function myAddHtml(compact) {
+    return '<div class="myadd' + (compact ? ' cp' : '') + '">' +
+      (compact ? '' : '<div class="myk">' + ['할일', '일정', '메모'].map(function (k) { return '<button data-myk="' + k + '" class="' + ((st.myKind || '할일') === k ? 'on' : '') + '">' + ico(MYK[k][1]) + MYK[k][0] + '</button>'; }).join('') + '</div>') +
+      '<div class="myin"><input id="myQ' + (compact ? 'c' : '') + '" maxlength="120" autocomplete="off" placeholder="' + (compact ? '할 일 추가 (예: 내일 3시 재고 정리)' : '적고 Enter (예: 금요일 오후 2시 VMD 점검)') + '"><button class="btn pri sm" data-myaddgo>' + ico('plus') + '추가</button></div>' +
+      '<div class="myhint" id="myH' + (compact ? 'c' : '') + '"></div></div>';
+  }
+  function myBindAdd(root, compact, after) {
+    var inp = root.querySelector('#myQ' + (compact ? 'c' : '')), hint = root.querySelector('#myH' + (compact ? 'c' : ''));
+    if (!inp) return;
+    var kind = function () { return compact ? '할일' : (st.myKind || '할일'); };
+    var paint = function () {
+      var p = myParse(inp.value, st.home.today);
+      hint.innerHTML = inp.value.trim() ? '<span>' + MYK[kind()][0] + '</span>' + (p.date ? '<b>' + esc(myWhen({ date: p.date, time: p.time }, st.home.today)) + '</b>' : (p.time ? '<b>오늘 ' + p.time + '</b>' : (kind() === '일정' ? '<b class="r">날짜를 적어 주세요</b>' : '<i>날짜 없음</i>'))) + (kind() !== '메모' && !p.date && !p.time ? '<i class="tip">· 오늘, 내일, 12/20, 금요일, 오후 3시처럼 적으면 날짜가 됩니다</i>' : '') : '';
+    };
+    var add = function () {
+      var raw = inp.value.trim(); if (!raw) { inp.focus(); return; }
+      var k = kind(), p = k === '메모' ? { title: raw, date: '', time: '' } : myParse(raw, st.home.today);
+      if (!p.date && p.time) p.date = st.home.today;
+      if (!p.title) p.title = raw;
+      if (k === '일정' && !p.date) { toast('일정은 날짜를 함께 적어 주세요. 예: 12/20 회의'); return; }
+      inp.disabled = true;
+      api('mySave', { item: { kind: k, title: p.title, date: p.date, time: p.time } }).then(function (r) {
+        inp.disabled = false;
+        if (!r.ok) { if (r.code !== 'AUTH') toast(r.err); return; }
+        st.my = st.my || { list: [] }; st.my.list.push(r.item); inp.value = ''; paint();
+        toast('「' + r.item.title + '」' + (r.item.date ? ' ' + myWhen(r.item, st.home.today) : '') + ' 추가했습니다.');
+        after(); var again = $('#myQ' + (compact ? 'c' : '')); if (again) again.focus();
+      });
+    };
+    inp.oninput = paint;
+    inp.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } };
+    root.querySelector('[data-myaddgo]').onclick = add;
+    root.querySelectorAll('[data-myk]').forEach(function (b) { b.onclick = function () { st.myKind = b.dataset.myk; root.querySelectorAll('[data-myk]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); inp.focus(); }; });
+  }
+  function myFind(id) { return (st.my && st.my.list || []).filter(function (x) { return x.id === id; })[0]; }
+  function myBindRows(root, after) {
+    root.querySelectorAll('[data-mydone]').forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation(); var it = myFind(b.dataset.mydone); if (!it) return;
+        var nv = !it.done; it.done = nv; it.doneAt = nv ? 'now' : ''; after();   // 바로 반영하고 서버에 저장
+        api('myDone', { id: it.id, done: nv }).then(function (r) {
+          if (!r.ok) { it.done = !nv; after(); if (r.code !== 'AUTH') toast(r.err); return; }
+          it.doneAt = r.doneAt; if (nv) toast('「' + it.title + '」 완료');
+        });
+      };
+    });
+    root.querySelectorAll('[data-mystar]').forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation(); var it = myFind(b.dataset.mystar); if (!it) return;
+        it.star = !it.star; after();
+        api('mySave', { item: it }).then(function (r) { if (!r.ok) { it.star = !it.star; after(); if (r.code !== 'AUTH') toast(r.err); } });
+      };
+    });
+    root.querySelectorAll('[data-myedit]').forEach(function (b) { b.onclick = function () { myEdit(myFind(b.dataset.myedit), after); }; });
+  }
+  function myEdit(it, after) {
+    if (!it) return;
+    var body = '<div class="myk">' + ['할일', '일정', '메모'].map(function (k) { return '<button type="button" data-ek="' + k + '" class="' + (it.kind === k ? 'on' : '') + '">' + ico(MYK[k][1]) + MYK[k][0] + '</button>'; }).join('') + '</div>' +
+      '<label class="fld">내용<input id="meT" maxlength="120" value="' + esc(it.title) + '"></label>' +
+      '<div class="myed2"><label class="fld">날짜<input type="date" id="meD" value="' + esc(it.date) + '"></label><label class="fld">시간<input type="time" id="meH" value="' + esc(it.time) + '"></label></div>' +
+      '<div class="mychips">' + [['오늘', 0], ['내일', 1], ['다음 주', 7], ['날짜 없음', null]].map(function (x) { return '<button type="button" class="chip" data-ed="' + x[1] + '">' + x[0] + '</button>'; }).join('') + '</div>' +
+      '<label class="fld">메모<textarea id="meM" rows="4" maxlength="2000" placeholder="자세한 내용 (선택)">' + esc(it.memo) + '</textarea></label>' +
+      '<label class="chk"><input type="checkbox" id="meS"' + (it.star ? ' checked' : '') + '> 중요 (맨 위에)</label>';
+    openDlg(MYK[it.kind][0] + ' 고치기', body, '<button class="btn warn" id="meDel">' + ico('trash') + '삭제</button><span style="flex:1"></span><button class="btn" data-close>취소</button><button class="btn pri" id="meSave">' + ico('check') + '저장</button>');
+    var kind = it.kind;
+    $$('#dlg [data-ek]').forEach(function (b) { b.onclick = function () { kind = b.dataset.ek; $$('#dlg [data-ek]').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
+    $$('#dlg [data-ed]').forEach(function (b) { b.onclick = function () { $('#meD').value = b.dataset.ed === 'null' ? '' : addDays(st.home.today, +b.dataset.ed); if (b.dataset.ed === 'null') $('#meH').value = ''; }; });
+    $('#meSave').onclick = function () {
+      var o = { id: it.id, kind: kind, title: $('#meT').value, date: $('#meD').value, time: $('#meD').value ? $('#meH').value : '', memo: $('#meM').value, star: $('#meS').checked };
+      if (!o.title.trim()) { toast('내용을 적어 주세요.'); return; }
+      if (o.kind === '일정' && !o.date) { toast('일정은 날짜가 필요합니다.'); return; }
+      $('#meSave').disabled = true;
+      api('mySave', { item: o }).then(function (r) {
+        $('#meSave').disabled = false;
+        if (!r.ok) { if (r.code !== 'AUTH') toast(r.err); return; }
+        var i = st.my.list.indexOf(it); if (i >= 0) st.my.list[i] = r.item;
+        closeDlg(); toast('저장했습니다.'); after();
+      });
+    };
+    $('#meDel').onclick = function () {
+      if (!confirm('「' + it.title + '」을 지울까요?')) return;
+      api('myDel', { id: it.id }).then(function (r) {
+        if (!r.ok) { if (r.code !== 'AUTH') toast(r.err); return; }
+        st.my.list = st.my.list.filter(function (x) { return x !== it; });
+        closeDlg(); toast('지웠습니다.'); after();
+      });
+    };
+  }
+  var MYG = [['over', '지난 할 일'], ['today', '오늘'], ['tmr', '내일'], ['week', '이번 주'], ['later', '나중'], ['none', '날짜 없음'], ['pastcal', '지난 일정']];
+  function drawMy() {
+    var A = isAdmin(), who = A ? '지역장님만' : '우리 매장 계정만';
+    $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>할 일·메모</div><h1>할 일·메모</h1><p>' + who + ' 보는 개인 목록입니다. 다른 매장과 ' + (A ? '매장 계정' : '지역장') + '에게는 보이지 않아요.</p></div></div>' +
+      '<div id="myBox"><p class="hint">불러오는 중…</p></div>';
+    myLoad().then(function () { if (st.page === 'my') myPaint(); });
+  }
+  function myPaint() {
+    var box = $('#myBox'); if (!box) return;
+    if (st.my.err) { box.innerHTML = '<div class="card"><p class="empty">' + esc(st.my.err) + '</p></div>'; return; }
+    var today = st.home.today, L = st.my.list, by = {};
+    L.forEach(function (it) { var g = myGroup(it, today); (by[g] = by[g] || []).push(it); });
+    Object.keys(by).forEach(function (k) { by[k].sort(mySort); });
+    if (by.done) by.done.sort(function (a, b) { return (b.doneAt || '').localeCompare(a.doneAt || ''); });
+    if (by.pastcal) by.pastcal.reverse();
+    var openN = L.filter(function (it) { return it.kind !== '메모' && !it.done; }).length;
+    var secs = MYG.filter(function (g) { return by[g[0]]; }).map(function (g) {
+      var list = by[g[0]], fold = g[0] === 'pastcal';
+      return '<div class="myg g-' + g[0] + '"><h3>' + g[1] + '<em>' + list.length + '</em></h3>' + (fold ? '<details><summary>보기</summary>' : '') + '<ul class="myl">' + list.map(function (it) { return myRow(it, today); }).join('') + '</ul>' + (fold ? '</details>' : '') + '</div>';
+    }).join('');
+    var done = by.done ? '<details class="mydone"' + (st.myDoneOpen ? ' open' : '') + '><summary>완료 ' + by.done.length + '건</summary><ul class="myl">' + by.done.map(function (it) { return myRow(it, today); }).join('') + '</ul></details>' : '';
+    var memos = (by.memo || []).map(function (it) {
+      return '<div class="mmc' + (it.star ? ' st' : '') + '" data-myedit="' + esc(it.id) + '" role="button" tabindex="0"><b>' + esc(it.title) + '</b>' + (it.memo ? '<p>' + esc(it.memo) + '</p>' : '') + '<span>' + esc((it.updated || it.created).slice(5, 10).replace('-', '/')) + (it.star ? ' · ★' : '') + '</span></div>';
+    }).join('');
+    box.innerHTML = '<div class="mygrid"><section class="card myc1"><h2>' + ico('check') + '할 일·일정 <span class="mut sm" style="font-weight:600">남은 ' + openN + '건</span></h2>' + myAddHtml(false) +
+      (secs || done ? secs + done : '<p class="empty">아직 등록한 할 일이 없습니다. 위 칸에 적고 Enter를 누르세요.</p>') + '</section>' +
+      '<section class="card myc2"><h2>' + ico('edit') + '메모 <span class="mut sm" style="font-weight:600">' + (by.memo || []).length + '개</span><button class="link" data-mymemo style="margin-left:auto">+ 새 메모</button></h2>' +
+      (memos ? '<div class="mmg">' + memos + '</div>' : '<p class="empty">자주 보는 업무 메모를 적어 두세요.<br>예: 택배 마감 시간, 거래처 연락 순서</p>') + '</section></div>';
+    myBindAdd(box, false, myPaint);
+    myBindRows(box, myPaint);
+    var dd = box.querySelector('.mydone'); if (dd) dd.ontoggle = function () { st.myDoneOpen = dd.open; };
+    box.querySelector('[data-mymemo]').onclick = function () {
+      st.myKind = '메모'; box.querySelectorAll('[data-myk]').forEach(function (x) { x.classList.toggle('on', x.dataset.myk === '메모'); });
+      var q = $('#myQ'); q.focus(); q.dispatchEvent(new Event('input'));
+    };
+  }
+  /* 홈 카드: 지난·오늘·내일 할 일과 빠른 추가 */
+  function myCardHtml() { return '<section class="card" id="myCard"><h2>' + ico('check') + '내 할 일 <span class="mut sm" style="font-weight:600">' + (isAdmin() ? '나만 보기' : '우리 매장만 보기') + '</span><button class="link" data-goto="my" style="margin-left:auto">전체 ›</button></h2><p class="hint">불러오는 중…</p></section>'; }
+  function myCardPaint() {
+    var c = $('#myCard'); if (!c || st.page !== 'home' || !st.my) return;
+    var head = c.querySelector('h2').outerHTML, today = st.home.today;
+    if (st.my.err) { c.innerHTML = head + '<p class="hint">' + esc(st.my.err) + '</p>'; bindPage(); return; }
+    var list = st.my.list.filter(function (it) { var g = myGroup(it, today); return g === 'over' || g === 'today' || g === 'tmr'; }).sort(mySort);
+    var rest = st.my.list.filter(function (it) { return it.kind !== '메모' && !it.done; }).length - list.length;
+    c.innerHTML = head + myAddHtml(true) + (list.length ? '<ul class="myl">' + list.slice(0, 6).map(function (it) { return myRow(it, today); }).join('') + '</ul>' : '<p class="hint" style="margin:6px 2px 0">오늘·내일 할 일이 없습니다.</p>') +
+      (rest > 0 || list.length > 6 ? '<button class="link" data-goto="my" style="margin-top:6px">나머지 ' + (rest + Math.max(0, list.length - 6)) + '건 보기 ›</button>' : '');
+    myBindAdd(c, true, myCardPaint); myBindRows(c, myCardPaint); bindPage();
+  }
+
+  /* ---------- 매장 기본 정보 (매장정보 MASTER): 시트처럼 표로 보고 칸을 눌러 바로 고침 ---------- */
+  var MS = { d: null, sec: '', q: '', ch: {}, busy: false };
   function masterLoad() {
     var box = $('#msBox'); if (!box) return;
     box.innerHTML = '<p class="hint">매장 정보를 불러오는 중…</p>';
     api('masterGet', {}).then(function (r) {
       var b = $('#msBox'); if (!b) return;
       if (!r.ok) { if (r.code !== 'AUTH') b.innerHTML = '<p class="hint">' + (/action|알 수 없는|unknown/i.test(r.err || '') ? '서버를 새 버전으로 배포하면 여기서 매장 정보를 보고 고칠 수 있습니다.' : esc(r.err)) + '</p>'; return; }
-      var first = !MS.d; MS.d = r; if (MS.i >= r.rows.length) MS.i = 0;
-      if (first && !isAdmin()) r.rows.forEach(function (x, i) { if (x.store === st.home.account) MS.i = i; });   // 점장은 우리 매장부터
+      MS.d = r; MS.ch = {};
+      var secs = masterSecs(); if (secs.indexOf(MS.sec) < 0) MS.sec = secs[0] || '';
       masterDraw();
     });
   }
+  function masterSecs() { var o = []; (MS.d ? MS.d.cols : []).forEach(function (k) { if (o.indexOf(k.sec) < 0) o.push(k.sec); }); return o; }
+  function masterVal(ri, j) { var c = MS.ch[ri]; return c && c.hasOwnProperty(j) ? c[j] : MS.d.rows[ri].v[j]; }
   function masterDraw() {
     var b = $('#msBox'), d = MS.d; if (!b || !d) return;
-    if (!d.rows.length) { b.innerHTML = '<p class="empty">매장정보 시트에서 우리 매장 줄을 찾지 못했습니다.</p>'; return; }
-    var row = d.rows[MS.i], secs = [], by = {};
-    d.cols.forEach(function (k, j) { if (!by[k.sec]) { by[k.sec] = []; secs.push(k.sec); } by[k.sec].push(j); });
-    var pick = d.rows.length > 1 ? '<label class="fld msp">매장 고르기<select id="msSel">' + d.rows.map(function (x, i) {
-      return '<option value="' + i + '"' + (i === MS.i ? ' selected' : '') + '>' + esc(x.store) + '</option>'; }).join('') + '</select></label>' : '';
-    b.innerHTML = pick + '<div class="msh"><b>' + esc(row.store) + '</b><span>회색 칸은 여기서 고칠 수 없습니다.</span></div>' +
-      secs.map(function (sn) {
-        return '<details class="mss"' + (sn === secs[0] ? ' open' : '') + '><summary>' + esc(sn) + '<i>' + by[sn].length + '칸</i></summary><div class="msg">' +
-          by[sn].map(function (j) {
-            var k = d.cols[j], lock = k.ro || row.fx[j];
-            return '<label class="fld' + (lock ? ' lk' : '') + '">' + esc(k.label) + (row.fx[j] ? ' <em>자동 계산</em>' : k.ro ? ' <em>잠김</em>' : '') +
-              '<input data-mc="' + k.c + '" data-j="' + j + '" value="' + esc(row.v[j]) + '"' + (lock ? ' readonly tabindex="-1"' : '') + '></label>';
-          }).join('') + '</div></details>';
-      }).join('') +
-      '<div class="msf"><span id="msN" class="muted sm">바꾼 칸 없음</span><button class="btn" id="msUndo" disabled>되돌리기</button><button class="btn pri" id="msSave" disabled>' + ico('check') + '저장</button></div>';
-    var sel = $('#msSel');
-    if (sel) sel.onchange = function () {
-      if (masterDirty().n && !confirm('저장하지 않은 내용이 있습니다. 다른 매장으로 넘어갈까요?')) { sel.value = MS.i; return; }
-      MS.i = +sel.value; masterDraw();
+    if (!d.rows.length) { b.innerHTML = '<p class="empty">매장정보 시트에서 매장 줄을 찾지 못했습니다.</p>'; return; }
+    var secs = masterSecs(), me = isAdmin() ? '' : st.home.account, q = MS.q.trim();
+    var cols = []; d.cols.forEach(function (k, j) { if (k.c !== d.cols[0].c && (MS.sec === '*' || k.sec === MS.sec)) cols.push(j); });
+    var rows = []; d.rows.forEach(function (r, i) { if (!q || r.store.indexOf(q) >= 0) rows.push(i); });
+    var wid = function (j) {   // 열 너비: 제목과 내용 중 긴 쪽 (글자 수 기준)
+      var n = d.cols[j].label.length * 1.6;
+      d.rows.forEach(function (r) { n = Math.max(n, String(r.v[j] || '').length); });
+      return Math.min(Math.max(Math.round(n), 5), 26);
     };
-    $$('#msBox input[data-mc]').forEach(function (inp) {
-      inp.oninput = function () { inp.classList.toggle('chg', inp.value !== row.v[+inp.dataset.j]); masterCount(); };
+    var bar = '<div class="mstb"><div class="seg2 mseg">' + secs.concat(['*']).map(function (s) {
+      var n = s === '*' ? d.cols.length - 1 : d.cols.filter(function (k) { return k.sec === s; }).length - (s === d.cols[0].sec ? 1 : 0);
+      return '<button data-msec="' + esc(s) + '" class="' + (MS.sec === s ? 'on' : '') + '">' + (s === '*' ? '전체' : esc(s)) + '<em>' + n + '</em></button>';
+    }).join('') + '</div><input class="inp mssq" id="msQ" placeholder="매장 찾기" value="' + esc(MS.q) + '"></div>';
+    var head = '<tr><th class="stc">매장</th>' + cols.map(function (j) {
+      var k = d.cols[j]; return '<th style="min-width:' + (wid(j) + 2) + 'ch">' + esc(k.label) + (k.ro ? ' <i class="lk">잠김</i>' : '') + '</th>';
+    }).join('') + '</tr>';
+    var body = rows.map(function (ri) {
+      var r = d.rows[ri];
+      return '<tr' + (r.store === me ? ' class="me"' : '') + '><th class="stc">' + esc(r.store) + (r.store === me ? '<i class="meb">우리</i>' : '') + '</th>' + cols.map(function (j) {
+        var k = d.cols[j], lock = k.ro || r.fx[j], v = masterVal(ri, j), chg = MS.ch[ri] && MS.ch[ri].hasOwnProperty(j);
+        return '<td class="' + (lock ? 'lk' : '') + (chg ? ' chg' : '') + '">' + (lock ? '<span title="' + (r.fx[j] ? '시트에서 자동 계산' : '고칠 수 없는 칸') + '">' + esc(v) + '</span>'
+          : '<input data-ri="' + ri + '" data-j="' + j + '" value="' + esc(v) + '" aria-label="' + esc(r.store + ' ' + k.label) + '">') + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    b.innerHTML = bar + '<div class="mstw"><table class="mstt"><thead>' + head + '</thead><tbody>' + (body || '<tr><td class="empty" colspan="' + (cols.length + 1) + '">찾는 매장이 없습니다.</td></tr>') + '</tbody></table></div>' +
+      '<div class="msf"><span id="msN" class="muted sm"></span><button class="btn" id="msUndo">되돌리기</button><button class="btn pri" id="msSave">' + ico('check') + '저장</button></div>';
+    masterCount();
+    $$('#msBox [data-msec]').forEach(function (x) { x.onclick = function () { MS.sec = x.dataset.msec; masterDraw(); }; });
+    var qi = $('#msQ'); qi.oninput = function () { MS.q = qi.value; var pos = qi.selectionStart; masterDraw(); var n = $('#msQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+    $$('#msBox input[data-ri]').forEach(function (inp) {
+      inp.oninput = function () {
+        var ri = +inp.dataset.ri, j = +inp.dataset.j, orig = MS.d.rows[ri].v[j];
+        MS.ch[ri] = MS.ch[ri] || {};
+        if (inp.value === orig) delete MS.ch[ri][j]; else MS.ch[ri][j] = inp.value;
+        if (!Object.keys(MS.ch[ri]).length) delete MS.ch[ri];
+        inp.parentNode.classList.toggle('chg', inp.value !== orig); masterCount();
+      };
+      inp.onkeydown = function (e) {   // Enter: 아래 칸, Esc: 원래 값
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); var tr = inp.closest('tr').nextElementSibling, idx = Array.prototype.indexOf.call(inp.closest('tr').children, inp.parentNode); var nx = tr && tr.children[idx] && tr.children[idx].querySelector('input'); if (nx) { nx.focus(); nx.select(); } }
+        else if (e.key === 'Escape') { inp.value = MS.d.rows[+inp.dataset.ri].v[+inp.dataset.j]; inp.oninput(); }
+      };
     });
-    $('#msUndo').onclick = function () { masterDraw(); };
+    $('#msUndo').onclick = function () { if (masterDirty().n && confirm('바꾼 칸을 모두 원래대로 돌릴까요?')) { MS.ch = {}; masterDraw(); } };
     $('#msSave').onclick = masterSave;
   }
-  function masterDirty() {
-    var row = MS.d.rows[MS.i], ch = {}, n = 0;
-    $$('#msBox input[data-mc]').forEach(function (inp) {
-      if (inp.readOnly) return;
-      if (inp.value !== row.v[+inp.dataset.j]) { ch[inp.dataset.mc] = inp.value; n++; }
-    });
-    return { ch: ch, n: n };
-  }
+  function masterDirty() { var n = 0, s = 0; Object.keys(MS.ch).forEach(function (ri) { var k = Object.keys(MS.ch[ri]).length; if (k) { n += k; s++; } }); return { n: n, s: s }; }
   function masterCount() {
-    var n = masterDirty().n;
-    $('#msN').textContent = n ? n + '칸 바뀜' : '바꾼 칸 없음';
-    $('#msSave').disabled = !n || MS.busy; $('#msUndo').disabled = !n;
+    var dd = masterDirty(), el = $('#msN'); if (!el) return;
+    el.textContent = dd.n ? dd.s + '개 매장 ' + dd.n + '칸 바뀜' : '칸을 눌러 바로 고치고 저장을 누르세요';
+    $('#msSave').disabled = !dd.n || MS.busy; $('#msUndo').disabled = !dd.n;
+    var w = $('#msBox .msf'); if (w) w.classList.toggle('on', !!dd.n);
   }
   function masterSave() {
-    var dd = masterDirty(), row = MS.d.rows[MS.i]; if (!dd.n || MS.busy) return;
-    MS.busy = true; $('#msSave').disabled = true;
-    api('masterSave', { row: row.row, store: row.store, changes: dd.ch }).then(function (r) {
-      MS.busy = false;
-      if (!r.ok) { if (r.code !== 'AUTH') alert(r.err); masterCount(); return; }
-      toast(row.store + ' 정보 ' + (r.n || dd.n) + '칸을 저장했습니다.');
-      masterLoad();
-    });
+    var todo = Object.keys(MS.ch).map(Number); if (!todo.length || MS.busy) return;
+    var lines = []; todo.forEach(function (ri) { var r = MS.d.rows[ri]; Object.keys(MS.ch[ri]).forEach(function (j) { lines.push('· ' + r.store + ' 「' + MS.d.cols[j].label + '」 ' + (r.v[j] === '' ? '(빈칸)' : r.v[j]) + ' → ' + (MS.ch[ri][j] === '' ? '(빈칸)' : MS.ch[ri][j])); }); });
+    if (!confirm('매장정보 MASTER 시트를 정말 고칠까요?\n' + lines.slice(0, 12).join('\n') + (lines.length > 12 ? '\n… 외 ' + (lines.length - 12) + '칸' : '') + '\n\n저장하면 시트에 바로 반영되고 변경 기록이 남습니다.')) return;
+    MS.busy = true; masterCount();
+    var done = 0, cells = 0;
+    var next = function () {
+      if (!todo.length) { MS.busy = false; toast(done + '개 매장 ' + cells + '칸을 저장했습니다.'); masterLoad(); return; }
+      var ri = todo.shift(), row = MS.d.rows[ri], ch = {};
+      Object.keys(MS.ch[ri]).forEach(function (j) { ch[MS.d.cols[j].c] = MS.ch[ri][j]; });
+      api('masterSave', { row: row.row, store: row.store, changes: ch }).then(function (r) {
+        if (!r.ok) { MS.busy = false; masterCount(); if (r.code !== 'AUTH') alert(row.store + ': ' + r.err + (done ? '\n(앞의 ' + done + '개 매장은 저장했습니다)' : '')); return; }
+        done++; cells += r.n || Object.keys(ch).length;
+        Object.keys(MS.ch[ri]).forEach(function (j) { row.v[j] = MS.ch[ri][j]; }); delete MS.ch[ri];
+        next();
+      });
+    };
+    next();
   }
   function masterCardHtml() {
-    return '<section class="card ms"><h2>' + ico('store') + '매장 기본 정보 <span class="muted sm">매장정보 MASTER 시트와 연결</span></h2>' +
-      '<p class="hint">여기서 고치면 시트에 바로 저장되고, 누가 언제 무엇을 바꿨는지 기록이 남습니다.</p><div id="msBox"></div></section>';
+    return '<section class="card mst"><h2>' + ico('store') + '매장 기본 정보 <span class="mut sm" style="font-weight:600">매장정보 MASTER 시트와 바로 연결 · 고친 기록이 남습니다</span></h2><div id="msBox"></div></section>';
   }
 
   function drawMenu(p) {
     var m = menuOf(p), items = st.home.menus.filter(function (x) { return x.menu === p; });
     $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>' + m[1] + '</div><h1>' + m[1] + '</h1><p>' + esc(m[5] || '') + '</p></div></div>' +
-      (p === 'ops' ? masterCardHtml() : '') +
-      '<section class="card"><h2>' + ico(m[2]) + '도구와 바로가기</h2>' + (items.length ? '<div class="tools">' + items.map(function (x) { return toolCard(x, false); }).join('') + '</div>' : '<p class="empty">아직 연결된 도구가 없습니다.</p>') + '</section>';
+      '<section class="card"><h2>' + ico(m[2]) + '도구와 바로가기</h2>' + (items.length ? '<div class="tools">' + items.map(function (x) { return toolCard(x, false); }).join('') + '</div>' : '<p class="empty">아직 연결된 도구가 없습니다.</p>') + '</section>' +
+      (p === 'ops' ? masterCardHtml() : '');
     if (p === 'ops') masterLoad();
   }
 
