@@ -54,7 +54,7 @@
     ['acct', '계정 관리', 'key', 1, 'g6', '매장 계정 발급·초기화']
   ];
   var TYPE = { '일정': ['일정', 'bd-cal', 'cal'], '링크': ['링크 취합', 'bd-link', 'link'], '양식': ['양식 취합', 'bd-form', 'form'] };
-  var QT = [['short', '단답'], ['long', '장문'], ['num', '숫자'], ['one', '하나 선택'], ['multi', '여러 개 선택'], ['date', '날짜']];
+  var QT = [['short', '단답'], ['long', '장문'], ['num', '숫자'], ['one', '하나 선택'], ['multi', '여러 개 선택'], ['date', '날짜'], ['photo', '사진']];
   var st = { idToken: '', who: null, me: null, home: null, page: 'home', lastPw: '', tab: 'all', kind: 'all' };
 
   /* ---------- 공통 ---------- */
@@ -678,6 +678,63 @@
     a.href = url; a.download = r.name || '첨부파일'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
   }
+  /* ---------- 양식 사진 ---------- */
+  var PHOTO_N = 5;
+  function photoRefs(v) { return Array.isArray(v) ? v.filter(function (f) { return f && typeof f === 'object' && f.id; }) : []; }
+  /* 사진 한 장 → 원본(긴 변 1600px, JPG)과 미리보기(긴 변 240px). 브라우저가 못 여는 사진은 거절 */
+  function prepPhoto(file) {
+    return new Promise(function (res, rej) {
+      if (!/^image\//.test(file.type || 'image/')) return rej(new Error('사진 파일만 올릴 수 있습니다'));
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var draw = function (max, q) {
+          var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+          return c.toDataURL('image/jpeg', q);
+        };
+        try {
+          var big = draw(1600, 0.82), small = draw(240, 0.65); URL.revokeObjectURL(url);
+          if (big.length > 14e6) return rej(new Error('사진이 너무 큽니다'));
+          res({ name: String(file.name || '사진').replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', data: big.split(',')[1], thumb: small.split(',')[1], thumbUrl: small });
+        } catch (e) { URL.revokeObjectURL(url); rej(new Error('사진을 읽지 못했습니다')); }
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error('이 사진은 열 수 없습니다. 카메라 설정을 「호환성 우선」(JPG)으로 바꾸거나 다른 사진을 골라 주세요')); };
+      im.src = url;
+    });
+  }
+  /* 크게 보기: 열린 창 위에 겹쳐 띄움 (양식·현황 창은 그대로) */
+  function viewPhoto(itemId, f, list, store) {
+    list = list && list.length ? list : [f];
+    var at = Math.max(0, list.indexOf(f)), pc = st.pcache || (st.pcache = {});
+    var lb = document.createElement('dialog'); lb.className = 'lbx';
+    document.body.appendChild(lb);
+    function close() { if (lb.open && lb.close) lb.close(); else lb.remove(); }
+    lb.addEventListener('close', function () { lb.remove(); });
+    lb.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') show(at - 1); else if (e.key === 'ArrowRight') show(at + 1); });
+    function show(k) {
+      if (k < 0 || k >= list.length) return; at = k; var x = list[at];
+      lb.innerHTML = '<div class="lbh"><b>' + esc(store ? store + ' · ' : '') + (at + 1) + ' / ' + list.length + '</b><span class="sp"></span><button class="btn sm" data-lbs disabled>' + ico('down') + '저장</button><button class="btn sm" data-lbc>닫기</button></div>' +
+        '<div class="lbb">' + (list.length > 1 ? '<button class="lbn" data-lbp' + (at ? '' : ' disabled') + ' aria-label="이전 사진">‹</button>' : '') + '<div class="lbi"><span class="mut">사진 불러오는 중…</span></div>' + (list.length > 1 ? '<button class="lbn" data-lbn' + (at < list.length - 1 ? '' : ' disabled') + ' aria-label="다음 사진">›</button>' : '') + '</div>';
+      if (!x.id) { lb.querySelector('.lbi').innerHTML = x.src ? '<img alt="" src="' + x.src + '">' : ''; return; }
+      var kk = itemId + '|' + x.id;
+      if (!pc[kk]) pc[kk] = api('formPhoto', { id: itemId, mode: 'full', file: x.id }).then(function (r) { if (!r.ok) delete pc[kk]; return r; });
+      pc[kk].then(function (r) {
+        if (at !== list.indexOf(x) || !lb.isConnected) return;
+        var box = lb.querySelector('.lbi');
+        if (!r.ok) { box.innerHTML = x.src ? '<img alt="" src="' + x.src + '"><p class="sm mut">' + (r.code === 'AUTH' ? '' : '아직 제출 전이라 미리보기만 보입니다.') + '</p>' : '<p class="err">' + esc(r.code === 'AUTH' ? '' : oldServer(r)) + '</p>'; return; }
+        box.innerHTML = '<img alt="' + esc(r.name) + '" src="data:' + r.mime + ';base64,' + r.data + '">';
+        var sv = lb.querySelector('[data-lbs]'); sv.disabled = false; sv.onclick = function () { saveBlob({ name: (store ? store + '_' : '') + r.name, mime: r.mime, data: r.data }); };
+      });
+    }
+    lb.addEventListener('click', function (e) {
+      if (e.target === lb || e.target.closest('[data-lbc]')) close();
+      else if (e.target.closest('[data-lbp]')) show(at - 1);
+      else if (e.target.closest('[data-lbn]')) show(at + 1);
+    });
+    if (lb.showModal) lb.showModal(); else lb.setAttribute('open', '');
+    show(at);
+  }
   /* 올리기 전: 큰 사진은 긴 변 1600px로 줄임 (글씨 사진도 읽히는 크기) */
   function shrinkImg(file) {
     return new Promise(function (res) {
@@ -935,34 +992,82 @@
   /* 양식 작성 (매장) */
   function fillForm(it) {
     if (!it || !it.form || !it.form.length) return;
-    var prev = it.mine && it.mine.ans || [];
+    var prev = it.mine && it.mine.ans || [], ph = {};
+    it.form.forEach(function (q, i) { if (q.t === 'photo') ph[i] = photoRefs(prev[i]).map(function (f) { return { id: f.id, tid: f.tid, name: f.name, src: '' }; }); });
     var body = (it.body ? '<p class="muted" style="margin-top:0;white-space:pre-wrap">' + esc(it.body) + '</p>' : '') + '<p class="sm mut">' + period(it) + (it.mine && it.mine.done ? ' · ' + esc(it.mine.at) + '에 제출함 (다시 내면 바뀝니다)' : '') + '</p>' +
       it.form.map(function (q, i) {
         var v = prev[i], inp, nm = 'q' + i;
-        if (q.t === 'long') inp = '<textarea class="inp" rows="4" name="' + nm + '" maxlength="2000">' + esc(v || '') + '</textarea>';
+        if (q.t === 'photo') inp = '<div class="fph" data-ph="' + i + '"></div>';
+        else if (q.t === 'long') inp = '<textarea class="inp" rows="4" name="' + nm + '" maxlength="2000">' + esc(v || '') + '</textarea>';
         else if (q.t === 'one') inp = q.opts.map(function (o) { return '<label class="o"><input type="radio" name="' + nm + '" value="' + esc(o) + '"' + (v === o ? ' checked' : '') + '>' + esc(o) + '</label>'; }).join('');
         else if (q.t === 'multi') inp = q.opts.map(function (o) { return '<label class="o"><input type="checkbox" name="' + nm + '" value="' + esc(o) + '"' + (Array.isArray(v) && v.indexOf(o) >= 0 ? ' checked' : '') + '>' + esc(o) + '</label>'; }).join('');
         else inp = '<input class="inp" name="' + nm + '" ' + (q.t === 'date' ? 'type="date"' : q.t === 'num' ? 'inputmode="decimal" placeholder="숫자만"' : 'maxlength="500"') + ' value="' + esc(v || '') + '">';
         return '<div class="fq"><div class="qt">' + (i + 1) + '. ' + esc(q.q) + (q.req ? ' <i>*</i>' : '') + '</div>' + inp + '</div>';
       }).join('') + '<p class="err" id="ffErr"></p>';
     openDlg(it.title, body, '<button class="btn" data-close>취소</button><button class="btn pri" id="ffGo">' + ico('send') + '제출하기</button>');
+    var phBusy = 0;
+    function drawPh(i) {
+      var box = $('#dlgB').querySelector('[data-ph="' + i + '"]'); if (!box) return;
+      var L = ph[i];
+      box.innerHTML = '<div class="phg">' + L.map(function (f, j) {
+        return '<div class="pht' + (f.busy ? ' busy' : '') + (f.err ? ' bad' : '') + '">' +
+          (f.src ? '<button type="button" class="phi" data-phv="' + j + '" title="크게 보기"><img alt="' + esc(f.name) + '" src="' + f.src + '"></button>' : '<span class="phw">' + (f.err ? esc(f.err) : f.busy ? '준비 중…' : '불러오는 중…') + '</span>') +
+          (f.busy ? '' : '<button type="button" class="phx" data-phd="' + j + '" aria-label="사진 빼기" title="빼기">×</button>') + '</div>';
+      }).join('') + (L.length < PHOTO_N ? '<label class="phadd">' + ico('plus') + '<span>사진 추가</span><small>' + L.length + ' / ' + PHOTO_N + '</small><input type="file" accept="image/*" multiple hidden data-phin="' + i + '"></label>' : '') + '</div>';
+    }
+    Object.keys(ph).forEach(function (i) { drawPh(i); });
+    var need = []; Object.keys(ph).forEach(function (i) { ph[i].forEach(function (f) { need.push(f.id); }); });
+    if (need.length) api('formPhoto', { id: it.id, mode: 'thumbs' }).then(function (r) {
+      Object.keys(ph).forEach(function (i) { ph[i].forEach(function (f) { if (!f.src) { if (r.ok && r.thumbs[f.id]) f.src = r.thumbs[f.id]; else if (!f.busy) f.err = '미리보기 없음'; } }); drawPh(i); });
+    });
+    var onPhChange = function (e) {
+      var inp = e.target.closest('[data-phin]'); if (!inp) return;
+      var i = inp.dataset.phin, files = Array.prototype.slice.call(inp.files || []), room = PHOTO_N - ph[i].length;
+      if (files.length > room) toast('사진은 ' + PHOTO_N + '장까지라 ' + room + '장만 올립니다.');
+      files.slice(0, room).forEach(function (file) {
+        var f = { id: '', tid: '', name: file.name || '사진', src: '', busy: true }; ph[i].push(f); phBusy++;
+        prepPhoto(file).then(function (pp) {
+          f.src = pp.thumbUrl;  drawPh(i);
+          return api('formUpload', { id: it.id, q: +i, name: pp.name, mime: pp.mime, data: pp.data, thumb: pp.thumb });
+        }).then(function (r) {
+          if (!r.ok) throw new Error(r.code === 'AUTH' ? '' : oldServer(r));
+          f.id = r.file.id; f.tid = r.file.tid; f.name = r.file.name; f.busy = false;
+        }).catch(function (er) {
+          f.busy = false; f.bad = true; f.err = (er && er.message) || '올리지 못했습니다';
+          var k = ph[i].indexOf(f); if (k >= 0) ph[i].splice(k, 1);
+          toast((file.name ? file.name + ': ' : '') + f.err);
+        }).then(function () { phBusy--; drawPh(i); });
+      });
+      drawPh(i);
+    };
+    var onPhClick = function (e) {
+      var d = e.target.closest('[data-phd]'), v = e.target.closest('[data-phv]'), box = e.target.closest('[data-ph]');
+      if (!box) return;
+      var L = ph[box.dataset.ph];
+      if (d) { L.splice(+d.dataset.phd, 1); drawPh(box.dataset.ph); }
+      else if (v) { var f = L[+v.dataset.phv]; viewPhoto(it.id, f, L.filter(function (x) { return x.src; })); }
+    };
+    /* 창(#dlgB)은 계속 재사용되므로 이번에 새로 그린 사진 칸에만 연결 */
+    $('#dlgB').querySelectorAll('[data-ph]').forEach(function (box) { box.addEventListener('change', onPhChange); box.addEventListener('click', onPhClick); });
     $('#ffGo').onclick = function () {
+      if (phBusy) { $('#ffErr').textContent = '사진을 올리는 중입니다. 끝나면 다시 눌러 주세요.'; return; }
       var ans = [], bad = -1;
       it.form.forEach(function (q, i) {
         var nm = 'q' + i, v;
-        if (q.t === 'one') { var c = $('#dlgB').querySelector('input[name="' + nm + '"]:checked'); v = c ? c.value : ''; }
+        if (q.t === 'photo') v = ph[i].filter(function (f) { return f.id; }).map(function (f) { return { id: f.id, tid: f.tid, name: f.name }; });
+        else if (q.t === 'one') { var c = $('#dlgB').querySelector('input[name="' + nm + '"]:checked'); v = c ? c.value : ''; }
         else if (q.t === 'multi') v = Array.prototype.map.call($('#dlgB').querySelectorAll('input[name="' + nm + '"]:checked'), function (x) { return x.value; });
         else v = $('#dlgB').querySelector('[name="' + nm + '"]').value.trim();
         if (q.req && (Array.isArray(v) ? !v.length : !v) && bad < 0) bad = i;
         if (q.t === 'num' && v && !/^-?[\d,]+(\.\d+)?$/.test(v) && bad < 0) bad = i;
         ans.push(v);
       });
-      if (bad >= 0) { $('#ffErr').textContent = (bad + 1) + '번 질문을 확인해 주세요.' + (it.form[bad].t === 'num' ? ' (숫자만)' : ''); return; }
+      if (bad >= 0) { $('#ffErr').textContent = (it.form[bad].t === 'photo' ? (bad + 1) + '번 질문에 사진을 올려 주세요.' : (bad + 1) + '번 질문을 확인해 주세요.' + (it.form[bad].t === 'num' ? ' (숫자만)' : '')); return; }
       var b = $('#ffGo'); b.disabled = true; b.textContent = '보내는 중…';
       api('submit', { id: it.id, answers: ans }).then(function (r) {
         b.disabled = false; b.innerHTML = ico('send') + '제출하기';
         if (!r.ok) { if (r.code !== 'AUTH') $('#ffErr').textContent = r.err; return; }
-        it.mine = { done: true, at: r.at, ans: ans }; closeDlg(); toast('제출했습니다.'); drawChrome(); go(st.page, true);
+        it.mine = { done: true, at: r.at, ans: r.ans || ans }; closeDlg(); toast('제출했습니다.'); drawChrome(); go(st.page, true);
       });
     };
   }
@@ -976,16 +1081,33 @@
       var it = r.item, rows = r.rows.slice().sort(function (a, b) { return (a.done === b.done) ? a.store.localeCompare(b.store, 'ko') : a.done ? 1 : -1; });
       var done = rows.filter(function (x) { return x.done; }), miss = rows.filter(function (x) { return !x.done; });
       var form = it.type === '양식' ? (it.form || []) : [];
-      var ansTxt = function (a) { return Array.isArray(a) ? a.join(', ') : (a == null ? '' : String(a)); };
+      var ansTxt = function (a, q) { if (q && q.t === 'photo') { var n = photoRefs(a).length; return n ? '사진 ' + n + '장' : ''; } return Array.isArray(a) ? a.join(', ') : (a == null ? '' : String(a)); };
+      var phCell = function (a, store) { var L = photoRefs(a); return L.length ? '<div class="rph">' + L.map(function (f) { return '<button type="button" class="rpt" data-rpf="' + esc(f.id) + '" data-rps="' + esc(store) + '" title="' + esc(f.name) + ' · 크게 보기"><span class="mut sm">…</span></button>'; }).join('') + '</div>' : ''; };
       var table = '<div class="tblw"><table class="tbl"><thead><tr><th>매장</th><th>상태</th><th class="hide-m">제출 시각</th>' + form.map(function (q, i) { return '<th>' + (i + 1) + '. ' + esc(q.q) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         rows.map(function (x) {
           return '<tr><td style="white-space:nowrap">' + esc(x.store) + '</td><td>' + (x.done ? '<span class="stt ok">제출</span>' : '<span class="stt r">미제출</span>') + '</td><td class="hide-m mut">' + esc(x.at || '') + '</td>' +
-            form.map(function (q, i) { return '<td>' + esc(x.ans ? ansTxt(x.ans[i]) : '') + '</td>'; }).join('') + '</tr>';
+            form.map(function (q, i) { return q.t === 'photo' ? '<td class="tdph">' + (x.ans ? phCell(x.ans[i], x.store) : '') + '</td>' : '<td>' + esc(x.ans ? ansTxt(x.ans[i]) : '') + '</td>'; }).join('') + '</tr>';
         }).join('') + '</tbody></table></div>';
       openDlg(it.title,
         '<div class="sum"><div class="t-g">제출<b>' + done.length + '곳</b></div>' + (it.open ? '<div class="t-b">대상<b style="font-size:16px;margin-top:6px">지정 안 함</b></div>' : '<div class="t-r">미제출<b>' + miss.length + '곳</b></div>') + '<div class="t-b">' + (it.due ? '마감' : '기간') + '<b style="font-size:16px;margin-top:6px">' + (it.due ? md(it.due) : '-') + '</b></div></div>' +
         (miss.length ? '<p class="sm" style="margin:0 0 10px"><b>미제출:</b> ' + miss.map(function (x) { return esc(x.store); }).join(', ') + '</p>' : '') + table,
         '<button class="btn" id="rsCopy"' + (miss.length ? '' : ' disabled') + '>' + ico('copy') + '미제출 매장 복사</button><button class="btn" id="rsCsv">' + ico('down') + '엑셀로 받기</button><button class="btn pri" data-close>닫기</button>');
+      if (form.some(function (q) { return q.t === 'photo'; }) && $('#dlgB').querySelector('[data-rpf]')) {
+        var tb = $('#dlgB').querySelectorAll('[data-rpf]');
+        api('formPhoto', { id: it.id, mode: 'thumbs' }).then(function (pr) {
+          Array.prototype.forEach.call(tb, function (b) {
+            var src = pr.ok && pr.thumbs[b.dataset.rpf];
+            b.innerHTML = src ? '<img alt="" src="' + src + '">' : '<span class="err sm">' + (pr.ok ? '없음' : '!') + '</span>';
+          });
+        });
+        $('#dlgB').querySelector('.tblw').addEventListener('click', function (e) {
+          var b = e.target.closest('[data-rpf]'); if (!b) return;
+          var store = b.dataset.rps, row = rows.filter(function (x) { return x.store === store; })[0], all = [];
+          form.forEach(function (q, i) { if (q.t === 'photo' && row && row.ans) all = all.concat(photoRefs(row.ans[i])); });
+          var f = all.filter(function (x) { return x.id === b.dataset.rpf; })[0];
+          if (f) viewPhoto(it.id, f, all, store);
+        });
+      }
       $('#rsCopy').onclick = function () {
         var txt = '[' + it.title + '] 미제출 매장 (' + miss.length + '곳)\n' + miss.map(function (x) { return x.store; }).join('\n');
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('미제출 매장 목록을 복사했습니다.'); }, function () { prompt('아래 내용을 복사해 주세요.', txt.replace(/\n/g, ', ')); });
@@ -994,7 +1116,7 @@
         var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
         var head = ['매장', '상태', '제출 시각'].concat(form.map(function (q, i) { return (i + 1) + '. ' + q.q; }));
         var lines = [head.map(cell).join(',')].concat(rows.map(function (x) {
-          return [x.store, x.done ? '제출' : '미제출', x.at || ''].concat(form.map(function (q, i) { return x.ans ? ansTxt(x.ans[i]) : ''; })).map(cell).join(',');
+          return [x.store, x.done ? '제출' : '미제출', x.at || ''].concat(form.map(function (q, i) { return x.ans ? ansTxt(x.ans[i], q) : ''; })).map(cell).join(',');
         }));
         var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -1056,6 +1178,7 @@
         var choice = q.t === 'one' || q.t === 'multi';
         return '<div class="qb"><div class="qh"><b>질문 ' + (i + 1) + '</b><span class="sp"></span><button type="button" class="ib2" data-qa="up" data-i="' + i + '"' + (i ? '' : ' disabled') + '>위로</button><button type="button" class="ib2" data-qa="down" data-i="' + i + '"' + (i < qs.length - 1 ? '' : ' disabled') + '>아래로</button><button type="button" class="ib2" data-qa="del" data-i="' + i + '">지우기</button></div>' +
           '<div class="qrow"><input class="inp" data-qq="' + i + '" maxlength="200" placeholder="질문 내용" value="' + esc(q.q) + '"><select class="inp" data-qt="' + i + '">' + QT.map(function (t) { return '<option value="' + t[0] + '"' + (q.t === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>' +
+          (q.t === 'photo' ? '<p class="sm mut qhint">' + ico('img') + '매장이 사진을 ' + PHOTO_N + '장까지 올립니다. 올릴 때 자동으로 크기를 줄여 보냅니다.</p>' : '') +
           (choice ? '<div class="opts">' + q.opts.map(function (o, j) { return '<div class="opt"><input class="inp" data-qo="' + i + '" data-j="' + j + '" maxlength="100" placeholder="보기 ' + (j + 1) + '" value="' + esc(o) + '"><button type="button" class="ib2" data-qa="odel" data-i="' + i + '" data-j="' + j + '">빼기</button></div>'; }).join('') + '<button type="button" class="ib2" style="margin-top:6px" data-qa="oadd" data-i="' + i + '">+ 보기 추가</button></div>' : '') +
           '<label class="chk" style="margin:8px 0 0"><input type="checkbox" data-qr="' + i + '"' + (q.req ? ' checked' : '') + '> 꼭 답해야 함</label></div>';
       }).join('');
@@ -1177,10 +1300,10 @@
     '근무': ['W', '근무', '', '1'], '교육': ['E', '교육', '', ''], '타매장지원': ['S', '타점', '지원', ''], '초과근무(휴무이월)': ['T', '초과', '이월', '9'],
     '휴무': ['O', '휴무', '', '3'], '이월휴무': ['V', '이월', '휴무', '0'], '공휴일휴무': ['P', '공휴', '휴무', '7'], '휴일의대체': ['R', '대체', '휴무', '8'],
     '연차': ['A', '연차', '', '4'], '오전반차': ['HA', '반차', '오전', '5'], '오후반차': ['HP', '반차', '오후', '6'], '오전반반차': ['QA', '반반', '오전', ''], '오후반반차': ['QP', '반반', '오후', ''],
-    '보상휴가': ['C', '보상', '휴가', ''], '경조휴가': ['F', '경조', '휴가', ''], '병역': ['M', '병역', '', '']
+    '보상휴가': ['C', '보상', '휴가', ''], '경조휴가': ['F', '경조', '휴가', ''], '병역': ['M', '병역', '', ''], '포상휴가': ['G', '포상', '휴가', '']
   };
   var STAMP_GRP = [['근무', ['근무', '교육', '타매장지원', '초과근무(휴무이월)']], ['휴무', ['휴무', '이월휴무']], ['공휴일', ['공휴일휴무', '휴일의대체']],
-    ['연차', ['연차', '오전반차', '오후반차', '오전반반차', '오후반반차']], ['기타', ['보상휴가', '경조휴가', '병역']]];
+    ['연차', ['연차', '오전반차', '오후반차', '오전반반차', '오후반반차']], ['기타', ['포상휴가', '보상휴가', '경조휴가', '병역']]];
   var SHORT = { '휴일의대체': '대체휴무', '오전반차': '오전반차', '오후반차': '오후반차', '오전반반차': '오전반반', '오후반반차': '오후반반', '공휴일휴무': '공휴휴무',
     '초과근무(휴무이월)': '초과근무', '타매장지원': '타점지원' };
   function stampOf(v) { return STAMP[v] || ['Z', String(v || '').slice(0, 2), String(v || '').slice(2, 4), '']; }
@@ -1206,7 +1329,7 @@
     if (isWork(v)) return h.pay ? '<span class="hn pay">휴일 근무수당</span>' : '<span class="hn sub">대체휴무 생김</span>';
     return '';
   }
-  function shortStore(s) { return String(s).replace(/^([A-Z]+)\s+/, '<small>$1</small> '); }
+  function shortStore(s) { return String(s).replace(/^([A-Z]+)\s+/, '<i class="chn">$1</i>'); }
   function shiftState() { if (!st.sh) st.sh = { view: 'grid', span: 7 }; if (!st.sh.span) st.sh.span = 7; if (!st.sh.from) st.sh.from = weekRange(st.home.today)[0]; return st.sh; }
   function spanRange(S) {
     if (S.span === 31) { var y = +S.from.slice(0, 4), m = +S.from.slice(5, 7), last = new Date(Date.UTC(y, m, 0)).getUTCDate(); return { from: S.from.slice(0, 8) + '01', n: last }; }
