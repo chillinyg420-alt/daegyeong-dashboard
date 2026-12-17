@@ -1,3 +1,14 @@
+/* 새 버전 자동 반영: 휴대폰이 예전 화면을 기억하고 있으면 한 번 새로 불러옴 */
+(function () {
+  var mine = ((document.currentScript && document.currentScript.src.match(/[?&]v=([0-9a-z]+)/)) || [])[1] || '';
+  try {
+    fetch('hub-ver.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+      v = String(v || '').trim(); if (!v || !mine || v === mine) return;
+      var k = 'hub_reload_' + v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
+      location.replace(location.pathname + '?v=' + v + location.hash);
+    }).catch(function () {});
+  } catch (e) {}
+})();
 /* DAEGYEONG TOTAL HUB — 업무 허브 화면
    로그인(구글 + 개인 비밀번호) · 홈(알림·숫자 카드·오늘의 업무·취합 진행률·빠른 실행·공지·업무 허브)
    · 일정·취합(지역장 직접 등록, 링크·양식 취합, 제출 현황·내려받기) · 메뉴별 도구 · 계정 관리 */
