@@ -1,0 +1,254 @@
+/* 주차별·연도별 매출 (2026-12)
+   - 구분 줄에 [주차 | 월 | 누계 | 연도] 전환 버튼 → 주차·연도 화면은 ② 주차·연도 탭
+   - 주차 = 월~일, 이름은 목요일이 속한 달 기준(11/30~12/06 = 12월 1주)
+   - 주차 전년비 = 364일 전 같은 요일 주(같은 월~일 구성) · 신규 오픈·리뉴얼 달 제외
+   - 입점객·전환율·객수·이익·목표 = 주차 '기간별 매출분석'을 받은 주만(회사 기준: 전년 같은 날짜 비교) */
+(function(){
+if(typeof document==='undefined')return;
+const U=()=>window.HUBUI;
+const WK=()=>S.D&&S.D.wk;
+const K3=()=>BK[S.basis];                       // tot / off / int
+const CIRC='①②③④⑤⑥⑦⑧⑨⑩';
+const plain=t=>t.replace(/^[①-⑳]\s*/,'');
+
+// ── 메뉴: ② 주차·연도 (결과 다음), 번호 다시 매김
+const resI=NAV.findIndex(n=>n[0]==='res');
+NAV.splice(resI+1,0,['wk','주차·연도',['wk','yr']]);
+NAV.forEach((n,i)=>{n[1]=CIRC[i]+' '+plain(n[1])});
+SUBN.wk='주차별';SUBN.yr='연도별';TABS.push(['wk','주차별'],['yr','연도별']);
+NEED.wk=['wk'];NEED.yr=['wk'];PNAME.wk='주차·연도 자료';
+if(U()){U().IC.wk='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 17l3-3 2 2 5-5"/>';U().SHORT.wk='주차·연도'}
+
+// ── 값 꺼내기
+const st=()=>S.D.meta.stores;
+const amt=(g,i,k=K3())=>{const s=WK().s[g];if(!s||i<0)return null;return k==='tot'?s.off[i]+s.int[i]:s[k][i]};
+const pyOK=i=>i>=52&&WK().weeks[i].y===2026;
+// 전년비: 매장은 비교 가능 주만, 지역은 비교 가능 매장끼리만 더함
+function yoyW(g,i,k=K3()){if(!pyOK(i))return null;const C=WK().cmp;
+ if(g!=='대경지역')return C[g]&&C[g][i]?dv(amt(g,i,k),amt(g,i-52,k)):null;
+ let a=0,b=0;st().forEach(s=>{if(C[s]&&C[s][i]){a+=amt(s,i,k);b+=amt(s,i-52,k)}});return b?a/b-1:null}
+const wowW=(g,i,k=K3())=>i>0?dv(amt(g,i,k),amt(g,i-1,k)):null;
+const kpW=(g,i)=>(WK().kp[g]||{})[i];
+const dts=i=>{const s=new Date(WK().weeks[i].s+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);const f=d=>`${d.getMonth()+1}/${String(d.getDate()).padStart(2,'0')}`;return [f(s),f(e),s,e]};
+const wname=i=>`${WK().weeks[i].y!==2026?(WK().weeks[i].y%100)+'년 ':''}${WK().weeks[i].l}`;
+const last=()=>WK().weeks.length-1;
+const curW=()=>{const n=last();if(S.wk==null||S.wk>n||S.wk<0)S.wk=n;return S.wk};
+const streak=(g,i)=>{let n=0;for(let j=i;j>=0;j--){const y=yoyW(g,j);if(y==null||y>=0)break;n++}return n};
+const dayIdx=d=>Math.round((d-new Date(WK().d0+'T00:00:00'))/864e5);
+const dayAmt=(g,k)=>{const D=WK().day[g];if(!D||k<0||k>=D.off.length)return null;const b=K3();return b==='tot'?D.off[k]+D.int[k]:D[b][k]};
+const fE=v=>v==null?'-':fEok(v);
+const arrow=v=>v==null?'':v>=0?'▲':'▼';
+const yyA=v=>v==null?'<span style="color:#9aa3b5">-</span>':`<span class="${v<0?'neg':'pos'}">${arrow(v)} ${Math.abs(v*100).toFixed(1)}%</span>`;
+
+// ── 작은 그림들
+function spark(vals,w=120,h=34,col='#2f5fd0'){const v=vals.filter(x=>x!=null);if(v.length<2)return '';const lo=Math.min(...v),hi=Math.max(...v)||1;
+ const x=i=>2+(w-4)*i/(vals.length-1),y=a=>h-3-(h-6)*(a-lo)/((hi-lo)||1);let d='';vals.forEach((a,i)=>{if(a!=null)d+=(d?'L':'M')+x(i).toFixed(1)+' '+y(a).toFixed(1)});
+ const li=vals.length-1;return `<svg viewBox="0 0 ${w} ${h}" class="spk" preserveAspectRatio="none" style="width:100%;height:${h}px"><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>${vals[li]!=null?`<circle cx="${x(li)}" cy="${y(vals[li])}" r="3" fill="${col}"/>`:''}</svg>`}
+const heat=v=>{if(v==null)return 'background:#f3f4f7;color:#b0b6c3';const a=Math.min(Math.abs(v)/0.25,1);return v>=0?`background:rgba(47,95,208,${0.12+a*0.6});color:${a>0.55?'#fff':'#163a8a'}`:`background:rgba(217,48,37,${0.12+a*0.6});color:${a>0.55?'#fff':'#8f1c14'}`};
+function strip(g,i,n=8){let h='<div class="hstrip">';for(let j=i-n+1;j<=i;j++){if(j<0)continue;const y=yoyW(g,j);h+=`<span style="${heat(y)}" title="${wname(j)} 전년비 ${y==null?'-':(y*100).toFixed(1)+'%'}">${y==null?'·':Math.round(y*100)}</span>`}return h+'</div>'}
+// 막대(금년) + 선(전년) 차트
+function barLine(labels,cy,py,o={}){
+ const W=780,H=o.h||250,L=o.L||48,R=12,T=18,B=30,iw=W-L-R,ih=H-T-B,n=labels.length;
+ const all=[...cy,...py].filter(v=>v!=null);if(!all.length)return '<div class="note">표시할 자료가 없습니다.</div>';
+ const hi0=Math.max(...all)*1.08||1,raw=hi0/4,mag=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,2.5,5,10].map(f=>f*mag).find(f=>f>=raw),hi=Math.ceil(hi0/step)*step;
+ const bw=Math.max(3,Math.min(34,iw/n*0.62)),x=i=>L+iw*(i+0.5)/n,y=v=>T+ih*(1-v/hi);
+ let g='';for(let v=0;v<=hi+1e-6;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f6"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fEok(v)}</text>`;
+ const every=Math.ceil(n/(o.maxLab||14));
+ labels.forEach((l,i)=>{if(cy[i]!=null)g+=`<rect x="${x(i)-bw/2}" y="${y(cy[i])}" width="${bw}" height="${Math.max(0,ih-(y(cy[i])-T))}" rx="3" fill="${i===o.hl?'#1f3f99':o.part&&o.part.includes(i)?'url(#hatch)':'#9db8f0'}"><title>${l} 금년 ${fEok(cy[i])}${py[i]!=null?' · 전년 '+fEok(py[i])+' ('+((cy[i]/py[i]-1)*100).toFixed(1)+'%)':''}</title></rect>`;
+  if((i%every===0||i===n-1)&&l)g+=`<text class="ax" x="${x(i)}" y="${H-10}" text-anchor="middle"${i===o.hl?' style="font-weight:800;fill:#0c1d3e"':''}>${l}</text>`});
+ let d='';py.forEach((v,i)=>{if(v!=null)d+=(d&&py[i-1]!=null?'L':'M')+x(i)+' '+y(v)+' '});
+ g+=`<path d="${d}" fill="none" stroke="#e0675d" stroke-width="2.2" stroke-linejoin="round"/>`;
+ py.forEach((v,i)=>{if(v!=null&&n<=31)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="2.8" fill="#fff" stroke="#e0675d" stroke-width="1.8"/>`});
+ if(o.hl!=null&&cy[o.hl]!=null)g+=`<text class="bv" x="${x(o.hl)}" y="${y(cy[o.hl])-6}" text-anchor="middle" style="fill:#1f3f99">${fEok(cy[o.hl])}</text>`;
+ return `<div class="lcw"><svg viewBox="0 0 ${W} ${H}" class="lc"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#c9d8f7"/><line x1="0" y1="0" x2="0" y2="6" stroke="#9db8f0" stroke-width="3"/></pattern></defs>${g}</svg></div>
+ <div class="qlg"><span><i style="background:#9db8f0"></i>${o.cyName||'금년'}</span><span><i style="background:#e0675d"></i>${o.pyName||'전년 같은 요일 주'}</span>${o.hl!=null?'<span><i style="background:#1f3f99"></i>선택한 주</span>':''}${o.part?'<span><i style="background:#c9d8f7"></i>진행 중</span>':''}</div>`}
+
+// ══════════ 주차별 ══════════
+function vWk(){
+ const i=curW(),G=S.group,W=WK(),[s0,e0]=dts(i),b=S.basis,K=kpW(G,i),Kp=kpW(G,i-1);
+ const v=amt(G,i),pv=pyOK(i)?amt(G,i-52):null,yo=yoyW(G,i),wo=wowW(G,i),sk=streak(G,i);
+ const series=[];for(let j=Math.max(0,i-11);j<=i;j++)series.push(amt(G,j));
+ // 한 줄 요약
+ const head=`<div class="cp-top"><div><div class="cp-k">주차별 · ${b} · 월~일 기준</div><div class="cp-t">${wname(i)} <small class="wkd">${s0} ~ ${e0}</small> — ${gname(G)}</div></div>
+  <div class="pchip">${U().ico('cal')}판매 자료 <b>${W.asof.slice(5).replace('-','/')}까지</b> · 입점객·목표는 주차 기간별 매출분석 받은 주만</div></div>`;
+ const say=[`${gname(G)} ${wname(i)} ${b} <b>${fE(v)}</b>`,wo!=null?`전주 대비 <b class="${wo<0?'neg':'pos'}">${wo>=0?'+':''}${(wo*100).toFixed(1)}%</b>`:'',
+  yo!=null?`전년 같은 요일 주 대비 <b class="${yo<0?'neg':'pos'}">${yo>=0?'+':''}${(yo*100).toFixed(1)}%</b>`:'(전년 비교 제외 주)',
+  K&&K.target?`주간 목표 달성률 <b>${fP(K.cy_tot/K.target,0)}</b>`:''].filter(Boolean).join(', ')+'.'+(sk>=2?` <span class="wk-warn">${sk}주 연속 전년 미달</span>`:'');
+ let h=head+`<div class="wk-say">${say}</div>`;
+ // 타일
+ const T=U().tile;let t='<div class="bento">';
+ t+=`<div class="kt hero b-4 ${yo==null?'':yo>=0?'up':'dn'}"><div><div class="kt-t">${wname(i)} ${b}</div><div class="kt-v">${fE(v)}</div><div class="kt-s">전주 ${yyA(wo)} · 전년 ${yyA(yo)}<br><small>전년 같은 요일 주 ${fE(pv)}</small></div></div>${spark(series)}<div class="kt-s"><small>최근 12주 흐름</small></div></div>`;
+ if(K&&K.target)t+=`<div class="b-4">${T('주간 목표 달성률',fP(K.cy_tot/K.target,0),`목표 ${fE(K.target)} · 실적 ${fE(K.cy_tot)}<br><small>합계 기준 · 주차 기간별 매출분석</small>`,K.cy_tot>=K.target?'up':'dn')}</div>`;
+ else t+=`<div class="b-4">${T('주간 목표 달성률','—','<small>주차 기간별 매출분석을 받은 주(26년 12월~)만 표시</small>')}</div>`;
+ if(K&&K.cy_vis){const cv=K.cy_buy/K.cy_vis,pc=K.py_vis?K.py_buy/K.py_vis:null;
+  t+=`<div class="b-4">${T('입점객 · 구매전환율',`${fN(K.cy_vis)}<small style="font-size:14px;color:#8a93a8">명</small> · ${fP(cv)}`,`입점객 전년 ${yyA(dv(K.cy_vis,K.py_vis))} · 전환율 ${pc==null?'-':U().gp(cv-pc)}<br><small>회사 기준(전년 같은 날짜)</small>`)}</div>`}
+ else t+=`<div class="b-4">${T('입점객 · 구매전환율','—','<small>주차 기간별 매출분석을 받은 주만 표시</small>')}</div>`;
+ if(K&&K.cy_cnt){const at=K.cy_tot/K.cy_cnt,pa=K.py_cnt?K.py_tot/K.py_cnt:null;t+=`<div class="b-4">${T('객단가',fN(at)+'<small style="font-size:14px;color:#8a93a8">원</small>',`전년 ${yyA(dv(at,pa))} · 객수 ${fN(K.cy_cnt)}명 (${yyA(dv(K.cy_cnt,K.py_cnt))})`)}</div>`}
+ if(K&&K.h){const ip=K.cy_off/K.h,pi=Kp&&Kp.h?Kp.cy_off/Kp.h:null;t+=`<div class="b-4">${T('인시생산성',fN(ip)+'<small style="font-size:14px;color:#8a93a8">원</small>',`근무 ${fN(K.h)}시간 · 전주 ${yyA(dv(ip,pi))}<br><small>매장매출 ÷ 근무시간</small>`)}</div>`}
+ // 이번 달 누계(선택 주 끝까지)
+ {const e=dts(i)[3],ms=new Date(e.getFullYear(),e.getMonth(),1),asof=new Date(W.asof+'T00:00:00'),end=e<asof?e:asof;let a=0,p=0,pOK=true;
+  for(let d=new Date(Math.max(ms,new Date(W.d0+'T00:00:00')));d<=end;d.setDate(d.getDate()+1)){const k=dayIdx(d);a+=dayAmt(G,k)||0;const q=dayAmt(G,k-364);if(q==null)pOK=false;else p+=q}
+  t+=`<div class="b-4">${T(`${e.getMonth()+1}월 누계 (${e.getMonth()+1}/1~${end.getMonth()+1}/${end.getDate()})`,fE(a),`전년 같은 요일 기간 ${pOK?yyA(dv(a,p)):'-'}<br><small>월 마감 전 진행 상황 · 일별 합</small>`)}</div>`}
+ t+='</div>';h+=t;
+ // 주차 추이
+ const rng=S.wkRange||26,from=Math.max(0,i-rng+1),idx=[];for(let j=from;j<=i;j++)idx.push(j);
+ const tools=[13,26,52].map(n=>`<button class="pill sm ${rng===n?'on':''}" data-wr="${n}">${n}주</button>`).join('');
+ h+=U().card('주차별 추이',`${b} · 막대 = 금년, 선 = 전년 같은 요일 주 · 막대를 누르면 그 주로 이동`,
+  `<div class="wkc" data-from="${from}">`+barLine(idx.map(j=>W.weeks[j].n===1||j===from?`${W.weeks[j].m}월`:''),idx.map(j=>amt(G,j)),idx.map(j=>pyOK(j)?amt(G,j-52):null),{hl:i-from,maxLab:26})+
+  `</div><div class="yrow">${idx.map(j=>`<span data-wj="${j}" style="${heat(yoyW(G,j))}" title="${wname(j)}">${yoyW(G,j)==null?'·':Math.round(yoyW(G,j)*100)}</span>`).join('')}</div><div class="note">아래 띠 = 주차별 전년비(%) · 파랑 = 증가, 빨강 = 감소, 진할수록 폭이 큼 · 칸을 누르면 그 주로 이동</div>`,'',tools);
+ // 요일별
+ {const s=dts(i)[2],lab=['월','화','수','목','금','토','일'],cy=[],py=[];for(let j=0;j<7;j++){const d=new Date(s);d.setDate(d.getDate()+j);const k=dayIdx(d);cy.push(dayAmt(G,k));py.push(dayAmt(G,k-364))}
+  h+=`<div class="wk2">`+U().card('요일별 매출',`${wname(i)} · 전년 같은 요일과 비교`,barLine(lab.map((l,j)=>{const d=new Date(s);d.setDate(d.getDate()+j);return `${l} ${d.getMonth()+1}/${d.getDate()}`}),cy,py,{h:220}));
+  h+=U().card('많이 움직인 브랜드·분류',`${wname(i)} vs 전년 같은 요일 주 · 판매상세 합계 기준`,movers(G,i))+`</div>`}
+ // 매장 표 / 지역 내 위치
+ if(G==='대경지역')h+=storeTable(i);else h+=rankCard(G,i);
+ h+=`<div class="note">※ ${W.note}. 재고통합 과거 주차는 월 공식값을 그 달 매장매출 날짜 비중으로 나눈 값(월 합계는 공식값과 같음), 26년 12월부터는 주차 공식값.</div>`;
+ return h}
+
+function movers(G,i){
+ const one=(M,lab)=>{if(!M||!pyOK(i))return '<div class="note">전년 비교 자료가 없습니다.</div>';
+  const r=Object.entries(M).filter(([n])=>n!=='기타').map(([n,a])=>[n,a[i]||0,a[i-52]||0]).map(([n,c,p])=>[n,c,p,c-p]).filter(x=>x[1]||x[2]);
+  const up=r.filter(x=>x[3]>0).sort((a,b)=>b[3]-a[3]).slice(0,4),dn=r.filter(x=>x[3]<0).sort((a,b)=>a[3]-b[3]).slice(0,4),mx=Math.max(1,...[...up,...dn].map(x=>Math.abs(x[3])));
+  const row=x=>`<div class="mvr"><span class="mvn" title="${x[0]}">${x[0].replace('>',' · ')}</span><span class="mvb"><i style="width:${Math.abs(x[3])/mx*100}%;background:${x[3]>=0?'#5b86e5':'#e0675d'}"></i></span><b class="${x[3]<0?'neg':'pos'}">${x[3]>=0?'+':''}${fEok(x[3])}</b><small>${x[2]?((x[1]/x[2]-1)*100).toFixed(0)+'%':'신규'}</small></div>`;
+  return `<div class="mvh">${lab}</div>${up.map(row).join('')||'<div class="note">증가 없음</div>'}${dn.map(row).join('')||'<div class="note">감소 없음</div>'}`};
+ return `<div class="mvw"><div>${one(WK().brd[G],'브랜드')}</div><div>${one(WK().cat[G],'분류 (대 · 중)')}</div></div>`}
+
+function storeTable(i){
+ const rows=st().map(g=>{const K=kpW(g,i);return {g,v:amt(g,i),wo:wowW(g,i),yo:yoyW(g,i),sk:streak(g,i),ach:K&&K.target?K.cy_tot/K.target:null,cv:K&&K.cy_vis?K.cy_buy/K.cy_vis:null,ip:K&&K.h?K.cy_off/K.h:null}});
+ const tot=rows.reduce((a,r)=>a+(r.v||0),0);rows.forEach(r=>r.sh=tot?r.v/tot:null);
+ const so=S.wsort||{k:'yo',d:1};rows.sort((a,b)=>{const x=a[so.k],y=b[so.k];if(x==null)return 1;if(y==null)return -1;return so.k==='g'?so.d*x.localeCompare(y):so.d*(x-y)});
+ const th=(k,t,c='')=>`<th class="srt ${c} ${so.k===k?'on':''}" data-ws="${k}">${t}${so.k===k?(so.d>0?' ▲':' ▼'):''}</th>`;
+ const warn=rows.filter(r=>r.sk>=2).sort((a,b)=>b.sk-a.sk);
+ let h=warn.length?`<div class="wk-alert"><b>연속 전년 미달</b>${warn.map(r=>`<span class="clk" data-g="${r.g}">${r.g} <em>${r.sk}주</em></span>`).join('')}</div>`:'';
+ h+=U().card('매장별 이번 주',`${wname(i)} · ${S.basis} · 머리글을 누르면 정렬 · 줄을 누르면 매장 화면`,
+  `<div class="tw"><table class="t wkt"><thead><tr>${th('g','매장','stk')}${th('v','매출')}${th('sh','비중','mh')}${th('wo','전주비')}${th('yo','전년비')}<th class="mh">최근 8주 전년비(%)</th>${th('sk','연속 미달','mh')}${th('ach','목표 달성')}${th('cv','전환율','mh')}${th('ip','인시생산성','mh')}</tr></thead><tbody>`+
+  rows.map(r=>`<tr class="clk" data-g="${r.g}"><td class="stk"><b>${r.g}</b></td><td>${fE(r.v)}</td><td class="mh">${fP(r.sh)}</td><td>${yyA(r.wo)}</td><td>${yyA(r.yo)}</td><td class="mh">${strip(r.g,i)}</td><td class="mh">${r.sk?`<span class="sgl dn">${r.sk}주</span>`:''}</td><td>${r.ach==null?'-':`<span class="${r.ach>=1?'pos':'neg'}">${fP(r.ach,0)}</span>`}</td><td class="mh">${fP(r.cv)}</td><td class="mh">${r.ip==null?'-':fN(r.ip)}</td></tr>`).join('')+
+  `<tr class="sum"><td class="stk"><b>지역 전체</b></td><td><b>${fE(amt('대경지역',i))}</b></td><td class="mh">100%</td><td>${yyA(wowW('대경지역',i))}</td><td>${yyA(yoyW('대경지역',i))}</td><td class="mh">${strip('대경지역',i)}</td><td class="mh"></td><td>${(()=>{const K=kpW('대경지역',i);return K&&K.target?fP(K.cy_tot/K.target,0):'-'})()}</td><td class="mh">${(()=>{const K=kpW('대경지역',i);return K&&K.cy_vis?fP(K.cy_buy/K.cy_vis):'-'})()}</td><td class="mh">${(()=>{const K=kpW('대경지역',i);return K&&K.h?fN(K.cy_off/K.h):'-'})()}</td></tr></tbody></table></div>
+  <div class="note">전년비 = 364일 전 같은 요일 주 · 신규 오픈·리뉴얼 달은 '-' · 목표 달성·전환율·인시생산성은 주차 기간별 매출분석·근태를 받은 주만</div>`);
+ return h}
+
+function rankCard(G,i){
+ const ys=st().map(g=>[g,yoyW(g,i)]).filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]),rk=ys.findIndex(x=>x[0]===G)+1;
+ const vs=st().map(g=>[g,amt(g,i)||0]).sort((a,b)=>b[1]-a[1]),rv=vs.findIndex(x=>x[0]===G)+1;
+ const ry=yoyW('대경지역',i),my=yoyW(G,i);
+ return U().card('지역 안에서의 위치',`${wname(i)} · 22개점 중`,`<div class="kts">`+U().tile('매출 순위',`${rv}<small style="font-size:15px;color:#8a93a8"> / ${vs.length}위</small>`,`${fE(amt(G,i))}`)+
+  U().tile('전년비 순위',rk?`${rk}<small style="font-size:15px;color:#8a93a8"> / ${ys.length}위</small>`:'-',`이 매장 ${yyA(my)} · 지역 ${yyA(ry)}`)+
+  U().tile('지역 대비',my!=null&&ry!=null?U().gp(my-ry):'-','전년비 차이 (+면 지역보다 좋음)',my!=null&&ry!=null?(my>=ry?'up':'dn'):'')+
+  U().tile('연속 전년 미달',streak(G,i)?streak(G,i)+'주':'없음','이번 주까지 연속으로 전년보다 낮은 주 수',streak(G,i)>=2?'dn':'')+`</div><div style="margin-top:10px">${strip(G,i,12)}</div><div class="note">띠 = 최근 12주 전년비(%)</div>`)}
+
+// ══════════ 연도별 ══════════
+function vYr(){
+ const G=S.group,W=WK(),asof=new Date(W.asof+'T00:00:00'),d0=new Date(W.d0+'T00:00:00'),b=S.basis;
+ // 월별 금액(일별 합) 25·26
+ const M={2025:Array(12).fill(0),2026:Array(12).fill(0)};const D=W.day[G];
+ for(let k=0;k<D.off.length;k++){const d=new Date(d0);d.setDate(d.getDate()+k);const y=d.getFullYear();if(M[y])M[y][d.getMonth()]+=dayAmt(G,k)||0}
+ const am=asof.getMonth(),endDay=new Date(asof.getFullYear(),am+1,0).getDate(),partial=asof.getDate()<endDay;
+ // 누계(같은 요일 기준): 26년 1/1~기준일 vs 364일 전 같은 기간
+ const k1=dayIdx(new Date(2026,0,1)),k2=dayIdx(asof);let ytd=0,pytd=0;for(let k=k1;k<=k2;k++){ytd+=dayAmt(G,k)||0;pytd+=dayAmt(G,k-364)||0}
+ const y25=M[2025].reduce((a,x)=>a+x,0);
+ // 비교 가능 매장 기준 전년비(주차 합)
+ const wi=W.weeks.map((w,i)=>w.y===2026?i:-1).filter(i=>i>=0);
+ const cyoy=(g)=>{let a=0,p=0;wi.forEach(i=>{const ss=g==='대경지역'?st():[g];ss.forEach(s=>{if(W.cmp[s]&&W.cmp[s][i]){a+=amt(s,i);p+=amt(s,i-52)}})});return p?a/p-1:null};
+ const yo=cyoy(G);
+ // 잔여기간 전망: 25년 같은 요일 잔여기간 × (1+누계 전년비)
+ let rest=0;for(let d=new Date(asof);d.getFullYear()===2026;d.setDate(d.getDate()+1)){if(+d===+asof)continue;rest+=dayAmt(G,dayIdx(d)-364)||0}
+ const fc=yo!=null?ytd+rest*(1+yo):null;
+ const tgt=MONTHS().reduce((a,m)=>{const k=S.D.kpi[m+'월'][G];return a+(k&&k.target||0)},0),act=MONTHS().reduce((a,m)=>{const k=S.D.kpi[m+'월'][G];return a+(k&&k.cy_tot||0)},0);
+ let h=`<div class="cp-top"><div><div class="cp-k">연도별 · ${b}</div><div class="cp-t">2026년 vs 2025년 — ${gname(G)}</div></div><div class="pchip">${U().ico('cal')}26년 1/1 ~ <b>${W.asof.slice(5).replace('-','/')}</b> 기준</div></div>`;
+ h+=`<div class="kts">`+U().tile('26년 누계',fE(ytd),`1/1~${asof.getMonth()+1}/${asof.getDate()} · 전년 같은 요일 기간 ${fE(pytd)}<br><small>전 매장 단순 비교 ${yyA(dv(ytd,pytd))} (신규 매장 포함)</small>`)+
+  U().tile('누계 전년비',yyA(yo),'비교 가능 매장·주만 (오픈·리뉴얼 제외)',yo==null?'':yo>=0?'up':'dn')+
+  U().tile('1~'+LASTM()+'월 목표 달성률',tgt?fP(act/tgt,1):'-',`합계 기준 · 목표 ${fE(tgt)} · 월 마감 실적`,tgt?(act>=tgt?'up':'dn'):'')+
+  U().tile('26년 연간 전망',fE(fc),`25년 연간 ${fE(y25)} → ${fc&&y25?yyA(fc/y25-1):'-'}<br><small>남은 기간 = 25년 같은 요일 기간 × (1+누계 전년비) · 추정</small>`)+`</div>`;
+ h+=U().card('월별 매출',`${b} · 막대 = 26년, 선 = 25년${partial?` · ${am+1}월은 ${asof.getDate()}일까지(빗금)`:''}`,barLine([...Array(12)].map((_,m)=>m+1+'월'),M[2026].map((v,m)=>m>am?null:v),M[2025],{cyName:'26년',pyName:'25년',part:partial?[am]:null}));
+ // 누적 곡선(주차)
+ {const cy=[],py=[];let a=0,p=0;wi.forEach(i=>{a+=amt(G,i)||0;p+=amt(G,i-52)||0;cy.push(a);py.push(p)});
+  h+=`<div class="wk2">`+U().card('누적 매출 곡선',`주차 누적 · 26년 vs 25년 같은 요일 주`,barLine(wi.map(i=>W.weeks[i].n===1?W.weeks[i].m+'월':''),cy,py,{cyName:'26년 누적',pyName:'25년 누적',h:220,maxLab:99,L:64}));
+  // 월별 전년비 띠
+  h+=U().card('월별 전년비',`${b} · 월 마감 공식값(1~${LASTM()}월) · 신규·리뉴얼 제외 기준`,`<div class="mstrip">${MONTHS().map(m=>{const k=S.D.kpi[m+'월'][G],f=BK[b],y=k?dv(yc(k,f),k['py_'+f]):null;return `<div><span style="${heat(y)}">${y==null?'-':(y>=0?'+':'')+(y*100).toFixed(1)+'%'}</span><small>${m}월</small></div>`}).join('')}</div><div class="note">월 화면(① 결과)의 전년비와 같은 숫자입니다.</div>`)+`</div>`}
+ // 매장별 연간 표
+ if(G==='대경지역'){
+  const rows=st().map(g=>{let a=0,p=0;for(let k=k1;k<=k2;k++){a+=dayAmt(g,k)||0;p+=dayAmt(g,k-364)||0}const y=cyoy(g);let r=0;for(let d=new Date(asof);d.getFullYear()===2026;d.setDate(d.getDate()+1)){if(+d===+asof)continue;r+=dayAmt(g,dayIdx(d)-364)||0}
+   let p25=0;for(let k=dayIdx(new Date(2025,0,1));k<=dayIdx(new Date(2025,11,31));k++)p25+=dayAmt(g,k)||0;return {g,a,p,y,p25,fc:y!=null?a+r*(1+y):null}}).sort((x,z)=>(z.y??-9)-(x.y??-9));
+  h+=U().card('매장별 연간',`${b} · 누계 전년비 높은 순 · 줄을 누르면 매장`,`<div class="tw"><table class="t wkt"><thead><tr><th class="stk">매장</th><th>26년 누계</th><th class="mh">25년 같은 기간</th><th>누계 전년비</th><th class="mh">25년 연간</th><th>26년 전망</th><th class="mh">전망 증감</th></tr></thead><tbody>`+
+   rows.map(r=>`<tr class="clk" data-g="${r.g}"><td class="stk"><b>${r.g}</b></td><td>${fE(r.a)}</td><td class="mh">${fE(r.p)}</td><td>${yyA(r.y)}</td><td class="mh">${fE(r.p25)}</td><td>${fE(r.fc)}</td><td class="mh">${r.fc&&r.p25?yyA(r.fc/r.p25-1):'-'}</td></tr>`).join('')+`</tbody></table></div>
+   <div class="note">누계 전년비는 비교 가능 매장·주만(신규 오픈·리뉴얼 달 제외). 전망은 추정치이며 월 마감 실적이 들어오면 다시 계산됩니다.</div>`)}
+ return h}
+
+VIEWS.wk=vWk;VIEWS.yr=vYr;
+
+// ── 구분 줄: [주차 | 월 | 누계 | 연도] + 주차 고르기
+function modeBar(){
+ const isW=S.tab==='wk',isY=S.tab==='yr',isM=!isW&&!isY,isC=S.period&&S.period.startsWith('누계');
+ return `<div class="seg mode"><button data-mode="wk" class="${isW?'on':''}">주차</button><button data-mode="m" class="${isM&&!isC?'on':''}">월</button><button data-mode="c" class="${isM&&isC?'on':''}">누계</button><button data-mode="yr" class="${isY?'on':''}">연도</button></div>`}
+function weekPicker(){
+ const i=curW(),W=WK(),n=last(),from=Math.max(0,n-5);
+ let opts='';for(let j=n;j>=0;j--){if(W.weeks[j].y<2025)continue;const [a,b]=dts(j);opts+=`<option value="${j}" ${j===i?'selected':''}>${wname(j)} (${a}~${b})</option>`}
+ let ch='';for(let j=from;j<=n;j++)ch+=`<button class="pill ${j===i?'on':''}" data-w="${j}">${W.weeks[j].l}</button>`;
+ return `<button class="pill nav" data-wstep="-1" ${i<=0?'disabled':''} title="이전 주 (←)">◀</button>${ch}<button class="pill nav" data-wstep="1" ${i>=n?'disabled':''} title="다음 주 (→)">▶</button><select class="wsel" id="wsel" title="주차 고르기">${opts}</select>`}
+const _render=render;
+render=function(){
+ _render();
+ const P=$('#periods');if(!P||!S.D)return;
+ const live=document.querySelector('.tb-live');if(live&&S.D.wk&&!document.getElementById('wkAsof')){const sp=document.createElement('span');sp.id='wkAsof';live.insertBefore(sp,document.getElementById('peerAsof'))}
+ const wa=document.getElementById('wkAsof');if(wa&&S.D.wk)wa.textContent=` · 주차 ${S.D.wk.asof.slice(5).replace('-','/')}까지`;
+ let mb=document.getElementById('modeBox');if(!mb){mb=document.createElement('div');mb.id='modeBox';P.parentNode.insertBefore(mb,P)}
+ mb.innerHTML=modeBar();
+ let ms=document.getElementById('miniSum');if(!ms){ms=document.createElement('button');ms.id='miniSum';ms.className='mini-sum';ms.title='필터 펼치기';P.parentNode.appendChild(ms)}
+ ms.textContent=`${S.basis} · ${gname(S.group).replace(/^\S+\s/,S.group==='대경지역'?'':'')} ▾`;
+ if(S.tab==='wk'&&S.D.wk)P.innerHTML=`<span class="wkp">${weekPicker()}</span>`;
+ else if(S.tab==='yr')P.innerHTML=`<span class="note" style="margin:0">26년 1/1부터 기준일까지 · 25년 같은 기간과 비교</span>`;
+};
+function setMode(m){
+ if(m==='wk'||m==='yr'){if(S.tab!=='wk'&&S.tab!=='yr')S.prevTab=S.tab;S.tab=m}
+ else{if(S.tab==='wk'||S.tab==='yr')S.tab=S.prevTab||'cock';
+  const ps=S.D.meta.periods;if(m==='c')S.period=ps.find(p=>p.startsWith('누계'));else if(S.period.startsWith('누계'))S.period=LASTM()+'월'}
+ render();window.scrollTo(0,0)}
+document.addEventListener('click',e=>{
+ if(!S.D)return;const t=e.target;
+ const md=t.closest('[data-mode]');if(md){e.preventDefault();e.stopPropagation();setMode(md.dataset.mode);return}
+ const w=t.closest('[data-w]');if(w){S.wk=+w.dataset.w;render();return}
+ const st_=t.closest('[data-wstep]');if(st_){S.wk=Math.min(last(),Math.max(0,curW()+(+st_.dataset.wstep)));render();return}
+ const wj=t.closest('[data-wj]');if(wj){S.wk=+wj.dataset.wj;render();return}
+ const wr=t.closest('[data-wr]');if(wr){S.wkRange=+wr.dataset.wr;render();return}
+ const ws=t.closest('[data-ws]');if(ws){const k=ws.dataset.ws,o=S.wsort||{k:'yo',d:1};S.wsort={k,d:o.k===k?-o.d:(k==='g'?1:-1)};render();return}
+ const bar=t.closest('.wkc rect');if(bar&&S.tab==='wk'){const c=bar.closest('.wkc'),rs=[...c.querySelectorAll('svg rect:not(pattern rect)')].filter(r=>r.parentNode.tagName==='svg');const k=rs.indexOf(bar);if(k>=0){S.wk=+c.dataset.from+k;render()}return}
+ if((S.tab==='wk'||S.tab==='yr')){const g=t.closest('[data-g]');if(g&&S.D.meta.groups.includes(g.dataset.g)){S.group=g.dataset.g;render();window.scrollTo({top:0,behavior:'smooth'})}}
+},true);
+// 아래로 내리면 필터를 '구분' 한 줄로 접음 (화면을 넓게) · 요약 단추를 누르면 펼침
+let miniOff=false;
+window.addEventListener('scroll',()=>{const c=document.querySelector('.hc .ctrl');if(!c)return;if(window.scrollY<120)miniOff=false;c.classList.toggle('mini',!miniOff&&window.scrollY>260)},{passive:true});
+document.addEventListener('click',e=>{if(e.target.id==='miniSum'){miniOff=true;const c=document.querySelector('.hc .ctrl');if(c)c.classList.remove('mini')}});
+document.addEventListener('change',e=>{if(e.target.id==='wsel'){S.wk=+e.target.value;render()}});
+document.addEventListener('keydown',e=>{if(S.tab!=='wk'||!S.D||/input|select|textarea/i.test((e.target.tagName||'')))return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){S.wk=Math.min(last(),Math.max(0,curW()+(e.key==='ArrowLeft'?-1:1)));render()}});
+
+const css=`
+.seg.mode{flex:0 0 auto;display:inline-flex;background:#eef1f7;border-radius:12px;padding:3px;gap:2px;margin-right:8px;vertical-align:middle}
+.seg.mode button{border:0;background:transparent;font:inherit;font-size:13px;font-weight:800;color:#56607a;padding:6px 13px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.seg.mode button.on{background:#0f2552;color:#fff;box-shadow:0 2px 6px rgba(15,37,82,.25)}
+.wkp{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.pill.nav{min-width:34px}.pill[disabled]{opacity:.35;cursor:default}
+.wsel{border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;font-size:13px;background:#fff;max-width:220px}
+.pill.sm{padding:3px 10px;font-size:12px}
+.mini-sum{display:none;margin-left:auto;border:1px solid #dfe5f0;background:#f6f8fc;color:#2b3550;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.ctrl.mini>.row:not(:nth-child(2)),.ctrl.mini>#tabs{display:none}.ctrl.mini .mini-sum{display:inline-block}.ctrl.mini>.row .lbl{display:none}
+.wkd{font-size:14px;color:#8a93a8;font-weight:700;margin-left:4px}
+.wk-say{background:linear-gradient(135deg,#f4f7ff,#fff);border:1px solid #dfe7fb;border-radius:16px;padding:13px 18px;margin:0 0 14px;font-size:15px;line-height:1.6;color:#2b3550}
+.wk-warn{display:inline-block;background:#fdecec;color:#b42318;border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:800;margin-left:4px}
+.wk-alert{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff7f6;border:1px solid #f7d3cf;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.wk-alert b{color:#b42318;margin-right:4px}.wk-alert span{background:#fff;border:1px solid #f1c6c1;border-radius:999px;padding:3px 10px;cursor:pointer}.wk-alert em{font-style:normal;font-weight:800;color:#b42318}
+.hstrip{display:flex;gap:2px}.hstrip span{min-width:26px;text-align:center;font-size:11px;font-weight:700;border-radius:5px;padding:3px 2px;font-variant-numeric:tabular-nums}
+.yrow{display:flex;gap:2px;margin:6px 1.5% 0 6.15%}.yrow span{flex:1;min-width:0;text-align:center;font-size:10.5px;font-weight:700;border-radius:4px;padding:3px 0;cursor:pointer;overflow:hidden}
+.wkc svg rect{cursor:pointer}
+.wk2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.wk2>*{min-width:0;margin-bottom:14px}
+.mvw{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mvh{font-size:12px;font-weight:800;color:#66708a;margin-bottom:6px}
+.mvr{display:grid;grid-template-columns:minmax(70px,1.2fr) 1fr auto 40px;gap:6px;align-items:center;font-size:12.5px;padding:3px 0}
+.mvn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.mvb{height:8px;background:#f1f3f8;border-radius:4px;overflow:hidden}.mvb i{display:block;height:100%;border-radius:4px}
+.mvr b{font-variant-numeric:tabular-nums;text-align:right}.mvr small{color:#8a93a8;text-align:right}
+table.wkt th.srt{cursor:pointer;user-select:none}table.wkt th.srt.on{color:#1f3f99}table.wkt tr.sum td{background:#f6f8fc;border-top:2px solid #dfe5f0}
+table.wkt td.stk,table.wkt th.stk{position:sticky;left:0;background:#fff;z-index:1}table.wkt tr.sum td.stk{background:#f6f8fc}
+.mstrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.mstrip div{text-align:center}.mstrip span{display:block;border-radius:8px;padding:8px 2px;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}.mstrip small{color:#8a93a8;font-size:11px}
+@media(max-width:1000px){.wk2,.mvw{grid-template-columns:1fr}.wk2{gap:0}#modeBox{width:100%}.seg.mode{margin:0 0 4px;width:100%}.seg.mode button{flex:1;padding:7px 0}
+ table.wkt .mh{display:none}.wkp .pill:not(.nav):not(.on){display:none}.wsel{max-width:170px}.wk-say{font-size:14px;padding:11px 13px}}
+`;
+document.head.insertAdjacentHTML('beforeend','<style>'+css+'</style>');
+})();

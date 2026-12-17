@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives import hashes
 
 PARTS = {
     'core': ['meta', 'kpi', 'ins', 'trend', 'miss', 'tz', 'area', 'peer', 'promo'],
-    'adv': ['adv'], 'bun': ['bun'], 'brd': ['brd'], 'prod': ['prod'],
+    'adv': ['adv'], 'bun': ['bun'], 'brd': ['brd'], 'prod': ['prod'], 'wk': ['wk'],
 }
 
 

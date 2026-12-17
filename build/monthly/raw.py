@@ -1,22 +1,32 @@
-# 원본(월별 분할) 읽기 → pickle 캐시
-import openpyxl, pickle, os, collections, datetime as dt, sys
+# 원본 읽기 → pickle 캐시
+# 2026-12~: 판매상세·전자저널·근태는 월별 파일이 없으면 SRC/weekly/ 의 주차 파일(sales_*.xlsx, ej_*.xlsx, att_*.xlsx)에서 그 달 날짜만 골라 씀
+#           기간별 매출분석(월)·말일 재고(stock_YYYY-MM.xlsx)는 계속 월별 파일
+import openpyxl, pickle, os, collections, datetime as dt, sys, glob
 SRC = '/tmp/claude-0/-home-claude/8061a408-6f71-550b-86a2-3e754e2d42b9/scratchpad/src11/'
 def cache(name, fn):
     p = SRC + name + '.pkl'
     if os.path.exists(p): return pickle.load(open(p, 'rb'))
     v = fn(); pickle.dump(v, open(p, 'wb')); return v
 
+def _rows(kind, ym, min_row):
+    """월별 파일(SRC/{kind}_{ym}.xlsx)이 있으면 그것, 없으면 주차 파일(SRC/weekly/{kind}_*.xlsx) 전부 — 달 거르기는 호출하는 쪽에서 날짜로"""
+    p = SRC + f'{kind}_{ym}.xlsx'
+    files = [p] if os.path.exists(p) else sorted(glob.glob(SRC + f'weekly/{kind}_*.xlsx'))
+    assert files, f'{kind} {ym} 원본 없음 (월별 파일 또는 weekly/ 주차 파일 필요)'
+    for f in files:
+        yield from openpyxl.load_workbook(f, read_only=True, data_only=True).worksheets[0].iter_rows(min_row=min_row, values_only=True)
+
 def sales(ym):
     def f():
-        ws = openpyxl.load_workbook(SRC + f'sales_{ym}.xlsx', read_only=True, data_only=True).worksheets[0]
         agg = collections.defaultdict(lambda: [0, 0, 0, 0]); meta = {}; daily = collections.defaultdict(int)
         aggc = collections.defaultdict(lambda: [0, 0, 0, 0]); last = {}; damt = collections.defaultdict(float)
-        for r in ws.iter_rows(min_row=19, values_only=True):
+        for r in _rows('sales', ym, 19):
             if not r or r[8] is None or r[3] is None: continue
             d = r[1]
             if not isinstance(d, dt.datetime):
                 try: d = dt.datetime.strptime(str(d)[:10], '%Y-%m-%d')
                 except Exception: continue
+            if d.strftime('%Y-%m') != ym: continue   # 주차 파일은 달 경계 주가 섞여 있음
             st, s = str(r[8]).strip(), str(r[3]).strip()
             a = agg[(s, st)]; a[0] += r[16] or 0; a[1] += r[17] or 0; a[2] += r[18] or 0; a[3] += r[19] or 0
             c = aggc[(s, st, r[4], r[5], r[6])]; c[0] += r[16] or 0; c[1] += r[17] or 0; c[2] += r[18] or 0; c[3] += r[19] or 0
@@ -41,14 +51,14 @@ def stock(ym):
 
 def ej(ym):
     def f():
-        ws = openpyxl.load_workbook(SRC + f'ej_{ym}.xlsx', read_only=True, data_only=True).worksheets[0]
         tx = {}; cur = [None, None, None, None]
-        for r in ws.iter_rows(min_row=18, values_only=True):
+        for r in _rows('ej', ym, 18):
             if not r: continue
             if r[1]: cur[0] = str(r[1]).strip()
             if r[2]: cur[1] = r[2]
             if r[3]: cur[2] = r[3]
             if r[4]: cur[3] = r[4]
+            if isinstance(cur[1], dt.datetime) and cur[1].strftime('%Y-%m') != ym: continue
             key = (cur[0], cur[1], cur[2], r[5])
             if key in tx: continue
             tx[key] = (r[6], r[7], cur[3] if r[4] is None else r[4], r[9] or 0, r[4] is not None)
@@ -74,8 +84,10 @@ def att(year):
     """근태: (월, 점) → [근무인시, 근무인일] · 타매장 지원은 지원매장 기준, 22개점 밖 지원 제외, 지역장 제외"""
     def f():
         import json
-        ST = json.load(open('/tmp/claude-0/-home-claude/8061a408-6f71-550b-86a2-3e754e2d42b9/scratchpad/live_data.json', encoding='utf-8'))['meta']['stores']
-        ws = openpyxl.load_workbook(SRC + f'att{year}.xlsx', read_only=True, data_only=True).worksheets[0]
+        ST = json.load(open(os.environ.get('LIVE_JSON', SRC + 'live_data.json'), encoding='utf-8'))['meta']['stores']
+        # 연도 파일 + 주차 파일(SRC/weekly/att_*.xlsx) — 같은 날짜·사번은 한 번만
+        files = ([SRC + f'att{year}.xlsx'] if os.path.exists(SRC + f'att{year}.xlsx') else []) + sorted(glob.glob(SRC + 'weekly/att_*.xlsx'))
+        seen = set()
         H = collections.defaultdict(lambda: [0.0, 0, set()])
         def hrs(x):
             if x is None: return 0
@@ -83,8 +95,11 @@ def att(year):
             if isinstance(x, str) and ':' in x:
                 h, m = x.split(':')[:2]; return int(h) + int(m) / 60
             return 0
-        for r in ws.iter_rows(min_row=16, values_only=True):
+        rows = (r for f in files for r in openpyxl.load_workbook(f, read_only=True, data_only=True).worksheets[0].iter_rows(min_row=16, values_only=True))
+        for r in rows:
             if not r or len(r) < 21 or not isinstance(r[1], dt.datetime): continue
+            if r[1].year != year or (r[1], r[6]) in seen: continue
+            seen.add((r[1], r[6]))
             if r[5] == '지역장': continue
             v = hrs(r[12])
             if v <= 0: continue

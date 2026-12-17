@@ -277,4 +277,5 @@ svg.lc{width:100%;height:auto;display:block}
  .pr{grid-template-columns:1fr auto 70px}.pr>span:nth-child(3){display:none}
 }`;
 document.head.insertAdjacentHTML('beforeend','<style>'+css+'</style>');
+window.HUBUI={card,tile,lineChart,ico,yy,gp,IC,SHORT};   // weekly.js에서 같은 모양으로 쓰기 위해
 })();
