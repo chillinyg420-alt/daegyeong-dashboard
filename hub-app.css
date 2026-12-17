@@ -918,3 +918,12 @@ th.sdh span{font-size:12px;font-weight:800;color:#334155}
  .sg.dense.mob .cx.mo .rn{font-size:15px;line-height:17px}
  .sg.dense.mob .shn{font-size:11px}
 }
+/* ===== 2026-12-18 PC 근무표: 인원 숫자 크게, 근무 도장 작게 (한 화면 높이는 유지) ===== */
+@media(min-width:701px){
+ .sg.dense.s7 .ms,.sg.dense.s14 .ms{min-width:32px;height:16px;padding:0 3px;font-size:10px;border-radius:4px;font-weight:700;opacity:.92}
+ .sg.dense.s7 .rn,.sg.dense.s14 .rn{font-size:20px;min-width:18px;line-height:1}
+ .sg.dense.s14 .rn{font-size:18px}
+ .sg.dense.s7 .cx,.sg.dense.s14 .cx{gap:6px}
+ .sg.dense.s7 .mv{font-size:10.5px}
+ .sg.dense.s31 .cx.m .rn{font-size:15px}
+}
