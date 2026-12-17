@@ -306,18 +306,11 @@ function showQA(){const q=S.D.meta.qa,dq=S.D.meta.dq||[];const w=document.create
  w.onclick=e=>{if(e.target===w||e.target.classList.contains('qclose'))w.remove()};document.body.appendChild(w)}
 const EMB=typeof location!=='undefined'&&/[?&]embed=1/.test(location.search)&&window.parent!==window;   // 업무 허브 안에 들어가 있는지
 function init(){
- const go=async()=>{$('#err').textContent='';$('#go').disabled=true;$('#go').textContent='여는 중…';const pw=$('#pw').value;
-  try{await unlock(pw);if($('#remember')&&$('#remember').checked)lsSet('dg_pw',pw)}catch(e){console.error(e);$('#err').textContent='암호가 올바르지 않거나 자료를 읽지 못했습니다.'}
-  finally{$('#go').disabled=false;$('#go').textContent='열기'}};
- $('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()};
- // 매출 화면은 업무 허브 안에 넣어서 보여 줌(?embed=1). 따로 열면 허브로 보냄. 예전 공용 암호 화면은 ?gate=1 로만
- const oldGate=/[?&]gate=1/.test(location.search);
- if(!EMB&&!oldGate){toHub();return}
- // 업무 허브에서 로그인하면 허브가 이 기기에 넣어 둔 열쇠로 바로 엽니다 (암호 입력 없음)
- const hk=hubKey();if(hk){unlock(hk).catch(()=>{hubKeyDel();if(EMB)return toHub();$('#err').textContent='허브 로그인으로 열지 못했습니다. 지역장에게 알려 주세요. (임시로 공용 암호를 넣으면 열립니다)'});return}
- if(EMB){toHub();return}
- const saved=lsGet('dg_pw');if(saved){$('#pw').value=saved;if($('#remember'))$('#remember').checked=true;
-  unlock(saved).catch(()=>{lsDel('dg_pw');$('#pw').value='';$('#err').textContent='저장된 암호가 바뀌었습니다. 새 암호를 입력해 주세요.'})}
+ lsDel('dg_pw');   // 예전 공용 암호 기억값 삭제 (공용 암호 입구 폐지 2026-12-17)
+ // 매출 화면은 업무 허브 안(?embed=1)에서만 열림. 허브 로그인 때 받은 열쇠로 자동으로 엶 (암호 입력 없음)
+ if(!EMB){toHub();return}
+ const hk=hubKey();if(!hk){toHub();return}
+ unlock(hk).catch(e=>{console.error(e);hubKeyDel();toHub()});
 }
 if(typeof document!=='undefined'){document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init()}
 if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
