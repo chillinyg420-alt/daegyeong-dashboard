@@ -257,3 +257,21 @@ body.in-sales{overflow:hidden}
 .tl .t .tag{min-width:0;padding:1px 6px;font-size:11px;vertical-align:1px}.tl .d .dd{font-size:12px}
 .legend .tag.s{background:#e1f1fd;color:#1565a8}
 .prog .pt .tag.r{color:#c62828}.prog .pt .tag.y{color:#946200}.prog .pt .tag.s{color:#1565a8}.prog .pt .tag.ok{color:var(--grn)}.prog .pt .tag.g{color:var(--sub)}
+/* 공지사항 카드 */
+.ncard h2{display:flex;align-items:center;gap:6px}
+.nnew{background:var(--red);color:#fff;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:800}
+.nlist{cursor:pointer}.nlist:hover .nrow b{color:var(--acc)}
+.nrow{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid #f0f2f7;min-width:0}
+.nrow b,.nit .nh b{flex:1;min-width:0;font-size:14px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nrow .tag,.nit .tag{min-width:0;padding:2px 7px;font-size:11px}
+.nrow.unread b,.nit.unread .nh b{font-weight:800}
+.ndot{width:8px;height:8px;border-radius:50%;background:var(--red);flex:none}
+.nrd{font-size:12px;font-weight:700;color:var(--blu);background:var(--blubg);border-radius:8px;padding:1px 7px;white-space:nowrap}
+.nmore2{font-size:12.5px;color:var(--acc);font-weight:700;padding:9px 2px 0}
+.nacc{display:flex;flex-direction:column}
+.nit{border-bottom:1px solid #f0f2f7}.nit:last-child{border-bottom:0}
+.nit .nh{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:12px 2px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.nit .nh:hover b{color:var(--acc)}.nit .nar{color:var(--mut);font-size:11px;flex:none}
+.nit .nb{padding:0 2px 14px}.nit .nb p{margin:0 0 10px;white-space:pre-wrap;font-size:14px;color:var(--tx);line-height:1.6}
+.nit.on{background:#fafbfe}.nit .mut.sm{white-space:nowrap}
+@media(max-width:640px){.nrow .mut.sm,.nit .nh .mut.sm{display:none}}
