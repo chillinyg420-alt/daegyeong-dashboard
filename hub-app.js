@@ -1464,7 +1464,7 @@
     }).join('');
     var head = days.map(function (dd, i) {
       var h = hm[dd], dow = dt(dd).getUTCDay();
-      return '<th class="sdh' + dcls(dd, i) + '" title="' + esc(md(dd) + (h ? ' ' + h.name + (h.pay ? ' (수당일)' : '') : '')) + '"><b>' + (+dd.slice(8)) + '</b><span>' + '일월화수목금토'.charAt(dow) + '</span>' +
+      return '<th class="sdh' + dcls(dd, i) + '" title="' + esc(md(dd) + (h ? ' ' + h.name + (h.pay ? ' (수당일)' : '') : '')) + '"><b>' + (SP === 31 ? '' : (+dd.slice(5, 7)) + '월 ') + (+dd.slice(8)) + '일</b><span>' + '일월화수목금토'.charAt(dow) + '</span>' +
         (h && SP !== 31 ? '<em>' + esc(h.name) + '</em>' : '') + (h && h.pay ? '<i class="pay">수당</i>' : '') + '</th>';
     }).join('');
     var thead = '<tr><th class="sl"></th>' + head + '</tr>';

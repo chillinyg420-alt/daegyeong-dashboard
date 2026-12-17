@@ -649,7 +649,6 @@ dialog.lbx::backdrop{background:rgba(8,14,30,.6)}
 .sg.dense thead th.sl{border-bottom:2px solid #64748b}
 .sg.dense .sl{border-right:2px solid #64748b}
 .sg.dense .wk,.sg.dense thead th.sdh.wk{border-left:3px solid #1e293b}
-.sg tbody tr.gsep>*{border-top:3px solid #1e293b}
 .sg.dense tfoot tr.ft:first-child>*{border-top:3px solid #64748b}
 .sg.dense tbody tr:hover>td.c:not(.today):not(.hd):not(.sa),.sg.dense tbody tr:hover>th.sl{background:#e9f0ff}
 .sg.dense tbody tr:hover>th.sl .shn{color:var(--acc)}
@@ -658,3 +657,15 @@ dialog.lbx::backdrop{background:rgba(8,14,30,.6)}
 .sg tr.me>th.sl{box-shadow:inset 4px 0 0 #2563eb}
 .sg .meb{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#2563eb;color:#fff;font-style:normal;font-size:10px;font-weight:700;line-height:16px;vertical-align:1px}
 .sg span.shn{cursor:default}
+/* ===== 근무현황 v5 (12-17 16시 요청): 채널 굵은 선 없앰 · 매장 사이 선은 알맞게 · 날짜 사이 선은 진하게 ===== */
+.sg.dense tbody th,.sg.dense tbody td{border-bottom:1px solid #8d99ad}
+.sg.dense tbody tr.gsep>*{border-top:0}
+.sg.dense th,.sg.dense td{border-left:1px solid #475569}
+.sg.dense .sl{border-left:0}
+.sg.dense .wk,.sg.dense thead th.sdh.wk{border-left:3px solid #1e293b}
+.sg.dense .sl{border-right:2px solid #334155}
+th.sdh b{white-space:nowrap}
+th.sdh span{font-size:12px;font-weight:800;color:#334155}
+.sg.dense.s7 th.sdh b{font-size:15px}.sg.dense.s7 th.sdh span{font-size:13.5px}
+.sg.dense.s14 th.sdh b{font-size:12.5px}.sg.dense.s14 th.sdh span{font-size:12px}
+.sg.dense.s31 th.sdh span{font-size:11px}
