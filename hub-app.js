@@ -444,7 +444,7 @@
     if (!w) {
       w = document.createElement('div'); w.id = 'salesWrap'; w.className = 'sales-wrap';
       w.innerHTML = '<div class="sales-load" id="salesLoad"><div class="spin"></div>매출 자료 여는 중…</div>';
-      salesFrame = document.createElement('iframe'); salesFrame.title = '매출·실적'; salesFrame.src = EMBED_URL;
+      salesFrame = document.createElement('iframe'); salesFrame.title = '매출·실적'; salesFrame.src = EMBED_URL + '&t=' + Date.now();   // 매번 최신 매출 화면을 받도록(브라우저 저장본 방지)
       salesFrame.onload = function () { var l = $('#salesLoad'); if (l) l.remove(); };
       w.appendChild(salesFrame); document.querySelector('.hw').appendChild(w);
     }
