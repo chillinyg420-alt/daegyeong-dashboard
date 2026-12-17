@@ -58,6 +58,21 @@ table.t tr.clk{cursor:pointer}table.t tr.clk:hover td{background:#f2f7ff}
 #gate button{width:100%;padding:10px;border:0;border-radius:8px;background:var(--navy);color:#fff;font-size:15px;cursor:pointer}
 #err{color:var(--neg);font-size:13px;min-height:18px}
 svg text{font-family:inherit}
+
+/* 2026-12-18 점검 반영 */
+.mininote{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:#56607a;background:#f3f5fa;border-radius:999px;padding:4px 11px;margin:0 0 10px;cursor:help}
+.hbc{display:flex;flex-direction:column;gap:7px;margin-top:6px}
+.hbr{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) 150px;align-items:center;gap:10px;font-size:13px}
+.hbn{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbt{position:relative;height:16px;background:#f1f3f8;border-radius:5px;display:flex;overflow:visible}
+.hbt i{display:block;height:100%}.hbt i.m{background:#2f5fd0;border-radius:5px 0 0 5px}.hbt i.n{background:repeating-linear-gradient(45deg,#b9cbf3 0 4px,#dfe7fb 4px 8px)}
+.hbt em{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#6b7385;border-radius:1px}
+.hbv{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.hbv b{font-weight:800}
+.hblg{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:#8a93a8;margin-top:8px}.hblg i{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.hblg i.m{background:#2f5fd0}.hblg i.n{background:repeating-linear-gradient(45deg,#b9cbf3 0 3px,#dfe7fb 3px 6px)}.hblg i.p{width:2px;height:12px;background:#6b7385;vertical-align:-2px}
+@media(max-width:700px){.hbr{grid-template-columns:84px minmax(0,1fr) 112px;gap:6px;font-size:12px}}
+.cmpn{color:#8a93a8;font-size:11.5px;cursor:help}
+.card.todo-go.warn{border-color:#f3c3bf;box-shadow:0 0 0 3px rgba(212,52,43,.07)}.card.todo-go.warn .v{color:#b42318}
 </style>
 </head>
 <body>
@@ -95,11 +110,11 @@ svg text{font-family:inherit}
 </div>
 </div>
 <button id="totop" title="맨 위로">▲</button>
-<script src="app.js?v=20261217s"></script>
-<script src="cockpit.js?v=20261216a"></script>
+<script src="app.js?v=20261218a"></script>
+<script src="cockpit.js?v=20261218a"></script>
 <script src="area.js?v=20261216a"></script>
 <script src="hub.js?v=20261217w"></script>
-<script src="weekly.js?v=20261217x"></script>
+<script src="weekly.js?v=20261218a"></script>
 <script src="embed.js?v=20261216e"></script>
 </body>
 </html>

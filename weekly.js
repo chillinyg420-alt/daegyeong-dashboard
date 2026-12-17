@@ -27,6 +27,7 @@ const pyOK=i=>i>=52&&WK().weeks[i].y===2026;
 function yoyW(g,i,k=K3()){if(!pyOK(i))return null;const C=WK().cmp;
  if(g!=='대경지역')return C[g]&&C[g][i]?dv(amt(g,i,k),amt(g,i-52,k)):null;
  let a=0,b=0;st().forEach(s=>{if(C[s]&&C[s][i]){a+=amt(s,i,k);b+=amt(s,i-52,k)}});return b?a/b-1:null}
+function cmpParts(g,i,k=K3()){if(!pyOK(i))return null;const C=WK().cmp;let a=0,b=0;(g==='대경지역'?st():[g]).forEach(s=>{if(C[s]&&C[s][i]){a+=amt(s,i,k);b+=amt(s,i-52,k)}});return b?[a,b]:null}
 const wowW=(g,i,k=K3())=>i>0?dv(amt(g,i,k),amt(g,i-1,k)):null;
 const kpW=(g,i)=>(WK().kp[g]||{})[i];
 const dts=i=>{const s=new Date(WK().weeks[i].s+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);const f=d=>`${d.getMonth()+1}/${String(d.getDate()).padStart(2,'0')}`;return [f(s),f(e),s,e]};
@@ -77,7 +78,7 @@ function vWk(){
  let h=head+`<div class="wk-say">${say}</div>`;
  // 타일
  const T=U().tile;let t='<div class="bento">';
- t+=`<div class="kt hero b-4 ${yo==null?'':yo>=0?'up':'dn'}"><div><div class="kt-t">${wname(i)} ${b}</div><div class="kt-v">${fE(v)}</div><div class="kt-s">전주 ${yyA(wo)} · 전년 ${yyA(yo)}<br><small>전년 같은 요일 주 ${fE(pv)}</small></div></div>${spark(series)}<div class="kt-s"><small>최근 12주 흐름</small></div></div>`;
+ t+=`<div class="kt hero b-4 ${yo==null?'':yo>=0?'up':'dn'}"><div><div class="kt-t">${wname(i)} ${b}</div><div class="kt-v">${fE(v)}</div><div class="kt-s">전주 ${yyA(wo)} · 전년 ${yyA(yo)}<br><small>전년 같은 요일 주 ${fE(pv)}</small>${(()=>{const cp=cmpParts(G,i);return cp&&Math.abs(cp[0]-v)>Math.abs(v)*0.003?`<br><small title="전년비는 전년 같은 주에 실적이 있던 매장끼리 비교">비교 매장 ${fE(cp[0])} vs ${fE(cp[1])}</small>`:''})()}</div></div>${spark(series)}<div class="kt-s"><small>최근 12주 흐름</small></div></div>`;
  if(K&&K.target)t+=`<div class="b-4">${T('주간 목표 달성률',fP(K.cy_tot/K.target,0),`목표 ${fE(K.target)} · 실적 ${fE(K.cy_tot)}<br><small>합계 기준 · 주차 기간별 매출분석</small>`,K.cy_tot>=K.target?'up':'dn')}</div>`;
  else t+=`<div class="b-4">${T('주간 목표 달성률','—','<small>주차 기간별 매출분석을 받은 주(26년 12월~)만 표시</small>')}</div>`;
  if(K&&K.cy_vis){const cv=K.cy_buy/K.cy_vis,pc=K.py_vis?K.py_buy/K.py_vis:null;
@@ -156,7 +157,7 @@ function vYr(){
  const tgt=MONTHS().reduce((a,m)=>{const k=S.D.kpi[m+'월'][G];return a+(k&&k.target||0)},0),act=MONTHS().reduce((a,m)=>{const k=S.D.kpi[m+'월'][G];return a+(k&&k.cy_tot||0)},0);
  let h=`<div class="cp-top"><div><div class="cp-k">연도별 · ${b}</div><div class="cp-t">2026년 vs 2025년 — ${gname(G)}</div></div><div class="pchip">${U().ico('cal')}26년 1/1 ~ <b>${W.asof.slice(5).replace('-','/')}</b> 기준</div></div>`;
  h+=`<div class="kts">`+U().tile('26년 누계',fE(ytd),`1/1~${asof.getMonth()+1}/${asof.getDate()} · 전년 같은 요일 기간 ${fE(pytd)}<br><small>전 매장 단순 비교 ${yyA(dv(ytd,pytd))} (신규 매장 포함)</small>`)+
-  U().tile('누계 전년비',yyA(yo),'비교 가능 매장·주만 (오픈·리뉴얼 제외)',yo==null?'':yo>=0?'up':'dn')+
+  U().tile(`1/1~${asof.getMonth()+1}/${asof.getDate()} 전년비`,yyA(yo),'같은 요일 주 기준 · 비교 가능 매장·주만<br><small>월 마감 1~'+LASTM()+'월 전년비는 ① 결과</small>',yo==null?'':yo>=0?'up':'dn')+
   U().tile('1~'+LASTM()+'월 목표 달성률',tgt?fP(act/tgt,1):'-',`합계 기준 · 목표 ${fE(tgt)} · 월 마감 실적`,tgt?(act>=tgt?'up':'dn'):'')+
   U().tile('26년 연간 전망',fE(fc),`25년 연간 ${fE(y25)} → ${fc&&y25?yyA(fc/y25-1):'-'}<br><small>남은 기간 = 25년 같은 요일 기간 × (1+누계 전년비) · 추정</small>`)+`</div>`;
  h+=U().card('월별 매출',`${b} · 막대 = 26년, 선 = 25년${partial?` · ${am+1}월은 ${asof.getDate()}일까지(빗금)`:''}`,barLine([...Array(12)].map((_,m)=>m+1+'월'),M[2026].map((v,m)=>m>am?null:v),M[2025],{cyName:'26년',pyName:'25년',part:partial?[am]:null}));
