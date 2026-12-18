@@ -82,6 +82,7 @@
     ['hr', '인사·근태', 'badge', 0, 'g3', '인원·평가·인사 업무'],
     ['stock', '재고·상품', 'box', 0, 'g4', '재고와 상품 업무'],
     ['ops', '매장 운영', 'store', 0, 'g5', '인테리어·VMD·POP 등 매장 운영'],
+    ['vmd', '연출·VMD 가이드', 'img', 0, 'g9', '채널별 진열·연출 가이드 모아 보기'],
     ['acct', '계정 관리', 'key', 1, 'g6', '매장 계정 발급·초기화']
   ];
   var TYPE = { '일정': ['일정', 'bd-cal', 'calev'], '링크': ['링크 취합', 'bd-link', 'link'], '양식': ['양식 취합', 'bd-form', 'clipb'] };
@@ -128,6 +129,7 @@
   /* ---------- 대화상자 ---------- */
   var dlgOnClose = null;
   function openDlg(title, body, foot, onClose) {
+    $('#dlg').classList.remove('vbig');
     $('#dlgT').textContent = title; $('#dlgB').innerHTML = body; $('#dlgF').innerHTML = foot || '<button class="btn" data-close>닫기</button>';
     $('#dlgF').hidden = foot === false; dlgOnClose = onClose || null;
     var d = $('#dlg'); if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
@@ -463,7 +465,7 @@
     st.page = p; if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -1789,6 +1791,100 @@
   }
   function masterCardHtml() {
     return '<section class="card mst"><h2>' + ico('store') + '매장 기본 정보 <span class="mut sm" style="font-weight:600">매장정보 MASTER 시트와 바로 연결 · 고친 기록이 남습니다</span></h2><div id="msBox"></div></section>';
+  }
+
+
+  /* ---------- 연출·VMD 가이드: 서버의 고정 목록을 채널별로 보여 주고, 누르면 안에서 미리보기 ---------- */
+  var VMD_CATS = ['진열', '집기·하드웨어', '연출·POP', '브랜드 VM', '의류', '참고 자료'];
+  var VMD_KIND = { s: ['슬라이드', 'file'], p: ['PDF', 'file'], f: ['폴더', 'folder'] };
+  function vmdId(id) { return /^[\w-]{20,80}$/.test(String(id || '')) ? String(id) : ''; }
+  function vmdUrls(kind, id) {
+    id = vmdId(id); if (!id) return null;
+    if (kind === 's') return { view: 'https://docs.google.com/presentation/d/' + id + '/embed?start=false&loop=false', open: 'https://docs.google.com/presentation/d/' + id + '/edit' };
+    if (kind === 'f') return { view: 'https://drive.google.com/embeddedfolderview?id=' + id + '#grid', open: 'https://drive.google.com/drive/folders/' + id };
+    return { view: 'https://drive.google.com/file/d/' + id + '/preview', open: 'https://drive.google.com/file/d/' + id + '/view' };
+  }
+  function myCh() { var m = /^([A-Z]+)\s/.exec(String(st.home.account || '')); return m ? m[1] : ''; }
+  function vmdHead() { return '<div class="ph"><div><div class="crumb">홈<span>›</span>연출·VMD 가이드</div><h1>연출·VMD 가이드</h1><p>채널별 진열·연출 가이드를 골라 바로 봅니다</p></div></div>'; }
+  function drawVmd() {
+    if (st.vmd) return vmdRender();
+    $('#page').innerHTML = vmdHead() + '<section class="card"><p class="empty">가이드 목록을 불러오는 중…</p></section>';
+    api('vmd', {}).then(function (r) {
+      if (st.page !== 'vmd') return;
+      if (!r.ok) {
+        if (r.code === 'AUTH') return;
+        var msg = /알 수 없는 요청/.test(r.err || '') ? '서버 업데이트가 아직 반영되지 않았습니다. 지역장에게 알려 주세요.' : r.err;
+        $('#page').innerHTML = vmdHead() + '<section class="card"><p class="hb-alert r">' + esc(msg) + '</p></section>'; return;
+      }
+      st.vmd = r;
+      if (!st.vmdCh) { var c = myCh(); st.vmdCh = !isAdmin() && r.channels.indexOf(c) >= 0 ? c : 'all'; }
+      vmdRender();
+    });
+  }
+  function vmdRender() {
+    var V = st.vmd, ch = st.vmdCh || 'all', q = String(st.vmdQ || '').trim().toLowerCase();
+    var has = function (g, c) { return g.ch.indexOf(c) >= 0; };
+    var match = function (g) { return !q || (g.title + ' ' + g.cat).toLowerCase().indexOf(q) >= 0; };
+    var cnt = function (c) { return V.list.filter(function (g) { return c === 'all' || has(g, c); }).length; };
+    var chips = [['all', '전체']].concat(V.channels.map(function (c) { return [c, c]; })).filter(function (c) { return cnt(c[0]); }).map(function (c) {
+      return '<button data-vch="' + esc(c[0]) + '" class="' + (c[0] === ch ? 'on' : '') + '">' + esc(c[1]) + ' <i>' + cnt(c[0]) + '</i></button>';
+    }).join('');
+    var row = function (g) {
+      var k = VMD_KIND[g.kind] || VMD_KIND.p;
+      var tags = ch === 'all' ? g.ch.map(function (c) { return '<span class="vch' + (c === '공통' ? ' c' : '') + '">' + esc(c) + '</span>'; }).join('') : '';
+      return '<button class="vrow' + (st.vmdSel === g.key ? ' on' : '') + '" data-vk="' + g.key + '"><span class="vki k' + g.kind + '">' + ico(k[1]) + '</span>' +
+        '<span class="vtt"><b>' + esc(g.title) + '</b><small>' + k[0] + (g.parts.length > 1 ? ' ' + g.parts.length + '개' : '') + (g.date ? ' · ' + esc(g.date) : '') + '</small></span>' + tags + '</button>';
+    };
+    var block = function (list, title) {
+      var by = VMD_CATS.map(function (c) { return [c, list.filter(function (g) { return g.cat === c; })]; }).filter(function (x) { return x[1].length; });
+      if (!by.length) return '';
+      return (title ? '<h3 class="vsec">' + esc(title) + '</h3>' : '') + by.map(function (x) {
+        return '<div class="vgrp"><div class="vcat">' + esc(x[0]) + ' <i>' + x[1].length + '</i></div>' + x[1].map(row).join('') + '</div>';
+      }).join('');
+    };
+    var body;
+    if (ch === 'all') body = block(V.list.filter(match));
+    else if (ch === '공통') body = block(V.list.filter(function (g) { return has(g, '공통') && match(g); }));
+    else body = block(V.list.filter(function (g) { return has(g, ch) && match(g); }), ch + ' 채널') + block(V.list.filter(function (g) { return has(g, '공통') && match(g); }), '모든 채널 공통');
+    $('#page').innerHTML = vmdHead() + '<div class="vwrap"><section class="card vlist">' +
+      '<div class="vtop"><div class="seg2 mseg vchips">' + chips + '</div><input class="vq" id="vq" type="search" placeholder="가이드 이름으로 찾기" value="' + esc(st.vmdQ || '') + '"></div>' +
+      (body || '<p class="empty">찾는 가이드가 없습니다.</p>') +
+      '<p class="hint vnote">' + (isAdmin() ? '새 가이드를 넣거나 빼려면 알려 주세요. 목록을 고쳐 드립니다.' : '미리보기가 안 보이면 「새 창으로 열기」를 눌러 주세요.') + '</p></section>' +
+      '<section class="card vview" id="vview"></section></div>';
+    $$('[data-vch]').forEach(function (b) { b.onclick = function () { st.vmdCh = b.dataset.vch; vmdRender(); }; });
+    $$('[data-vk]').forEach(function (b) { b.onclick = function () { $$('[data-vk]').forEach(function (x) { x.classList.toggle('on', x === b); }); vmdOpen(b.dataset.vk, 0); }; });
+    var qi = $('#vq');
+    qi.oninput = function () { st.vmdQ = qi.value; var pos = qi.selectionStart; vmdRender(); var n = $('#vq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+    vmdView();
+  }
+  function vmdFind(k) { return (st.vmd && st.vmd.list || []).filter(function (g) { return g.key === k; })[0]; }
+  function vmdWide() { return window.matchMedia ? window.matchMedia('(min-width: 1001px)').matches : true; }
+  function vmdPane(g, pi) {
+    var p = g.parts[pi] || g.parts[0], u = vmdUrls(g.kind, p.id);
+    if (!u) return '<p class="empty">이 가이드의 주소가 올바르지 않습니다.</p>';
+    var tabs = g.parts.length > 1 ? '<div class="seg2 vparts">' + g.parts.map(function (x, i) { return '<button data-vp="' + i + '" class="' + (i === pi ? 'on' : '') + '">' + esc(x.name || ('파일 ' + (i + 1))) + '</button>'; }).join('') + '</div>' : '';
+    return '<div class="vvh"><div class="vvt"><b>' + esc(g.title) + '</b><small>' + esc(g.ch.join('·')) + ' · ' + esc(g.cat) + (g.date ? ' · ' + esc(g.date) : '') + '</small></div>' +
+      '<a class="btn sm" href="' + esc(u.open) + '" target="_blank" rel="noopener noreferrer">' + ico('link') + '새 창으로 열기</a></div>' + tabs +
+      '<div class="vframe"><div class="vload">미리보기를 여는 중… 오래 걸리거나 빈 화면이면 「새 창으로 열기」를 눌러 주세요.</div><iframe title="' + esc(g.title) + '" src="' + esc(u.view) + '" allow="fullscreen" allowfullscreen></iframe></div>';
+  }
+  function vmdOpen(k, pi) {
+    var g = vmdFind(k); if (!g) return;
+    st.vmdSel = k; st.vmdPart = pi || 0;
+    if (vmdWide()) { vmdView(); return; }
+    var paint = function () {
+      $('#dlgB').innerHTML = '<div class="vdlg">' + vmdPane(g, st.vmdPart) + '</div>';
+      $$('#dlgB [data-vp]').forEach(function (b) { b.onclick = function () { st.vmdPart = +b.dataset.vp; paint(); }; });
+    };
+    openDlg(g.title, '', undefined, function () { $('#dlg').classList.remove('vbig'); });
+    $('#dlg').classList.add('vbig');
+    paint();
+  }
+  function vmdView() {
+    var box = $('#vview'); if (!box) return;
+    var g = st.vmdSel && vmdFind(st.vmdSel);
+    if (!g || !vmdWide()) { box.innerHTML = '<div class="vempty">' + ico('img') + '<b>왼쪽에서 가이드를 고르세요</b><span>고른 가이드를 여기에서 바로 봅니다.</span></div>'; return; }
+    box.innerHTML = vmdPane(g, st.vmdPart || 0);
+    $$('#vview [data-vp]').forEach(function (b) { b.onclick = function () { st.vmdPart = +b.dataset.vp; vmdView(); }; });
   }
 
   function drawMenu(p) {
