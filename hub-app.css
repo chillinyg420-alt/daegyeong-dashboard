@@ -1155,3 +1155,14 @@ body.kfullon{overflow:hidden}
 .favq{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:0 10px;margin-bottom:10px;background:#fff}
 .favq input{border:0;outline:0;flex:1;height:42px;font-size:16px;background:transparent;font-family:inherit;min-width:0}
 .favq .svi{width:17px;height:17px;color:var(--sub)}
+
+/* 12/18-5 도구 사용법 읽기 쉽게 */
+.tgb{padding:11px 13px 12px;font-size:13.5px;line-height:1.55}
+.tgb b.tgh{font-size:12px;letter-spacing:.02em;color:var(--acc);margin-top:10px;margin-bottom:3px}
+.tgb b.tgh:first-child{margin-top:0}
+.tgb b.tghw{color:#9a6a00}
+.tgb .tgp{color:var(--ink)}
+.tgb .tgs{display:flex;gap:8px;align-items:flex-start;padding:2px 0}
+.tgb .tgs i{flex:0 0 auto;width:19px;height:19px;border-radius:50%;background:var(--acc);color:#fff;font-style:normal;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+.tgb .tgs em{font-style:normal;color:var(--ink);min-width:0}
+.tgb .tgw{background:#fff7dc;border:1px solid #f1dc9a;border-radius:8px;padding:6px 9px;color:#5a4300}
