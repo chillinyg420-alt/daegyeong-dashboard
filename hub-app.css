@@ -239,9 +239,9 @@ dialog::backdrop{background:rgba(10,20,45,.45)}
 @media(max-width:1000px){.car .cn{display:none}.car .cc{flex-basis:78%}.span2{grid-row:auto}.legend{display:none}}
 
 /* 매출·실적: 허브 안에 매출 대시보드를 그대로 넣어 보여 줌 */
-.sales-wrap{position:fixed;left:224px;right:0;top:61px;bottom:0;z-index:20;background:var(--bg)}
+.sales-wrap{position:fixed;left:224px;right:0;top:61px;bottom:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
 .sales-wrap[hidden]{display:none}
-.sales-wrap iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
+.sales-wrap iframe{display:block;width:100%;flex:1;min-height:0;height:auto;border:0;background:var(--bg)}
 .sales-load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut);font-size:14px;pointer-events:none}
 body.in-sales{overflow:hidden}
 @media(max-width:1000px){.sales-wrap{left:0}}
@@ -959,3 +959,53 @@ th.sdh span{font-size:12px;font-weight:800;color:#334155}
 dialog.vbig{width:min(1100px,96vw);max-width:96vw}
 .vdlg{display:flex;flex-direction:column;gap:8px}.vdlg .vframe{height:calc(100vh - 230px)}
 @media (max-width:1000px){.vwrap{grid-template-columns:1fr}.vview{display:none}}
+
+/* ===== 2026-12-18 프로모션 홈 상단 · 일정·취합 긴 내용 펼치기 ===== */
+.pmc.ptop{margin-bottom:14px}
+.pml{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.item .ib.open{max-height:none}
+.ibw{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ibm{border:0;background:none;padding:2px 0;font:inherit;font-size:12.5px;font-weight:700;color:var(--acc);cursor:pointer}
+.ibm:hover{text-decoration:underline}
+
+/* 12/18: 매달 반복·매장별 내용·표 복사·관리지표·도구 진행 현황 */
+.bd-rep{background:#e3f6f7;color:#0e7c86}
+.mybox{margin:8px 0 2px;padding:9px 12px;border-radius:10px;background:#fff8e1;border:1px solid #f3dc9b;font-size:13.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.mybox b{display:block;font-size:11.5px;color:#8a4b00;margin-bottom:2px}
+.rpbox{background:var(--bg);border-radius:12px;padding:10px 12px}
+.rpseg{margin-bottom:2px}
+.rplist{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}
+.rprow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#fff}
+.rprow.made{opacity:.6}
+.rpck input{width:18px;height:18px}
+.rpt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rpt b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rpd{display:flex;align-items:center;gap:6px;flex:none}
+.rpd input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
+.cpbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--blubg);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.cpbar>b{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--blu)}
+.cpbar .chk{margin:0;font-size:13px}
+.cpbar p{flex-basis:100%;margin:0}
+.sales-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;background:#fff;border-bottom:1px solid var(--line);font-size:13.5px;flex:none}
+.sales-bar[hidden]{display:none}
+.sales-bar .sbt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sales-bar .btn{margin-left:auto}
+.sales-bar.in-page{border:1px solid var(--line);border-radius:14px;margin-top:14px}
+.kph{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.kph b{font-size:16px}
+.kta{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;line-height:1.55;resize:vertical;margin-top:6px;box-sizing:border-box}
+.kgd summary{cursor:pointer;font-weight:800;display:flex;align-items:center;gap:8px}
+.kgrid td{white-space:pre-wrap;font-size:12px;min-width:70px;max-width:260px;vertical-align:top}
+.kgrid td.kfc{background:#fff3c4;font-weight:600}
+.tsc h2 .link{margin-left:auto}
+.tsg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.tst{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:#fff}
+.tsh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tsh b{font-size:14px}
+.tsn b{font-size:24px;font-weight:800}
+.tsn small{font-size:12.5px;color:var(--sub);margin-left:4px;font-weight:700}
+.tss{display:flex;flex-wrap:wrap;gap:6px}
+.tsp{background:var(--bg);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--sub)}
+.tsp b{color:var(--tx)}
+.tst .btn{align-self:flex-start}
+@media(max-width:700px){.rprow{flex-wrap:wrap}.rpd{margin-left:28px}.sales-bar{padding:8px 12px}}
