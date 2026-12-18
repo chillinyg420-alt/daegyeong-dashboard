@@ -33,6 +33,9 @@
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     check: '<path d="M4 12.5l5 5L20 6.5"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
@@ -85,6 +88,8 @@
     ['vmd', '연출·VMD 가이드', 'img', 0, 'g9', '채널별 진열·연출 가이드 모아 보기'],
     ['acct', '계정 관리', 'key', 1, 'g6', '매장 계정 발급·초기화']
   ];
+  /* 왼쪽 메뉴 색 (네이비 바탕에서 보이도록 밝은 톤, 칩 바탕은 옅게) */
+  var NAVC = { home: ['#dbe4f5', 'rgba(219,228,245,.16)'], g1: ['#6b9bff', 'rgba(107,155,255,.2)'], g8: ['#34d399', 'rgba(52,211,153,.18)'], g7: ['#38bdf8', 'rgba(56,189,248,.18)'], g2: ['#a78bfa', 'rgba(167,139,250,.2)'], g3: ['#2dd4bf', 'rgba(45,212,191,.18)'], g4: ['#fbbf24', 'rgba(251,191,36,.18)'], g5: ['#fb7185', 'rgba(251,113,133,.2)'], g9: ['#d8a6ff', 'rgba(216,166,255,.2)'], g6: ['#a9b6cc', 'rgba(169,182,204,.18)'] };
   var TYPE = { '일정': ['일정', 'bd-cal', 'calev'], '링크': ['링크 취합', 'bd-link', 'link'], '양식': ['양식 취합', 'bd-form', 'clipb'] };
   var QT = [['short', '단답'], ['long', '장문'], ['num', '숫자'], ['one', '하나 선택'], ['multi', '여러 개 선택'], ['date', '날짜'], ['photo', '사진']];
   var st = { idToken: '', who: null, me: null, home: null, page: 'home', lastPw: '', tab: 'all', kind: 'all' };
@@ -338,7 +343,8 @@
     $('#tbDate').textContent = h.today.slice(5).replace('-', '월 ') + '일 (' + h.weekday + ') 기준';
     $('#sbnav').innerHTML = menus().map(function (m) {
       var c = m[0] === 'sched' && n ? '<span class="cnt">' + n + '</span>' : '';
-      return '<button class="sb-i" data-p="' + m[0] + '">' + ico(m[2]) + '<span>' + m[1] + '</span>' + c + '</button>';
+      var mc = NAVC[m[4]] || NAVC.home;
+      return '<button class="sb-i" data-p="' + m[0] + '" style="--mc:' + mc[0] + ';--mcb:' + mc[1] + '"><span class="sbk">' + ico(m[2]) + '</span><span>' + m[1] + '</span>' + c + '</button>';
     }).join('');
     $('#mbar').innerHTML = '<button class="mb-i" data-p="home">' + ico('home') + '<span>홈</span></button>' +
       '<button class="mb-i" data-p="sched">' + ico('cal') + '<span>일정·취합</span>' + (n ? '<span class="cnt">' + n + '</span>' : '') + '</button>' +
@@ -396,7 +402,7 @@
   function moreSheet() {
     var h = st.home;
     openDlg('전체 메뉴', '<div class="tools">' + menus().map(function (m) {
-      var inner = '<span class="ki t-b">' + ico(m[2]) + '</span><div><b>' + m[1] + '</b><span>' + esc(m[5] || '처음 화면') + '</span></div>';
+      var inner = '<span class="ki ' + (m[4] ? m[4] + ' kic' : 't-b') + '">' + ico(m[2]) + '</span><div><b>' + m[1] + '</b><span>' + esc(m[5] || '처음 화면') + '</span></div>';
       return m[0] === 'sales' ? '<a class="tool" href="' + SALES_URL + '">' + inner + '</a>' : '<a class="tool" href="#' + m[0] + '" data-act="go" data-to="' + m[0] + '">' + inner + '</a>';
     }).join('') + (safeUrl(h.folder) ? '<a class="tool" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-y">' + ico('folder') + '</span><div><b>업무 메인 폴더</b><span>가이드·양식·자료 (구글 드라이브)</span></div></a>' : '') +
       '<a class="tool" href="#" data-act="pw"><span class="ki t-g">' + ico('lock') + '</span><div><b>비밀번호 변경</b><span>내 개인 비밀번호 바꾸기</span></div></a>' +
@@ -462,6 +468,8 @@
   }
 
   function go(p, keepScroll) {
+    if (st.page === 'kpi' && p !== 'kpi' && st.kpiDirty && !confirm('관리지표에 저장하지 않은 칸이 ' + st.kpiDirty + '개 있습니다. 저장하지 않고 나갈까요?')) { markNav(); return; }
+    if (p !== 'kpi') { st.kpiDirty = 0; document.body.classList.remove('kfullon'); }
     st.page = p; if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
     markNav();
     salesShow(p === 'sales');
@@ -620,23 +628,12 @@
         '<div class="cd">' + period(it) + '</div><h4>' + esc(it.title) + '</h4><div class="cs">' + (isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : '제출 ' + it.done + '/' + it.total + '곳') : (isOpen(it) ? '해당 매장만 제출' : '미제출')) : (it.body ? esc(it.body.slice(0, 40)) : '일정')) + '</div></div>';
     }).join('') + '</div><button class="cn nx" data-car="1" aria-label="다음">›</button></div>' : '<p class="empty">2주 안에 잡힌 일정이 없습니다.</p>';
 
-    /* 6) 빠른 실행 */
-    var quick = [];
-    quick.push('<a class="qa" href="' + SALES_URL + '"><span class="ki t-p">' + ico('chartl') + '</span>매출 대시보드<small>허브 안에서 바로 보기</small></a>');
-    if (safeUrl(h.folder)) quick.push('<a class="qa" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-y">' + ico('folder') + '</span>업무 메인 폴더<small>가이드·양식·자료</small></a>');
-    if (A) quick.push('<button class="qa" data-act="new"><span class="ki t-b">' + ico('plus') + '</span>새 일정·취합<small>일정 등록, 매장 취합</small></button>');
-    quick.push('<button class="qa" data-goto="sched"><span class="ki t-g">' + ico('flow') + '</span>일정·취합 보기<small>' + (A ? '제출 현황 확인' : '내 할 일 처리') + '</small></button>');
-    h.menus.filter(function (m) { return safeUrl(m.url) && m.name !== '매출 대시보드'; }).slice(0, A ? 4 : 5).forEach(function (m) {
-      quick.push('<a class="qa" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-t">' + ico(toolIco(m.name, m.url)) + '</span>' + esc(m.name) + '<small>' + esc(m.desc || (menuOf(m.menu) || [])[1] || '') + '</small></a>');
-    });
+    /* 6) 빠른 실행: 즐겨찾기를 고르면 그것만, 안 고르면 기본 */
+    var qAll = quickItems(), qFav = Array.isArray(h.fav) ? h.fav : null, quick;
+    if (qFav) { quick = qFav.map(function (k) { return qAll.filter(function (q) { return q.k === k; })[0]; }).filter(Boolean).map(function (q) { return q.html; }); }
+    else quick = qAll.filter(function (q) { return q.def; }).map(function (q) { return q.html; });
 
     var noticeCard = drawNoticeCard();
-
-    var hubs = menus().filter(function (m) { return m[0] !== 'home'; }).map(function (m) {
-      var cnt = m[0] === 'sched' ? (A ? '진행 중 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') : m[0] === 'my' ? '나만 보기' : m[0] === 'acct' ? '발급·초기화' : m[0] === 'shift' ? (A ? '주간표·확인' : '이번 주 적기') : '도구 ' + h.menus.filter(function (x) { return x.menu === m[0]; }).length + '개';
-      var inner = ico(m[2]) + '<div><b>' + m[1] + '</b><br><span>' + esc(m[5]) + ' · ' + cnt + '</span></div>';
-      return m[0] === 'sales' ? '<a class="hubc ' + m[4] + '" href="' + SALES_URL + '">' + inner + '</a>' : '<button class="hubc ' + m[4] + '" data-goto="' + m[0] + '">' + inner + '</button>';
-    }).join('');
 
     var legend = '<span class="legend"><span class="tag r">~D-2</span><span class="tag y">D-3~7</span><span class="tag s">D-8~</span><span class="tag ok">✓ 완료</span></span>';
     $('#page').innerHTML =
@@ -650,12 +647,106 @@
       '<section class="card"><h2>' + ico('target') + (A ? '제출 달성률' : '내 완료율') + '</h2>' + gaugeCard + '<div class="hsep"></div>' + flowCard.replace('<h2>', '<h3 class="hsub">').replace('</h2>', '</h3>') + '</section>' +
       '</div></div>' +
       '<div class="grid">' + shiftCardHtml() + toolCardHtml('home') +
-      '<section class="card c12"><h2>' + ico('send') + '빠른 업무 실행</h2><div class="quick">' + quick.join('') + '</div></section>' +
-      '<section class="card c12"><h2>' + ico('box') + '업무 허브</h2><div class="hubs">' + hubs + '</div></section>' +
+      '<section class="card c12"><h2>' + ico('send') + '빠른 업무 실행 <span class="mut sm" style="font-weight:600">' + (qFav ? '내 즐겨찾기' : '기본') + '</span><button class="link" id="qFav">' + ico('edit') + '즐겨찾기 고르기</button></h2>' +
+      (quick.length ? '<div class="quick">' + quick.join('') + '</div>' : '<p class="empty">즐겨찾기가 비어 있습니다. 「즐겨찾기 고르기」에서 자주 쓰는 업무를 골라 주세요.</p>') + '</section>' +
       '</div>';
     var nb = $('#nmoreBtn'); if (nb) nb.onclick = function (e) { e.stopPropagation(); var box = $('#nstack'); box.classList.toggle('open'); nb.textContent = box.classList.contains('open') ? '접기' : '+' + (urgent.length - 1) + '건 더'; };
     $$('#page [data-car]').forEach(function (b) { b.onclick = function () { var t = $('#carT'); t.scrollBy({ left: +b.dataset.car * (t.clientWidth * 0.8), behavior: 'smooth' }); }; });
     bindPage(); bindNotices(); loadShiftCard(); loadToolCard(); myLoad().then(myCardPaint);
+    $('#qFav').onclick = favDlg;
+  }
+  function quickItems() {
+    var h = st.home, A = isAdmin(), L = [];
+    var add = function (k, grp, label, html, def) { L.push({ k: k, grp: grp, label: label, html: html, def: !!def }); };
+    var gb = function (k, to, cls, ic, label, sub, def) { add(k, '허브 화면', label, '<button class="qa" data-goto="' + to + '"><span class="ki ' + cls + '">' + ico(ic) + '</span>' + label + '<small>' + sub + '</small></button>', def); };
+    add('sales', '허브 화면', '매출 대시보드', '<a class="qa" href="' + SALES_URL + '"><span class="ki t-p">' + ico('chartl') + '</span>매출 대시보드<small>허브 안에서 바로 보기</small></a>', 1);
+    if (safeUrl(h.folder)) add('folder', '허브 화면', '업무 메인 폴더', '<a class="qa" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-y">' + ico('folder') + '</span>업무 메인 폴더<small>가이드·양식·자료</small></a>', 1);
+    if (A) add('new', '허브 화면', '새 일정·취합', '<button class="qa" data-act="new"><span class="ki t-b">' + ico('plus') + '</span>새 일정·취합<small>일정 등록, 매장 취합</small></button>', 1);
+    gb('sched', 'sched', 't-g', 'flow', '일정·취합 보기', A ? '제출 현황 확인' : '내 할 일 처리', 1);
+    gb('kpi', 'kpi', 't-b', 'target', '관리지표', A ? '작성 현황·내려받기' : '우리 매장 칸 쓰기');
+    gb('my', 'my', 't-g', 'clist', '할 일·메모', '나만 보는 할 일·메모');
+    gb('shift', 'shift', 't-b', 'calu', '근무현황', A ? '주간표·확인' : '이번 주 근무 적기');
+    gb('vmd', 'vmd', 't-p', 'img', '연출·VMD 가이드', '채널별 진열 가이드');
+    gb('p:hr', 'hr', 't-t', 'badge', '인사·근태', '인사 도구 모아 보기');
+    gb('p:stock', 'stock', 't-y', 'box', '재고·상품', '재고 도구 모아 보기');
+    gb('p:ops', 'ops', 't-r', 'store', '매장 운영', '운영 도구 모아 보기');
+    if (A) gb('p:acct', 'acct', 't-g', 'key', '계정 관리', '매장 계정 발급·초기화');
+    var n = 0;
+    h.menus.filter(function (m) { return safeUrl(m.url) && m.name !== '매출 대시보드'; }).forEach(function (m) {
+      add('m:' + m.name, '도구 · ' + ((menuOf(m.menu) || [])[1] || '기타'), m.name, '<a class="qa" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-t">' + ico(toolIco(m.name, m.url)) + '</span>' + esc(m.name) + '<small>' + esc(m.desc || (menuOf(m.menu) || [])[1] || '') + '</small></a>', n++ < (A ? 4 : 5));
+    });
+    return L;
+  }
+  var FAV_MAX = 16;
+  function favList() { var h = st.home; return Array.isArray(h.fav) ? h.fav.slice() : quickItems().filter(function (q) { return q.def; }).map(function (q) { return q.k; }); }
+  function favBtn(k) {
+    var on = favList().indexOf(k) >= 0;
+    return '<button type="button" class="fvb' + (on ? ' on' : '') + '" data-fav="' + esc(k) + '" aria-pressed="' + on + '" title="' + (on ? '홈 빠른 업무 실행에서 빼기' : '홈 빠른 업무 실행에 넣기') + '">' + ico('star') + '<span>' + (on ? '즐겨찾기 됨' : '즐겨찾기') + '</span></button>';
+  }
+  function favSync() { var L = favList(); $$('[data-fav]').forEach(function (b) { var on = L.indexOf(b.dataset.fav) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? '즐겨찾기 됨' : '즐겨찾기'; b.title = on ? '홈 빠른 업무 실행에서 빼기' : '홈 빠른 업무 실행에 넣기'; }); }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-fav]'); if (!b || !st.home) return;
+    e.preventDefault();
+    var k = b.dataset.fav, L = favList(), on = L.indexOf(k) >= 0;
+    if (on) L.splice(L.indexOf(k), 1);
+    else { if (L.length >= FAV_MAX) { toast('즐겨찾기는 ' + FAV_MAX + '개까지입니다. 홈 「즐겨찾기 고르기」에서 정리해 주세요.'); return; } L.push(k); }
+    b.disabled = true;
+    api('favSet', L.length ? { keys: L } : { reset: true }).then(function (r) {
+      b.disabled = false;
+      if (!r.ok) { if (r.code !== 'AUTH') toast(oldServer(r)); return; }
+      st.home.fav = r.fav || null; favSync();
+      toast(on ? '즐겨찾기에서 뺐습니다.' : '홈 「빠른 업무 실행」에 넣었습니다.');
+    });
+  });
+  function favDlg() {
+    var h = st.home, L = quickItems(), byK = {}, sel = favList(), grps = [];
+    L.forEach(function (q) { byK[q.k] = q; if (grps.indexOf(q.grp) < 0) grps.push(q.grp); });
+    sel = sel.filter(function (k) { return byK[k]; });
+    openDlg('빠른 업무 실행 즐겨찾기',
+      '<p class="sm mut" style="margin-top:0">홈 「빠른 업무 실행」에 고른 순서대로 보입니다. ' + FAV_MAX + '개까지 고를 수 있고, 어느 기기에서 들어와도 같게 보입니다. 도구 카드의 <b>☆ 즐겨찾기</b>로도 바로 넣을 수 있습니다.</p>' +
+      '<div class="favs"><div class="favsh"><b>고른 순서</b><span class="mut sm" id="favN"></span></div><div class="favsl" id="favSel"></div></div>' +
+      '<label class="favq">' + ico('search') + '<input id="favQ" type="search" placeholder="찾기 (예: 재고, 평가, POP)" autocomplete="off"></label>' +
+      '<div id="favAll">' + grps.map(function (g) {
+        return '<div class="favg" data-fg><b>' + esc(g) + '</b><div class="favl">' + L.filter(function (q) { return q.grp === g; }).map(function (q) {
+          return '<label class="chk" data-fl="' + esc(q.label.toLowerCase() + ' ' + g.toLowerCase()) + '"><input type="checkbox" data-fk="' + esc(q.k) + '"' + (sel.indexOf(q.k) >= 0 ? ' checked' : '') + '><span>' + esc(q.label) + '</span></label>';
+        }).join('') + '</div></div>';
+      }).join('') + '<p class="empty" id="favNone" hidden>찾는 항목이 없습니다.</p></div><p class="err" id="favErr"></p>',
+      '<button class="btn" id="favDef">기본으로</button><button class="btn" data-close>취소</button><button class="btn pri" id="favSave">' + ico('check') + '저장하기</button>');
+    var drawSel = function () {
+      $('#favSel').innerHTML = sel.length ? sel.map(function (k, i) {
+        return '<span class="favc"><i>' + (i + 1) + '</i>' + esc(byK[k].label) + (i ? '<button type="button" data-fu="' + i + '" aria-label="앞으로" title="앞으로">‹</button>' : '') + '<button type="button" data-fx="' + i + '" aria-label="빼기" title="빼기">✕</button></span>';
+      }).join('') : '<span class="mut sm">아래에서 고르세요.</span>';
+      $('#favN').textContent = sel.length + ' / ' + FAV_MAX + '개';
+      $$('#favSel [data-fu]').forEach(function (x) { x.onclick = function () { var i = +x.dataset.fu, t = sel[i - 1]; sel[i - 1] = sel[i]; sel[i] = t; drawSel(); }; });
+      $$('#favSel [data-fx]').forEach(function (x) { x.onclick = function () { var k = sel.splice(+x.dataset.fx, 1)[0]; $$('#dlgB [data-fk]').forEach(function (c) { if (c.dataset.fk === k) c.checked = false; }); drawSel(); }; });
+    };
+    $$('#dlgB [data-fk]').forEach(function (x) {
+      x.onchange = function () {
+        $('#favErr').textContent = '';
+        if (x.checked) { if (sel.length >= FAV_MAX) { x.checked = false; $('#favErr').textContent = FAV_MAX + '개까지 고를 수 있습니다. 위 「고른 순서」에서 하나를 빼고 골라 주세요.'; return; } if (sel.indexOf(x.dataset.fk) < 0) sel.push(x.dataset.fk); }
+        else sel = sel.filter(function (k) { return k !== x.dataset.fk; });
+        drawSel();
+      };
+    });
+    $('#favQ').oninput = function () {
+      var q = this.value.trim().toLowerCase(), any = false;
+      $$('#favAll [data-fg]').forEach(function (g) {
+        var n = 0; g.querySelectorAll('[data-fl]').forEach(function (l) { var ok = !q || l.dataset.fl.indexOf(q) >= 0; l.hidden = !ok; if (ok) n++; });
+        g.hidden = !n; if (n) any = true;
+      });
+      $('#favNone').hidden = any;
+    };
+    drawSel();
+    var save = function (body, b) {
+      b.disabled = true;
+      api('favSet', body).then(function (r) {
+        b.disabled = false;
+        if (!r.ok) { if (r.code !== 'AUTH') $('#favErr').textContent = oldServer(r); return; }
+        h.fav = r.fav || null; closeDlg(); favSync(); toast(r.fav ? '즐겨찾기를 저장했습니다.' : '기본 구성으로 되돌렸습니다.'); if (st.page === 'home') go('home', true);
+      });
+    };
+    $('#favSave').onclick = function () { if (!sel.length) { $('#favErr').textContent = '하나 이상 골라 주세요. 기본 구성을 쓰려면 「기본으로」를 누르세요.'; return; } save({ keys: sel.slice() }, this); };
+    $('#favDef').onclick = function () { save({ reset: true }, this); };
   }
 
   /* ---------- 공지사항: 홈 카드, 누르면 펼침 ---------- */
@@ -1151,7 +1242,12 @@
     } else if (coll) {
       prog = myDone(it) ? '<div class="st ok">' + ico('check').replace('class="svi ', 'style="width:15px;height:15px;vertical-align:-3px" class="svi ') + ' 제출했어요 · ' + esc(it.mine.at) + '</div>' : isOpen(it) ? '<div class="st" style="color:var(--sub)">해당하는 매장만 제출하면 됩니다</div>' : it.closed ? '' : '<div class="st no">아직 제출하지 않았어요</div>';
     }
-    var btn = [];
+    var btn = [], isK = it.type === '일정' && /^\[관리지표\]/.test(it.title || ''), km = st.home && st.home.kpi;
+    if (isK) {
+      var kd = !A && km && km.mine === '완료';
+      btn.push('<button class="btn sm' + (kd ? '' : ' pri') + '" data-act="go" data-to="kpi">' + ico('target') + (A ? '작성 현황 보기' : kd ? '관리지표 다시 보기' : '관리지표 쓰기') + '</button>');
+      if (!A && km) prog = kd ? '<div class="st ok">' + ico('check').replace('class="svi ', 'style="width:15px;height:15px;vertical-align:-3px" class="svi ') + ' 작성 완료했어요</div>' : km.mine === '저장' ? '<div class="st" style="color:#a16207">작성 중 · 다 쓰면 「작성 완료」를 눌러 주세요</div>' : '<div class="st no">아직 작성하지 않았어요</div>';
+    }
     if (link && (it.type === '링크' || !A)) btn.push('<a class="btn sm' + (it.type === '링크' && !A && !myDone(it) ? ' pri' : '') + '" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + (myL ? '우리 매장 바로가기' : '바로 이동') + '</a>');
     if (!A && it.type === '링크') btn.push(myDone(it) ? '<button class="btn sm" data-mark="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-mark="' + esc(it.id) + '" data-v="1">' + ico('check') + '다 했어요</button>');
     if (!A && it.type === '양식') btn.push('<button class="btn sm ' + (myDone(it) ? '' : 'pri') + '" data-fill="' + esc(it.id) + '">' + ico('form') + (myDone(it) ? '제출 내용 고치기' : '작성하기') + '</button>');
@@ -1178,12 +1274,80 @@
   }
   function toolCard(m, feat) {
     var u = m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url);
+    return '<div class="tcell">' + toolCard0(m, feat, u) + '<div class="tfoot">' + toolGuideHtml(m, u) + (u ? favBtn(m.name === '매출 대시보드' ? 'sales' : 'm:' + m.name) : '') + '</div></div>';
+  }
+  function toolCard0(m, feat, u) {
     var inner = '<span class="ki ' + (feat ? 't-b' : 't-t') + '">' + ico(u ? toolIco(m.name, u) : 'file') + '</span><div><b>' + esc(m.name) + (m.admin ? ' <span class="badge bd-adm">관리자</span>' : '') + (u ? '' : ' <span class="badge bd-off">준비 중</span>') + '</b><span>' + esc(m.desc) + '</span></div>';
     if (!u) return '<div class="tool off">' + inner + '</div>';
     var card = '<a class="tool' + (feat ? ' feat' : '') + '" href="' + esc(u) + '"' + (u === SALES_URL ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + inner + '</a>';
     var qu = u === SALES_URL ? '' : qrUrl(u), sv = qu && qrSvg(qu);
     return sv ? '<div class="toolw">' + card + '<button type="button" class="qrb" data-qr="' + esc(qu) + '" data-qn="' + esc(m.name) + '" title="휴대폰으로 열기 (QR 크게 보기)" aria-label="' + esc(m.name) + ' QR 코드 크게 보기">' + sv + '</button></div>' : card;
   }
+
+  /* 도구 카드 아래 「사용법·안내」: 허브 시트 「메뉴」 G열 → 없으면 기본 안내 */
+  var GUIDE_WHEN = [
+    [/매출\s*대시보드/, '매장 매출과 목표 대비 진행을 볼 때'],
+    [/상권/, '우리 매장 주변 상권 소식(새 매장·행사·공사 등)을 확인할 때'],
+    [/동업계/, '같은 상권 다른 브랜드의 매출 흐름과 비교할 때'],
+    [/관리지표/, '매달 관리지표를 쓸 때. 허브 「매출·실적 › 관리지표」에서도 지역장이 올린 이번 달 파일의 우리 매장 칸을 숫자를 보면서 바로 쓸 수 있습니다.'],
+    [/경신/, '매장 최고 매출을 넘긴 날·달을 확인하거나 남길 때'],
+    [/POS|차액/, '입점처 POS 매출과 우리 매출이 다른 금액을 매달 맞춰 적을 때'],
+    [/인시|예상\s*마감/, '이번 달 쓸 수 있는 근무 시간과 예상 마감 매출을 확인할 때'],
+    [/근무|연차|휴무/, '근무표와 연차 현황을 볼 때'],
+    [/평가/, '평가 기간에 평가표를 쓸 때. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
+    [/인사\s*이동/, '인사이동 요청을 적을 때'],
+    [/신상/, '새로 온 직원의 기본 정보를 적을 때. 개인정보라 정해진 칸에만 적습니다.'],
+    [/안전\s*교육/, '안전교육 대상자를 교육하고 결과를 남길 때'],
+    [/점간\s*이동/, '다른 매장과 재고를 주고받을 때. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
+    [/추출/, '스타일별로 매장 재고와 판매를 뽑아 볼 때'],
+    [/재고\s*조사|차이분/, '재고조사 뒤 차이 난 수량과 이유를 적을 때'],
+    [/온라인\s*재고|레이더/, '다른 온라인몰의 재고와 가격을 확인할 때'],
+    [/AS|인테리어/, '매장 시설·집기 고장을 접수할 때. 고장 난 곳의 위치와 사진을 함께 적으면 확인이 빠릅니다. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
+    [/VMD|체크리스트/, '진열 상태를 점검표대로 확인할 때'],
+    [/POP/, '가격표·POP를 만들어 출력할 때'],
+    [/말머리/, '보고·메일 제목 앞에 붙이는 말머리를 확인할 때'],
+    [/프로모션|행사/, '진행 중이거나 곧 시작할 행사 내용을 확인할 때']
+  ];
+  function toolGuideTxt(m, u) {
+    if (m.guide && String(m.guide).trim()) return String(m.guide);
+    var w = ''; GUIDE_WHEN.some(function (g) { if (g[0].test(String(m.name || ''))) { w = g[1]; return true; } return false; });
+    var how = !u ? '■ 지금은\n아직 주소가 연결되지 않았습니다. 연결되면 이 카드에서 바로 열립니다.'
+      : u === SALES_URL ? '■ 이렇게 씁니다\n1. 카드를 누르면 허브 안에서 바로 열립니다.\n2. 왼쪽 메뉴나 아래쪽 메뉴로 다른 화면에 갔다가 다시 오면 됩니다.'
+      : '■ 이렇게 씁니다\n1. 카드를 누르면 새 창(새 탭)으로 열립니다.\n2. 휴대폰으로 쓰려면 PC 화면에서 카드 오른쪽 QR을 휴대폰 카메라로 비추세요.';
+    return (w ? '■ 언제 쓰나요\n' + w + '\n' : '') + how + (u ? '\n■ 안 열릴 때\n허브에 들어온 구글 계정으로 열었는지 확인하세요. 그래도 「권한 필요」가 나오면 지역장에게 알려 주세요.' : '');
+  }
+  function guideHtml(t) {
+    return String(t || '').split(/\r?\n/).map(function (l) {
+      l = l.trim(); if (!l) return '';
+      if (/^■/.test(l)) return '<b>' + esc(l.replace(/^■\s*/, '')) + '</b>';
+      return '<span' + (/^\d+[.)]\s*/.test(l) ? ' class="tgs"' : '') + '>' + esc(l) + '</span>';
+    }).join('');
+  }
+  function toolGuideHtml(m, u) {
+    return '<details class="tguide"><summary>' + ico('info') + '사용법·안내</summary><div class="tgb">' + guideHtml(toolGuideTxt(m, u)) +
+      (isAdmin() ? '<button type="button" class="link sm tge" data-tge="' + esc(m.name) + '">' + ico('edit') + (m.guide && String(m.guide).trim() ? '안내 고치기' : '안내 고치기 (지금은 기본 안내)') + '</button>' : '') + '</div></details>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tge]'); if (!b) return;
+    e.preventDefault();
+    var name = b.getAttribute('data-tge'), m = (st.home.menus || []).filter(function (x) { return x.name === name; })[0]; if (!m) return;
+    var u = m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url);
+    openDlg('「' + name + '」 사용법·안내',
+      '<p class="sm mut" style="margin-top:0">매장이 도구 카드 아래 「사용법·안내」를 펼치면 보는 글입니다. 「■」로 시작하는 줄은 굵은 제목, 「1.」로 시작하는 줄은 순서로 보입니다. 허브 시트 「메뉴」 탭 G열에 저장됩니다.</p>' +
+      '<textarea id="tgTxt" class="kta" rows="12" maxlength="2000">' + esc(m.guide && String(m.guide).trim() ? m.guide : toolGuideTxt(m, u)) + '</textarea><p class="err" id="tgErr"></p>',
+      '<button class="btn" id="tgDef">기본 안내로</button><button class="btn" data-close>취소</button><button class="btn pri" id="tgSave">' + ico('check') + '저장하기</button>');
+    var save = function (txt, bt) {
+      bt.disabled = true;
+      api('menuGuide', { name: name, guide: txt }).then(function (r) {
+        bt.disabled = false;
+        if (!r.ok) { if (r.code !== 'AUTH') $('#tgErr').textContent = oldServer(r); return; }
+        st.home.menus.forEach(function (x) { if (x.name === name) x.guide = txt; });
+        closeDlg(); toast(txt ? '안내를 저장했습니다. 매장은 허브를 새로 열면 봅니다.' : '기본 안내로 되돌렸습니다.'); go(st.page, true);
+      });
+    };
+    $('#tgSave').onclick = function () { save($('#tgTxt').value.trim(), this); };
+    $('#tgDef').onclick = function () { if (confirm('적어 둔 안내를 지우고 기본 안내로 되돌릴까요?')) save('', this); };
+  });
 
   /* 휴대폰으로 바로 여는 QR (브라우저 안에서만 만듦, 바깥으로 주소를 보내지 않음) */
   var qrCache = {};
@@ -1400,6 +1564,12 @@
     });
     return { map: map, miss: miss };
   }
+  function perOf(raw) {
+    var rest = String(raw || '').trim(), lm = rest.match(/https:\/\/\S+/), o = {};
+    if (lm) { o.l = lm[0]; rest = (rest.slice(0, lm.index) + ' ' + rest.slice(lm.index + lm[0].length)).replace(/^[\s,|:]+|[\s,|:]+$/g, ''); }
+    if (rest) o.v = rest.replace(/\s+/g, ' ').slice(0, 300);
+    return o;
+  }
   function perText(per) { return Object.keys(per || {}).map(function (k) { var p = per[k] || {}; return [k, p.v || '', p.l || ''].filter(Boolean).join('\t'); }).join('\n'); }
   function tgtTxt(t) { return !t || t === '전체' ? '전체 매장' : t === '누구나' ? '대상 지정 안 함' : String(t).split(/\s*,\s*/).length + '곳'; }
   function copyText(txt, msg) {
@@ -1477,8 +1647,9 @@
       '<p class="sm mut" style="margin-top:0">매장 이름으로 된 탭이 있는 파일이면 됩니다. 구글 시트 주소를 넣거나 엑셀 파일을 고르세요. 올리면 지난 파일 대신 이 파일이 매장에 보입니다.</p>' +
       '<label class="fld">구글 시트 주소<input id="kUrl" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/..."></label>' +
       '<label class="fld">또는 엑셀 파일 <span class="mut">(.xlsx)</span><input id="kFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>' +
-      '<div class="row2"><label class="fld">마감일 <span class="mut">(선택)</span><input id="kDue" type="date"></label>' +
+      '<div class="row2"><label class="fld">매장 작성 마감일 <span class="req">*</span><input id="kDue" type="date" required></label>' +
       '<label class="fld">매장 작성 칸 <span class="mut">(비우면 자동)</span><input id="kCells" placeholder="예) A36, H36, O36" value="' + esc(r && r.cells ? r.cells.join(', ') : '') + '"></label></div>' +
+      '<p class="khelp">' + ico('calev') + '<span>올리면 매장 일정에 <b>「[관리지표] N월 관리지표 작성」</b>이 이 마감일로 저절로 등록됩니다. 마감일은 올린 뒤에도 바꿀 수 있습니다.</span></p>' +
       '<p class="sm mut" style="margin:-2px 0 10px">자동으로 찾을 때는 「■ 제목」이 나란히 있는 마지막 줄의 바로 아래 칸(분석·개선 방안 칸)을 매장 작성 칸으로 잡습니다.</p>' +
       '<p class="err" id="kErr"></p><div class="ia"><button class="btn pri" id="kGo">' + ico('send') + '올리기</button></div></section>';
   }
@@ -1488,14 +1659,16 @@
       var url = $('#kUrl').value.trim(), f = $('#kFile').files[0], err = function (m) { $('#kErr').textContent = m; };
       var body = { cells: $('#kCells').value, due: $('#kDue').value };
       if (!url && !f) return err('구글 시트 주소를 넣거나 엑셀 파일을 골라 주세요.');
+      if (!body.due) { $('#kDue').focus(); return err('매장 작성 마감일을 골라 주세요. 이 날짜로 일정이 등록됩니다.'); }
       if (f && f.size > 20 * 1048576) return err('파일은 20MB까지 올릴 수 있습니다.');
       g.disabled = true; g.textContent = '올리는 중…'; err('');
       var p = f ? b64(f).then(function (d) { body.name = f.name; body.data = d; return api('kpiUpload', body); }) : (body.url = url, api('kpiSet', body));
       p.then(function (r) {
         g.disabled = false; g.innerHTML = ico('send') + '올리기';
         if (!r.ok) { if (r.code !== 'AUTH') err(oldServer(r)); return; }
-        st.home.kpi = { title: r.title, ym: r.ym, due: body.due || '' };
-        toast(kpiMon(r.ym) + ' 관리지표를 올렸습니다. 매장 작성 칸: ' + r.cells.join(', '));
+        st.home.kpi = { title: r.title, ym: r.ym, due: r.due || body.due || '' };
+        toast(kpiMon(r.ym) + ' 관리지표를 올리고, 매장 일정에 마감 ' + md(r.due || body.due) + '로 등록했습니다.');
+        reload();
         if (r.miss && r.miss.length) alert('탭을 찾지 못한 매장이 있습니다. 탭 이름을 매장 이름과 같게 해 주세요.\n' + r.miss.join('\n'));
         drawKpi();
       }, function () { g.disabled = false; g.innerHTML = ico('send') + '올리기'; err('파일을 읽지 못했습니다.'); });
@@ -1512,41 +1685,259 @@
         '<div class="sum"><div class="t-g">작성 완료<b>' + dn.length + '곳</b></div><div class="t-y">작성 중<b>' + sv.length + '곳</b></div><div class="t-r">아직 안 씀<b>' + no.length + '곳</b></div></div>' +
         '<div class="ia" style="margin:4px 0 12px"><a class="btn pri" href="' + esc(safeUrl(r.xlsx)) + '" target="_blank" rel="noopener noreferrer">' + ico('down') + '엑셀로 받기</a><a class="btn" href="' + esc(safeUrl(r.url)) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '시트 열기</a>' +
         '<button class="btn" id="kMiss"' + (no.length + sv.length ? '' : ' disabled') + '>' + ico('copy') + '안 끝낸 매장 복사</button><button class="btn" id="kNew">' + ico('plus') + '새 파일 올리기</button></div>' +
+        '<div class="kdueb">' + ico('calev') + '<span>매장 일정 <b>「[관리지표] ' + kpiMon(r.ym) + ' 관리지표 작성」</b> · 마감 <b id="kDueT">' + (r.due ? md(r.due) : '없음') + '</b></span><button type="button" class="btn sm" id="kDueB">' + ico('edit') + '마감일 바꾸기</button>' +
+          '<span class="kduef" id="kDueF" hidden><input type="date" class="inp" id="kDueIn" value="' + esc(r.due || '') + '"><button type="button" class="btn sm pri" id="kDueS">저장</button><button type="button" class="btn sm" id="kDueC">취소</button></span></div>' +
         '<p class="sm mut" style="margin:0 0 8px">매장 작성 칸: ' + esc((r.cells || []).join(', ')) + ' · 엑셀로 받기는 지역장 구글 계정으로 열립니다.</p>' +
         '<div class="tblw"><table class="tbl"><thead><tr><th>매장</th><th>상태</th><th>저장 시각</th></tr></thead><tbody>' + rows.map(function (x) {
           return '<tr><td style="white-space:nowrap">' + esc(x.store) + '</td><td>' + (x.st === '완료' ? '<span class="stt ok">작성 완료</span>' : x.st === '저장' ? '<span class="stt w">작성 중</span>' : '<span class="stt r">아직 안 씀</span>') + '</td><td class="mut">' + esc(x.at || '') + '</td></tr>';
-        }).join('') + '</tbody></table></div></section><div id="kUpW" hidden>' + kpiUpForm(r) + '</div>';
+        }).join('') + '</tbody></table></div></section>' +
+        '<section class="card" id="kPvW"><h2>' + ico('search') + '매장 화면 미리보기</h2><p class="sm mut" style="margin-top:0">매장을 고르면 그 매장이 관리지표 화면에서 보는 모습(숫자 표와 작성 칸)을 그대로 봅니다. 여기서는 저장되지 않습니다.</p>' +
+        '<div class="kpv"><select class="inp" id="kPvSel"><option value="">매장 고르기</option>' + rows.map(function (x) { return '<option value="' + esc(x.store) + '">' + esc(x.store) + '</option>'; }).join('') + '</select></div><div id="kPvBox"></div></section>' +
+        '<div id="kUpW" hidden>' + kpiUpForm(r) + '</div>';
       $('#kMiss').onclick = function () { var L = no.concat(sv); copyText('[' + kpiMon(r.ym) + ' 관리지표] 아직 안 끝낸 매장 (' + L.length + '곳)\n' + L.map(function (x) { return x.store + (x.st ? ' (작성 중)' : ''); }).join('\n'), '안 끝낸 매장 목록을 복사했습니다.'); };
+      $('#kPvSel').onchange = function () {
+        var as = this.value, pb = $('#kPvBox'); if (!as) { pb.innerHTML = ''; return; }
+        pb.innerHTML = '<p class="muted">' + esc(as) + ' 화면을 불러오는 중…</p>';
+        api('kpiGet', { as: as }).then(function (x) {
+          if ($('#kPvSel').value !== as) return;
+          if (!x.ok) { if (x.code !== 'AUTH') pb.innerHTML = '<p class="err">' + esc(oldServer(x)) + '</p>'; return; }
+          if (!x.preview) { pb.innerHTML = '<p class="err">서버를 새 버전으로 배포한 뒤에 볼 수 있습니다.</p>'; return; }
+          if (x.sheet && x.sheet.v && x.sheet.v.length) { pb.innerHTML = '<div class="kpvin">' + kpiSheetHtml(x, true) + '</div>'; kpiSheetBind(x, pb, true); return; }
+          pb.innerHTML = '<div class="kpvin">' + kpiStoreHtml(x, true) + '</div>'; kpiStoreBind(x, pb, true);
+        });
+      };
+      $('#kDueB').onclick = function () { $('#kDueF').hidden = false; this.hidden = true; $('#kDueIn').focus(); };
+      $('#kDueC').onclick = function () { $('#kDueF').hidden = true; $('#kDueB').hidden = false; };
+      $('#kDueS').onclick = function () {
+        var d = $('#kDueIn').value, b = this; if (!d) { $('#kDueIn').focus(); return; }
+        b.disabled = true;
+        api('kpiDue', { due: d }).then(function (x) {
+          b.disabled = false;
+          if (!x.ok) { if (x.code !== 'AUTH') toast(oldServer(x)); return; }
+          r.due = x.due; if (st.home.kpi) st.home.kpi.due = x.due;
+          toast('마감일을 ' + md(x.due) + '로 바꾸고 매장 일정도 고쳤습니다.'); reload();
+        });
+      };
       $('#kNew').onclick = function () { var w = $('#kUpW'); w.hidden = !w.hidden; if (!w.hidden) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
       kpiBindUp(); return;
     }
-    if (r.noTab) { box.innerHTML = '<section class="card">' + head + '<p class="empty">관리지표 파일에 우리 매장 탭이 없습니다. 지역장에게 알려 주세요.</p></section>'; return; }
-    var me = r.mine, cellSet = {};
+    if (r.sheet && r.sheet.v && r.sheet.v.length) { box.innerHTML = '<section class="card kst">' + kpiSheetHtml(r, false) + '</section>'; kpiSheetBind(r, box, false); return; }
+    box.innerHTML = '<section class="card kst">' + kpiStoreHtml(r, false) + '</section>';
+    kpiStoreBind(r, box, false);
+  }
+  /* ---------- 관리지표: 시트 모양 그대로 보고 칸을 바로 고치기 ---------- */
+  function kpiSheetHtml(r, pv) {
+    var head = (pv ? '<div class="kpvb">' + ico('search') + '<span><b>' + esc(r.preview) + '</b> 매장에서 보이는 화면입니다. 미리보기라 여기서는 저장되지 않습니다.</span></div>' : '') + kpiHead(r);
+    if (r.noTab) return head + '<p class="empty">' + (pv ? '관리지표 파일에 「' + esc(r.preview) + '」 탭이 없습니다. 탭 이름을 매장 이름과 같게 해 주세요.' : '관리지표 파일에 우리 매장 탭이 없습니다. 지역장에게 알려 주세요.') + '</p>';
+    var me = r.mine;
+    var stt = me && me.st === '완료' ? '<span class="stt ok">작성 완료 · ' + esc(me.at) + '</span>' : me ? '<span class="stt w">작성 중 · ' + esc(me.at) + ' 저장</span>' : '<span class="stt r">아직 안 씀</span>';
+    var jump = (r.fields || []).map(function (f) { return '<button type="button" class="kj" data-kj="' + esc(f.cell) + '">' + esc(f.label) + '</button>'; }).join('');
+    return head +
+      '<div class="kstt">' + stt + (r.due ? '<span class="kdue">' + ico('clock') + '마감 <b>' + md(r.due) + '</b></span>' : '') + '</div>' +
+      '<div class="ksh">' +
+        '<div class="ktb">' +
+          '<div class="ktg">' + (pv ? '' : '<span class="kdc" id="kDirty">고친 칸 없음</span><button type="button" class="btn sm" id="kUndo" disabled>' + ico('undo') + '고친 것 되돌리기</button>') + '</div>' +
+          '<div class="ktg kzm" role="group" aria-label="표 크기"><button type="button" class="btn sm" data-kz="-" aria-label="작게">−</button><span class="kzv" id="kZv">100%</span><button type="button" class="btn sm" data-kz="+" aria-label="크게">+</button><button type="button" class="btn sm" data-kz="fit">폭 맞추기</button><button type="button" class="btn sm" id="kFull">' + ico('expand') + '<span>크게 보기</span></button></div>' +
+          (pv ? '' : '<div class="ktg ksv"><button type="button" class="btn ksave">' + ico('check') + '저장하기</button><button type="button" class="btn pri kdone">' + ico('send') + (me && me.st === '완료' ? '다시 완료' : '작성 완료') + '</button></div>') +
+        '</div>' +
+        (jump ? '<div class="kjw"><span class="mut sm">분석 칸 바로 가기</span>' + jump + '</div>' : '') +
+        '<div class="kbar"><span class="kaddr" id="kAddr">—</span><div class="kbm"><span class="klab" id="kLab">표에서 고칠 칸을 누르세요.</span><textarea class="kin" id="kIn" rows="1" maxlength="3000" placeholder="칸을 누르면 여기서 고칠 수 있습니다" readonly></textarea><span class="khint" id="kHint"></span></div></div>' +
+        '<div class="kss" tabindex="0" aria-label="관리지표 시트"><table class="kxs"></table></div>' +
+        '<div class="klg"><span><i class="kle e"></i>흰 칸·색 칸: 눌러서 고치기</span><span><i class="kle f"></i>' + ico('lock') + '계산식 칸: 자동 계산(고칠 수 없음)</span><span><i class="kle d"></i>고친 칸(저장 전)</span><span><i class="kle a"></i>분석 칸</span></div>' +
+        (pv ? '<p class="sm mut" style="margin:6px 0 0">미리보기에서는 칸을 고치거나 저장할 수 없습니다.</p>' : '<p class="err kerr"></p>') +
+      '</div>';
+  }
+  function kpiSheetBind(r, root, pv) {
+    var S = r.sheet, nr = S.v.length, nc = nr ? S.v[0].length : 0, tbl = root.querySelector('.kxs'), ss = root.querySelector('.kss');
+    var inp = root.querySelector('#kIn'), dirty = {}, sel = null, fld = {};
+    (r.fields || []).forEach(function (f) { fld[f.cell] = f.label; });
+    var anc = [], span = {};
+    for (var i = 0; i < nr; i++) { anc.push([]); for (var j = 0; j < nc; j++) anc[i].push([i, j]); }
+    (S.m || []).forEach(function (m) {
+      span[m[0] + ',' + m[1]] = [Math.min(m[2], nr - m[0]), Math.min(m[3], nc - m[1])];
+      for (var a = m[0]; a < Math.min(nr, m[0] + m[2]); a++) for (var b = m[1]; b < Math.min(nc, m[1] + m[3]); b++) anc[a][b] = [m[0], m[1]];
+    });
+    var A1 = function (y, x) { return colA(x) + (y + 1); };
+    var isF = function (y, x) { return S.f && S.f[y] && S.f[y][x]; };
+    var orig = function (y, x) { return S.v[y][x]; };
+    var cur = function (y, x) { var a = A1(y, x); return dirty.hasOwnProperty(a) ? dirty[a] : orig(y, x); };
+    var multi = function (y, x) { var sp = span[y + ',' + x]; return !!fld[A1(y, x)] || (sp && sp[0] > 1); };
+    var z = st.kpiZoom || (window.innerWidth < 700 ? 0.85 : 1);
+    var tdOf = function (y, x) { return tbl.querySelector('td[data-r="' + y + '"][data-c="' + x + '"]'); };
+    var paint = function () {
+      var cols = '<colgroup><col style="width:34px">' + S.w.map(function (w) { return '<col style="width:' + Math.round(Math.max(w, 18) * z) + 'px">'; }).join('') + '</colgroup>';
+      var hd = '<thead><tr><th class="kc0"></th>' + S.w.map(function (w, x) { return '<th>' + colA(x) + '</th>'; }).join('') + '</tr></thead>';
+      var body = '';
+      for (var y = 0; y < nr; y++) {
+        body += '<tr style="height:' + Math.round(Math.max((S.h && S.h[y]) || 21, 18) * z) + 'px"><th class="krh">' + (y + 1) + '</th>';
+        for (var x = 0; x < nc; x++) {
+          var an = anc[y][x]; if (an[0] !== y || an[1] !== x) continue;
+          var sp = span[y + ',' + x], a = A1(y, x), bg = S.bg && S.bg[y][x], fc = S.fc && S.fc[y][x], fs = S.fs && S.fs[y][x];
+          var cls = [isF(y, x) ? 'kf' : 'ke']; if (fld[a]) cls.push('kfld'); if (dirty.hasOwnProperty(a)) cls.push('kd');
+          if (S.ha && S.ha[y][x] === 'c') cls.push('kac'); else if (S.ha && S.ha[y][x] === 'r') cls.push('kar');
+          if (S.b && S.b[y][x]) cls.push('kb');
+          var sty = (bg && !/^#ffffff$/i.test(bg) ? 'background:' + bg + ';' : '') + (fc && !/^#000000$/i.test(fc) ? 'color:' + fc + ';' : '') + 'font-size:' + (Math.round((fs || 10) * 4 / 3 * z * 10) / 10) + 'px';
+          body += '<td data-r="' + y + '" data-c="' + x + '"' + (sp ? (sp[0] > 1 ? ' rowspan="' + sp[0] + '"' : '') + (sp[1] > 1 ? ' colspan="' + sp[1] + '"' : '') : '') + ' class="' + cls.join(' ') + '" style="' + sty + '">' + esc(cur(y, x)) + '</td>';
+        }
+        body += '</tr>';
+      }
+      tbl.innerHTML = cols + hd + '<tbody>' + body + '</tbody>';
+      var zv = root.querySelector('#kZv'); if (zv) zv.textContent = Math.round(z * 100) + '%';
+      if (sel) { var t = tdOf(sel[0], sel[1]); if (t) t.classList.add('ksel'); }
+    };
+    var labelOf = function (y, x) {
+      if (fld[A1(y, x)]) return fld[A1(y, x)];
+      var num = function (v) { return /^[\s\d,.%()+\-원명개건]*$/.test(v); }, L = '', T = '';
+      for (var c = x - 1; c >= 0 && !L; c--) { var v = orig(anc[y][c][0], anc[y][c][1]); if (v && !num(v)) L = v; }
+      for (var q = y - 1; q >= 0 && !T; q--) { var w = orig(anc[q][x][0], anc[q][x][1]); if (w && !num(w)) T = w; }
+      var cut = function (s) { s = String(s).replace(/\s+/g, ' ').replace(/^■\s*/, '').trim(); return s.length > 18 ? s.slice(0, 18) + '…' : s; };
+      return [L && cut(L), T && T !== L && cut(T)].filter(Boolean).join(' · ') || '';
+    };
+    var count = function () {
+      var n = Object.keys(dirty).length, d = root.querySelector('#kDirty'), u = root.querySelector('#kUndo');
+      if (d) { d.textContent = n ? '고친 칸 ' + n + '개 · 저장 전' : '고친 칸 없음'; d.classList.toggle('on', n > 0); }
+      if (u) u.disabled = !n;
+      st.kpiDirty = n;
+    };
+    var grow = function () { inp.rows = 1; var lines = inp.value.split('\n').length; inp.rows = Math.min(sel && multi(sel[0], sel[1]) ? 8 : 3, Math.max(lines, sel && multi(sel[0], sel[1]) ? 3 : 1)); };
+    var show = function (y, x, focus) {
+      var an = anc[y][x]; y = an[0]; x = an[1];
+      var old = tbl.querySelector('td.ksel'); if (old) old.classList.remove('ksel');
+      sel = [y, x]; var td = tdOf(y, x); if (td) td.classList.add('ksel');
+      var sp = span[y + ',' + x], a = A1(y, x), f = isF(y, x), ro = pv || f;
+      root.querySelector('#kAddr').textContent = sp ? a + ':' + A1(y + sp[0] - 1, x + sp[1] - 1) : a;
+      root.querySelector('#kLab').textContent = labelOf(y, x) || (f ? '계산식 칸' : '빈 칸');
+      inp.value = cur(y, x); inp.readOnly = ro; inp.classList.toggle('ro', ro); grow();
+      root.querySelector('#kHint').innerHTML = pv ? '미리보기라 고칠 수 없습니다.' : f ? ico('lock') + '계산식 칸입니다. 다른 칸을 고치고 저장하면 시트에서 다시 계산됩니다.' : multi(y, x) ? 'Enter 줄바꿈 · Tab 다음 칸 · Esc 되돌리기' : 'Enter 아래 칸 · Tab 오른쪽 칸 · Esc 되돌리기';
+      if (td) {
+        var br = ss.getBoundingClientRect(), cr = td.getBoundingClientRect(), hh = 30, rh = 34;
+        if (cr.top < br.top + hh) ss.scrollTop += cr.top - br.top - hh - 8; else if (cr.bottom > br.bottom) ss.scrollTop += cr.bottom - br.bottom + 8;
+        if (cr.left < br.left + rh) ss.scrollLeft += cr.left - br.left - rh - 8; else if (cr.right > br.right) ss.scrollLeft += Math.min(cr.right - br.right + 8, cr.left - br.left - rh - 8);
+      }
+      if (focus && !ro) { inp.focus(); if (focus === 'all') inp.select(); }
+    };
+    var setVal = function (v) {
+      if (!sel || pv || isF(sel[0], sel[1])) return;
+      var a = A1(sel[0], sel[1]), td = tdOf(sel[0], sel[1]);
+      if (v === orig(sel[0], sel[1])) delete dirty[a]; else dirty[a] = v;
+      if (td) { td.textContent = v; td.classList.toggle('kd', dirty.hasOwnProperty(a)); td.title = dirty.hasOwnProperty(a) ? '원래 값: ' + (orig(sel[0], sel[1]) || '(빈 칸)') : ''; }
+      count();
+    };
+    var move = function (dy, dx, skip) {
+      if (!sel) return show(0, 0, true);
+      var sp = span[sel[0] + ',' + sel[1]] || [1, 1], y = sel[0], x = sel[1];
+      for (var k = 0; k < nr * nc; k++) {
+        if (dy > 0) y = y + (k ? 1 : sp[0]); else if (dy < 0) y--; else if (dx > 0) x = x + (k ? 1 : sp[1]); else x--;
+        if (y < 0 || x < 0 || y >= nr || x >= nc) return;
+        var an = anc[y][x]; if (an[0] === sel[0] && an[1] === sel[1]) continue;
+        if (!skip || !isF(an[0], an[1])) return show(an[0], an[1], skip ? 'all' : false);
+      }
+    };
+    paint(); count();
+    tbl.addEventListener('click', function (e) { var td = e.target.closest('td[data-r]'); if (td) show(+td.dataset.r, +td.dataset.c, 'all'); });
+    tbl.addEventListener('dblclick', function (e) { var td = e.target.closest('td[data-r]'); if (td) { show(+td.dataset.r, +td.dataset.c, true); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (x) { /* */ } } });
+    ss.addEventListener('keydown', function (e) {
+      if (e.target !== ss || !sel) return;
+      var K = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }[e.key];
+      if (K) { e.preventDefault(); move(K[0], K[1], false); return; }
+      if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); show(sel[0], sel[1], true); return; }
+      if (!pv && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !isF(sel[0], sel[1])) { e.preventDefault(); show(sel[0], sel[1], true); inp.value = e.key; setVal(inp.value); grow(); }
+    });
+    inp.addEventListener('input', function () { setVal(inp.value); grow(); });
+    inp.addEventListener('keydown', function (e) {
+      if (!sel) return;
+      if (e.key === 'Escape') { e.preventDefault(); inp.value = orig(sel[0], sel[1]); setVal(inp.value); grow(); ss.focus(); return; }
+      if (e.key === 'Tab') { e.preventDefault(); move(0, e.shiftKey ? -1 : 1, true); return; }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !multi(sel[0], sel[1])) { e.preventDefault(); move(1, 0, true); }
+    });
+    root.querySelectorAll('[data-kj]').forEach(function (b) { b.onclick = function () { var p = b.dataset.kj.match(/^([A-Z]+)(\d+)$/); if (!p) return; var x = 0; for (var q = 0; q < p[1].length; q++) x = x * 26 + p[1].charCodeAt(q) - 64; if (+p[2] - 1 < nr && x - 1 < nc) show(+p[2] - 1, x - 1, true); }; });
+    root.querySelectorAll('[data-kz]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.kz;
+        if (k === 'fit') { var tw = S.w.reduce(function (s, w) { return s + Math.max(w, 18); }, 0); z = (ss.clientWidth - 40) / (tw || 1); }
+        else z = z + (k === '+' ? 0.1 : -0.1);
+        z = Math.max(0.5, Math.min(1.8, Math.round(z * 100) / 100)); st.kpiZoom = z; paint();
+      };
+    });
+    var fb = root.querySelector('#kFull'), box = root.querySelector('.ksh');
+    if (fb) fb.onclick = function () { var on = !box.classList.contains('kfull'); box.classList.toggle('kfull', on); document.body.classList.toggle('kfullon', on); fb.querySelector('span').textContent = on ? '작게 보기' : '크게 보기'; };
+    if (pv) return;
+    var ub = root.querySelector('#kUndo');
+    if (ub) ub.onclick = function () { if (!confirm('저장하지 않은 고친 칸 ' + Object.keys(dirty).length + '개를 원래대로 되돌릴까요?')) return; dirty = {}; paint(); count(); if (sel) show(sel[0], sel[1], false); };
+    var send = function (done, b) {
+      var cells = {}, vals = {}, keys = Object.keys(dirty);
+      keys.forEach(function (a) { cells[a] = dirty[a]; if (fld[a] !== undefined) vals[a] = dirty[a]; });
+      if (!done && !keys.length) { toast('고친 칸이 없습니다.'); return; }
+      var er = root.querySelector('.kerr'); er.textContent = '';
+      b.disabled = true; var bt = b.innerHTML; b.textContent = '저장하는 중…';
+      api('kpiSave', { cells: cells, vals: vals, done: done }).then(function (x) {
+        b.disabled = false; b.innerHTML = bt;
+        if (!x.ok) { if (x.code !== 'AUTH') er.textContent = oldServer(x); return; }
+        if (!Array.isArray(x.skip) && keys.some(function (a) { return fld[a] === undefined; })) { er.textContent = '서버가 아직 예전 버전이라 분석 칸만 저장됐습니다. 지역장에게 서버 새 버전 배포를 알려 주세요.'; return; }
+        if (x.skip && x.skip.length) alert('계산식 칸이라 저장하지 않은 칸이 있습니다: ' + x.skip.join(', '));
+        st.kpiDirty = 0;
+        r.mine = { st: x.st, at: x.at }; if (st.home.kpi) st.home.kpi.mine = x.st;
+        toast(x.st === '완료' ? '작성 완료로 냈습니다. 지역장이 바로 확인합니다.' : '저장했습니다. 다 쓰면 「작성 완료」를 눌러 주세요.');
+        drawChrome();
+        api('kpiGet').then(function (n) { if (n.ok && !n.none) st.kpi = n; else keys.forEach(function (a) { var p = a1p(a); if (p) S.v[p[0]][p[1]] = dirty[a]; }); if (st.page === 'kpi') kpiPaint(); });
+      });
+    };
+    var a1p = function (a) { var m = String(a).match(/^([A-Z]+)(\d+)$/); if (!m) return null; var x = 0; for (var q = 0; q < m[1].length; q++) x = x * 26 + m[1].charCodeAt(q) - 64; return [+m[2] - 1, x - 1]; };
+    root.querySelector('.ksave').onclick = function () { send(false, this); };
+    root.querySelector('.kdone').onclick = function () { if (Object.keys(dirty).length || confirm('고친 칸 없이 작성 완료로 낼까요?')) send(true, this); };
+  }
+  window.addEventListener('beforeunload', function (e) { if (st.page === 'kpi' && st.kpiDirty) { e.preventDefault(); e.returnValue = ''; } });
+  function kpiHead(r) { return '<div class="kph"><b>' + esc(r.title) + '</b><span class="mut sm">' + kpiMon(r.ym) + (r.due ? ' · 마감 ' + md(r.due) : '') + (r.at ? ' · ' + esc(r.at) + ' 올림' : '') + '</span></div>'; }
+  function kpiStoreHtml(r, pv) {
+    var head = (pv ? '<div class="kpvb">' + ico('search') + '<span><b>' + esc(r.preview) + '</b> 매장에서 보이는 화면입니다. 미리보기라 여기서는 저장되지 않습니다.</span></div>' : '') + kpiHead(r);
+    if (r.noTab) return head + '<p class="empty">' + (pv ? '관리지표 파일에 「' + esc(r.preview) + '」 탭이 없습니다. 탭 이름을 매장 이름과 같게 해 주세요.' : '관리지표 파일에 우리 매장 탭이 없습니다. 지역장에게 알려 주세요.') + '</p>';
+    var me = r.mine, cellSet = {}, dis = pv ? ' disabled' : '';
     (r.fields || []).forEach(function (f) { cellSet[f.cell] = 1; });
     var stt = me && me.st === '완료' ? '<span class="stt ok">작성 완료 · ' + esc(me.at) + '</span>' : me ? '<span class="stt w">작성 중 · ' + esc(me.at) + ' 저장</span>' : '<span class="stt r">아직 안 씀</span>';
     var maxC = 0; (r.grid || []).forEach(function (row) { row.forEach(function (v, c) { if (v && c + 1 > maxC) maxC = c + 1; }); });
     var grid = (r.grid || []).map(function (row, ri) {
-      if (!row.some(function (v) { return v; })) return '';
-      return '<tr>' + row.slice(0, maxC).map(function (v, c) { var a = colA(c) + (ri + 1); return '<td' + (cellSet[a] ? ' class="kfc"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>';
+      if (!row.some(function (v) { return v; }) && !row.some(function (v, c) { return cellSet[colA(c) + (ri + 1)]; })) return '';
+      return '<tr>' + row.slice(0, Math.max(maxC, 1)).map(function (v, c) { var a = colA(c) + (ri + 1); return '<td' + (cellSet[a] ? ' class="kfc" data-a="' + a + '" title="눌러서 이 칸 쓰기"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>';
     }).join('');
-    box.innerHTML = '<section class="card">' + head + '<div style="margin:6px 0 12px">' + stt + '</div>' +
-      (r.fields || []).map(function (f) { return '<label class="fld">' + esc(f.label) + ' <span class="mut sm">(' + esc(f.cell) + ')</span><textarea class="kta" rows="6" data-kc="' + esc(f.cell) + '" maxlength="3000">' + esc(f.val) + '</textarea></label>'; }).join('') +
-      '<p class="err" id="kErr"></p><div class="ia"><button class="btn" id="kSave">' + ico('check') + '저장하기</button><button class="btn pri" id="kDone">' + ico('send') + (me && me.st === '완료' ? '고친 내용으로 다시 완료' : '작성 완료') + '</button></div></section>' +
-      '<details class="card kgd"><summary>' + ico('file') + '우리 매장 관리지표 전체 보기</summary><div class="tblw"><table class="tbl kgrid"><tbody>' + grid + '</tbody></table></div><p class="sm mut">노란 칸이 우리 매장이 쓰는 칸입니다.</p></details>';
+    return head + '<div class="kstt">' + stt + '</div>' +
+      '<div class="kwrap"><div class="kgw"><div class="kgh"><b>' + ico('file') + (pv ? '이 매장' : '우리 매장') + ' 관리지표 숫자</b><span class="mut sm">노란 칸이 적는 칸입니다. 표는 옆으로 밀어 볼 수 있습니다.</span><button type="button" class="link sm kgt">표 접기</button></div>' +
+      '<div class="kscroll"><table class="tbl kgrid"><tbody>' + grid + '</tbody></table></div></div>' +
+      '<div class="kform"><div class="kgh"><b>' + ico('edit') + '작성 칸</b><span class="mut sm">칸을 누르면 왼쪽 표에서 그 자리를 보여 줍니다.</span></div>' +
+      (r.fields || []).map(function (f) { return '<label class="fld">' + esc(f.label) + ' <span class="mut sm">(' + esc(f.cell) + ')</span><textarea class="kta" rows="6" data-kc="' + esc(f.cell) + '" maxlength="3000"' + (pv ? ' readonly' : '') + '>' + esc(f.val) + '</textarea></label>'; }).join('') +
+      '<p class="err kerr"></p><div class="ia"><button class="btn ksave"' + dis + '>' + ico('check') + '저장하기</button><button class="btn pri kdone"' + dis + '>' + ico('send') + (me && me.st === '완료' ? '고친 내용으로 다시 완료' : '작성 완료') + '</button></div>' +
+      (pv ? '<p class="sm mut">미리보기에서는 저장·완료 버튼이 눌리지 않습니다.</p>' : '') + '</div></div>';
+  }
+  function kpiStoreBind(r, root, pv) {
+    var sc = root.querySelector('.kscroll'), tg = root.querySelector('.kgt');
+    if (tg && sc) tg.onclick = function () { sc.hidden = !sc.hidden; tg.textContent = sc.hidden ? '표 펼치기' : '표 접기'; };
+    var cellOf = function (a) { var c = null; root.querySelectorAll('.kgrid td[data-a]').forEach(function (td) { if (td.dataset.a === a) c = td; }); return c; };
+    root.querySelectorAll('[data-kc]').forEach(function (t) {
+      t.addEventListener('focus', function () {
+        root.querySelectorAll('.kgrid td.kon').forEach(function (x) { x.classList.remove('kon'); });
+        var c = cellOf(t.dataset.kc); if (!c || !sc || sc.hidden) return;
+        c.classList.add('kon');
+        var br = sc.getBoundingClientRect(), cr = c.getBoundingClientRect();
+        sc.scrollTop += cr.top - br.top - sc.clientHeight / 3; sc.scrollLeft += cr.left - br.left - 24;
+      });
+      t.addEventListener('input', function () { var c = cellOf(t.dataset.kc); if (c) c.textContent = t.value; });
+    });
+    root.querySelectorAll('.kgrid td[data-a]').forEach(function (td) { td.onclick = function () { root.querySelectorAll('[data-kc]').forEach(function (t) { if (t.dataset.kc === td.dataset.a) t.focus(); }); }; });
+    if (pv) return;
+    var me = r.mine;
     var send = function (done, b) {
-      var vals = {}; $$('#kpiBody [data-kc]').forEach(function (t) { vals[t.dataset.kc] = t.value; });
+      var vals = {}; root.querySelectorAll('[data-kc]').forEach(function (t) { vals[t.dataset.kc] = t.value; });
       b.disabled = true;
       api('kpiSave', { vals: vals, done: done }).then(function (x) {
         b.disabled = false;
-        if (!x.ok) { if (x.code !== 'AUTH') $('#kErr').textContent = oldServer(x); return; }
+        if (!x.ok) { if (x.code !== 'AUTH') root.querySelector('.kerr').textContent = oldServer(x); return; }
         r.mine = { st: x.st, at: x.at }; if (st.home.kpi) st.home.kpi.mine = x.st;
         (r.fields || []).forEach(function (f) { f.val = vals[f.cell]; });
         toast(x.st === '완료' ? '작성 완료로 냈습니다. 지역장이 바로 확인합니다.' : '저장했습니다. 다 쓰면 「작성 완료」를 눌러 주세요.');
         kpiPaint(); drawChrome();
       });
     };
-    $('#kSave').onclick = function () { send(false, this); };
-    $('#kDone').onclick = function () { send(true, this); };
+    root.querySelector('.ksave').onclick = function () { send(false, this); };
+    root.querySelector('.kdone').onclick = function () { send(true, this); };
   }
   function colA(c) { var x = ''; c++; while (c > 0) { var m = (c - 1) % 26; x = String.fromCharCode(65 + m) + x; c = Math.floor((c - 1) / 26); } return x; }
 
@@ -1613,6 +2004,10 @@
     var tmode = it.open ? 'open' : it.target === '전체' ? 'all' : 'pick';
     var qs = (it.form || []).map(function (q) { return { q: q.q, t: q.t, req: !!q.req, opts: (q.opts || []).slice() }; });
     var type = it.type, hasSubs = !isNew && isColl(it) && it.done > 0;
+    var perVals = {};
+    Object.keys(it.per || {}).forEach(function (k) { if (stores.indexOf(k) < 0) return; var p = it.per[k] || {}; perVals[k] = [p.v || '', p.l || ''].filter(Boolean).join(' '); });
+    var perKeys = Object.keys(perVals);
+    var perOnly0 = perKeys.length > 0 && tmode === 'pick' && sel.length === perKeys.length && perKeys.every(function (k) { return sel.indexOf(k) >= 0; });
     var body =
       '<div class="fld">구분<div class="seg">' + [['일정', '일정 (공유만)'], ['링크', '링크 취합'], ['양식', '양식 취합']].map(function (x) {
         return '<label><input type="radio" name="etype" value="' + x[0] + '"' + (type === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>';
@@ -1622,9 +2017,14 @@
       '<label class="fld">내용<textarea id="eBody" rows="3" maxlength="2000" placeholder="매장에 알릴 내용">' + esc(it.body) + '</textarea></label>' +
       '<div class="row2"><label class="fld">시작일 <span class="mut">(선택)</span><input type="date" id="eStart" value="' + esc(it.start) + '"></label><label class="fld">마감일 <span class="mut" id="eDueOpt">(선택)</span><input type="date" id="eDue" value="' + esc(it.due) + '"></label></div>' +
       '<label class="fld" id="eLinkW">링크 <span class="mut" id="eLinkOpt"></span><input id="eLink" type="url" inputmode="url" placeholder="https://" value="' + esc(it.link) + '"></label>' +
-      '<div class="fld" id="ePerW">매장별 내용 <span class="mut">(선택)</span><textarea id="ePer" rows="3" maxlength="9000" placeholder="한 줄에 한 매장씩 「매장 이름 + 내용 또는 링크」&#10;예) ST 대구칠곡점 (그 매장에만 보일 내용)&#10;예) GS 구미점 https://...">' + esc(perText(it.per)) + '</textarea>' +
-      '<p class="sm mut" id="ePerHint" style="margin:4px 0 0">각 매장에는 자기 줄만 보입니다. 링크를 적으면 그 매장의 「바로 이동」이 그 링크로 바뀝니다.</p>' +
-      '<label class="chk" style="margin:6px 0 0"><input type="checkbox" id="ePerOnly"> 적은 매장에만 보내기 (대상 매장을 자동으로 고릅니다)</label></div>' +
+      '<div class="fld" id="ePerW">매장별 내용 <span class="mut">(선택)</span>' +
+      '<p class="sm mut" style="margin:2px 0 8px">매장마다 다른 내용이나 링크를 보낼 때만 씁니다. ① 매장을 체크하고 ② 그 매장 칸에 내용을 적습니다. 각 매장에는 자기 내용만 보이고, https:// 링크를 적으면 그 매장의 「바로 이동」이 그 링크로 바뀝니다.</p>' +
+      '<details class="perd" id="ePerD"' + (perKeys.length ? ' open' : '') + '><summary>① 매장 고르기 <span class="mut" id="ePerCnt"></span></summary><div class="stores">' +
+      stores.map(function (s, i) { return '<label><input type="checkbox" data-pc="' + i + '"' + (perVals[s] != null ? ' checked' : '') + '>' + esc(s) + '</label>'; }).join('') + '</div></details>' +
+      '<div class="perrows" id="ePerRows"></div>' +
+      '<div class="perbar" id="ePerBar" hidden><input class="inp" id="ePerSame" maxlength="600" placeholder="고른 매장 모두에 같은 내용 넣기 (선택)"><button type="button" class="btn sm" id="ePerFill">모두 넣기</button></div>' +
+      '<label class="chk" style="margin:8px 0 0"><input type="checkbox" id="ePerOnly"' + (perOnly0 ? ' checked' : '') + '> 체크한 매장에만 보내기 (아래 「대상 매장」도 같은 매장으로 맞춥니다)</label></div>' +
+
       '<div class="fld" id="eFormW">양식 질문' + (hasSubs ? '<p class="sm" style="color:#a15c00;margin:4px 0 0">이미 제출한 매장이 있습니다. 질문 순서를 바꾸거나 지우면 답이 어긋날 수 있으니 끝에 추가만 해 주세요.</p>' : '') + '<div id="eQs"></div><button type="button" class="btn sm" id="eAddQ">' + ico('plus') + '질문 추가</button></div>' +
       '<div class="fld">대상 매장<div class="seg">' + [['all', '전체 매장'], ['pick', '매장 고르기'], ['open', '지정 안 함']].map(function (x) {
         return '<label><input type="radio" name="etm" value="' + x[0] + '"' + (tmode === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>';
@@ -1692,28 +2092,47 @@
     $('#eAll').onchange = function () { var v = $('#eAll').checked; B.querySelectorAll('[data-st]').forEach(function (b) { b.checked = v; }); syncStores(); };
     B.querySelectorAll('[data-st]').forEach(function (b) { b.onchange = syncStores; });
     B.querySelectorAll('input[name="etm"]').forEach(function (r) { r.onchange = syncTm; });
-    function syncPer(force) {
-      var pr = perParse($('#ePer').value, stores), n = Object.keys(pr.map).length, hint = $('#ePerHint');
-      hint.className = 'sm ' + (pr.miss.length ? 'err' : 'mut');
-      hint.textContent = !$('#ePer').value.trim() ? '각 매장에는 자기 줄만 보입니다. 링크를 적으면 그 매장의 「바로 이동」이 그 링크로 바뀝니다.' : n + '곳을 알아봤습니다.' + (pr.miss.length ? ' 매장 이름을 찾지 못한 줄: ' + pr.miss.slice(0, 3).join(' / ') + (pr.miss.length > 3 ? ' 외 ' + (pr.miss.length - 3) + '줄' : '') : ' 각 매장에는 자기 줄만 보입니다.');
-      if ((force || $('#ePerOnly').checked) && $('#ePerOnly').checked && n) {
-        B.querySelector('input[name="etm"][value="pick"]').checked = true;
-        B.querySelectorAll('[data-st]').forEach(function (b) { b.checked = !!pr.map[stores[+b.dataset.st]]; });
-        syncTm(); syncStores();
-      }
-      return pr;
+    function perChecked() { var a = []; B.querySelectorAll('[data-pc]').forEach(function (b) { if (b.checked) a.push(stores[+b.dataset.pc]); }); return a; }
+    function perTargets(ck) {
+      B.querySelector('input[name="etm"][value="pick"]').checked = true;
+      B.querySelectorAll('[data-st]').forEach(function (b) { b.checked = ck.indexOf(stores[+b.dataset.st]) >= 0; });
+      syncTm(); syncStores();
     }
-    $('#ePer').addEventListener('input', function () { syncPer(false); });
-    $('#ePerOnly').onchange = function () { syncPer(true); };
+    function drawPer(focusSt) {
+      var ck = perChecked();
+      $('#ePerCnt').textContent = ck.length ? '(' + ck.length + '곳 고름)' : '(고른 매장 없음)';
+      $('#ePerRows').innerHTML = ck.length ? '<p class="sm" style="margin:8px 0 4px;font-weight:700">② 매장별 내용 적기</p>' + ck.map(function (x) {
+        return '<label class="perrow"><span>' + esc(x) + '</span><input class="inp" data-pv="' + esc(x) + '" maxlength="600" placeholder="이 매장에만 보일 내용 또는 https:// 링크" value="' + esc(perVals[x] || '') + '"></label>';
+      }).join('') : '';
+      $('#ePerBar').hidden = ck.length < 2;
+      if ($('#ePerOnly').checked && ck.length) perTargets(ck);
+      if (focusSt) B.querySelectorAll('[data-pv]').forEach(function (t) { if (t.dataset.pv === focusSt) t.focus(); });
+    }
+    B.querySelectorAll('[data-pc]').forEach(function (b) { b.onchange = function () { var x = stores[+b.dataset.pc]; if (b.checked && perVals[x] == null) perVals[x] = ''; drawPer(b.checked ? x : ''); }; });
+    $('#ePerRows').addEventListener('input', function (e) { var t = e.target; if (t.dataset.pv != null) perVals[t.dataset.pv] = t.value; });
+    $('#ePerFill').onclick = function () {
+      var v = $('#ePerSame').value.trim(), ck = perChecked(); if (!v) { $('#ePerSame').focus(); return; }
+      var full = ck.filter(function (x) { return String(perVals[x] || '').trim(); });
+      var all = !full.length || confirm('이미 내용을 적은 매장 ' + full.length + '곳도 이 내용으로 바꿀까요?\n「취소」를 누르면 빈 칸에만 넣습니다.');
+      ck.forEach(function (x) { if (all || !String(perVals[x] || '').trim()) perVals[x] = v; });
+      $('#ePerSame').value = ''; drawPer();
+    };
+    $('#ePerOnly').onchange = function () { var ck = perChecked(); if ($('#ePerOnly').checked && ck.length) perTargets(ck); };
     var syncRep = function () { $('#eRepDayW').hidden = !$('#eRep').checked; };
     $('#eRep').onchange = function () { if ($('#eRep').checked && !$('#eRepDay').value && $('#eDue').value) $('#eRepDay').value = +$('#eDue').value.slice(8, 10); syncRep(); };
-    drawQs(); syncType(); syncStores(); syncTm(); syncRep(); if ($('#ePer').value.trim()) syncPer(false);
+    drawQs(); syncType(); syncStores(); syncTm(); syncRep(); drawPer();
 
     $('#eSave').onclick = function () {
       var err = function (m) { $('#eErr').textContent = m; };
       var title = $('#eTitle').value.trim(), start = $('#eStart').value, due = $('#eDue').value, link = $('#eLink').value.trim();
-      var pr = syncPer(false);
-      if (pr.miss.length) return err('「매장별 내용」에 매장 이름을 찾지 못한 줄이 있습니다. 줄 맨 앞에 매장 이름을 정확히 적어 주세요: ' + pr.miss[0]);
+      var pm = {}, pck = perChecked();
+      for (var pi = 0; pi < pck.length; pi++) {
+        var praw = String(perVals[pck[pi]] || '').trim();
+        if (!praw) return err('「매장별 내용」에서 ' + pck[pi] + ' 칸이 비어 있습니다. 내용을 적거나 체크를 풀어 주세요.');
+        if (/http:\/\//i.test(praw)) return err(pck[pi] + ' 링크는 https:// 로 시작하는 주소만 넣을 수 있습니다.');
+        pm[pck[pi]] = perOf(praw);
+      }
+      if ($('#ePerOnly').checked && pck.length) perTargets(pck);
       var targets = []; B.querySelectorAll('[data-st]').forEach(function (b) { if (b.checked) targets.push(stores[+b.dataset.st]); });
       if (!title) return err('제목을 적어 주세요.');
       if (start && due && start > due) return err('시작일이 마감일보다 늦습니다.');
@@ -1731,7 +2150,7 @@
         }
         if (!form.length) return err('질문을 하나 이상 만들어 주세요.');
       }
-      var payload = { type: type, title: title, body: $('#eBody').value, start: start, due: due, link: link, form: form, targets: tmode === 'pick' && targets.length < stores.length ? targets : [], open: tmode === 'open', pub: $('#ePub').checked, per: pr.map, repeat: { on: $('#eRep').checked, day: +$('#eRepDay').value || 0 } };
+      var payload = { type: type, title: title, body: $('#eBody').value, start: start, due: due, link: link, form: form, targets: tmode === 'pick' && targets.length < stores.length ? targets : [], open: tmode === 'open', pub: $('#ePub').checked, per: pm, repeat: { on: $('#eRep').checked, day: +$('#eRepDay').value || 0 } };
       if (!isNew) payload.id = it.id;
       var b = $('#eSave'); b.disabled = true; b.textContent = '저장 중…'; err('');
       api('itemSave', { item: payload }).then(function (r) {
