@@ -282,10 +282,11 @@
   function pendA(it) { return !it.closed && (!isColl(it) || isOpen(it) || missing(it) > 0); }
   function subTxt(it) { return isOpen(it) ? '제출 ' + (it.done || 0) + '곳 · 완료하기 전' : '미제출 ' + missing(it) + '곳 / ' + it.total + '곳'; }
   function needsMe(it) { return isColl(it) && !isOpen(it) && !myDone(it) && phase(it) !== 'soon'; }
-  function dLabel(n) { return n === 0 ? 'D-DAY' : n > 0 ? 'D-' + n : 'D+' + (-n); }
+  function dLabel(n) { return n === 0 ? '오늘' : n === 1 ? '내일' : n > 0 ? n + '일 남음' : (-n) + '일 지남'; }   // 남은 날을 글자로 (D+3 → 3일 지남)
   function dOf(it) { return it.due ? it.dday : it.start ? it.startIn : null; }
-  /* 촉박 r(지남·D-DAY~D-2) / 얼마 안 남음 y(D-3~D-7) / 여유 s(D-8~) */
-  function urgCls(n) { return n === null ? 'g' : n <= 2 ? 'r' : n <= 7 ? 'y' : 's'; }   // 매장: 내가 낼 것
+  /* 마감 색 3단계: 급함 r(지남·오늘·내일) / 가까움 y(2~5일 남음) / 여유 gn(6일 이상) · 날짜 없음 g */
+  function urgCls(n) { return n === null || n === undefined ? 'g' : n <= 1 ? 'r' : n <= 5 ? 'y' : 'gn'; }
+  function uc(c) { return c === 'r' || c === 'y' || c === 'gn' ? ' u-' + c : ''; }   // 카드 배경 색 (완료·제출·마감 없음은 색 없음)
   function inWeek(it, w) { var a = it.start || it.due, b = it.due || it.start; if (!a) return false; return a <= w[1] && b >= w[0]; }
   function stats() {
     var h = st.home, items = h.items, w = weekRange(h.today);
@@ -312,7 +313,9 @@
     if (!isAdmin() && isColl(it) && myDone(it)) return ['ok', '✓ 제출'];
     if (isAdmin() && isColl(it) && !isOpen(it) && it.total && missing(it) === 0) return ['ok', '✓ 모두 제출'];
     var n = dOf(it);
-    return n === null ? ['g', '상시'] : [urgCls(n), dLabel(n)];
+    if (n === null) return ['g', '상시'];
+    if (!it.due && n < 0) return ['g', dLabel(n)];   // 마감일 없이 시작일만 지난 일정: 마감이 아니라 색 없음
+    return [urgCls(n), dLabel(n)];
   }
   function ctag(it) { return '<span class="tag ' + TYPE[it.type][1] + '">' + TYPE[it.type][0] + '</span>'; }   // 머리글 앞 분류 태그 (종류마다 색 고정 · 급함은 D-day 글자로만)
   /* 챙길 것: 마감 D-2 이내이거나 지났는데 아직 다 안 낸 취합 (지역장: 미제출 매장 남음 / 매장: 내가 안 냄) */
@@ -426,7 +429,7 @@
     var al = alerts();
     $('#bellPop').innerHTML = '<h4>알림</h4>' + (al.length ? al.map(function (it) {
       var t = tagOf(it);
-      return '<div class="pi" data-item="' + esc(it.id) + '"><span class="tag ' + t[0] + '">' + t[1] + '</span><div><b>' + esc(it.title) + '</b><div class="sm muted">' + (isAdmin() ? subTxt(it) : '아직 제출하지 않았어요') + '</div></div></div>';
+      return '<div class="pi' + uc(t[0]) + '" data-item="' + esc(it.id) + '"><span class="tag ' + t[0] + '">' + t[1] + '</span><div><b>' + esc(it.title) + '</b><div class="sm muted">' + (isAdmin() ? subTxt(it) : '아직 제출하지 않았어요') + '</div></div></div>';
     }).join('') : '<p class="empty">급한 알림이 없습니다.</p>');
     $$('#bellPop [data-item]').forEach(function (d) { d.onclick = function () { $('#bellPop').hidden = true; focusItem(d.dataset.item); }; });
   }
@@ -554,7 +557,7 @@
     var byD = function (L) { return L.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return dk(a[0]) - dk(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; }); };
     urgent = byD(urgent.concat(rDue.filter(regHot).map(function (r) { return { kind: 'reg', r: r }; })));
     var arow0 = function (it) {
-      var t = tagOf(it), lv = it.dday !== null && it.dday <= 0 ? 'r' : 'y';
+      var t = tagOf(it), lv = t[0] === 'y' ? 'y' : 'r';
       return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + esc(t[1]) + '</b><span>[' + TYPE[it.type][0] + '] ' + esc(it.title) + ' · ' + (A ? subTxt(it) : '아직 제출하지 않았어요') + ' · ' + period(it) + '</span>' +
         (A ? '<button class="btn sm warn" data-res="' + esc(it.id) + '">' + (isOpen(it) ? '제출 현황' : '미제출 확인') + '</button>' : '<button class="btn sm warn" data-do="' + esc(it.id) + '">지금 하기</button>') + '</div>';
     };
@@ -593,9 +596,9 @@
     });
     todo = byD(todo.concat(rDue.filter(function (r) { var n = regD(r); return n >= -7 && n <= 7; }).map(function (r) { return { kind: 'reg', r: r }; }))).slice(0, 8);
     var todoHtml = todo.length ? '<ul class="todo">' + todo.map(function (it) {
-      if (it.kind === 'reg') return '<li data-rgfocus="' + esc(it.r.id) + '">' + regTag() + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="tr">' + (safeUrl(it.r.link) && !A ? '바로가기 ›' : '보기 ›') + '</span></li>';
+      if (it.kind === 'reg') return '<li class="' + uc(urgCls(regD(it.r))).trim() + '" data-rgfocus="' + esc(it.r.id) + '">' + regTag() + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="tr">' + (safeUrl(it.r.link) && !A ? '바로가기 ›' : '보기 ›') + '</span></li>';
       var right = isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : it.done + '/' + it.total + '곳') : (it.type === '양식' ? '작성하기 ›' : '바로 이동 ›')) : '일정';
-      return '<li data-item="' + esc(it.id) + '">' + ctag(it) + '<div><div class="tt">' + esc(it.title) + '</div><div class="ts">' + ddTxt(it) + ' · ' + period(it) + '</div></div><span class="tr">' + right + '</span></li>';
+      return '<li class="' + uc(tagOf(it)[0]).trim() + '" data-item="' + esc(it.id) + '">' + ctag(it) + '<div><div class="tt">' + esc(it.title) + '</div><div class="ts">' + ddTxt(it) + ' · ' + period(it) + '</div></div><span class="tr">' + right + '</span></li>';
     }).join('') + '</ul>' : '<p class="empty">이번 주에 챙길 업무가 없습니다.</p>';
 
     /* 4) 달성률 게이지 + 흐름 */
@@ -619,7 +622,7 @@
     } else {
       gaugeCard = goalBar('내 취합 완료율', s.rate, (s.mine.length - s.todo.length) + ' / ' + s.mine.length + '건 · ' + (s.todo.length ? '남은 ' + s.todo.length + '건' : '모두 냄'), '마감 전·진행 중인 내 매장 취합 기준');
       flowCard = '<h2>' + ico('list') + '남은 취합</h2>' + (s.todo.length ? s.todo.slice(0, 5).map(function (it) {
-        return '<div class="prog" data-do="' + esc(it.id) + '"><div class="pt">' + ctag(it) + ' ' + esc(it.title) + ddTxt(it) + '</div></div>';
+        return '<div class="prog' + uc(tagOf(it)[0]) + '" data-do="' + esc(it.id) + '"><div class="pt">' + ctag(it) + ' ' + esc(it.title) + ddTxt(it) + '</div></div>';
       }).join('') : '<p class="empty">남은 취합이 없습니다.</p>');
     }
 
@@ -643,7 +646,7 @@
 
     var noticeCard = drawNoticeCard();
 
-    var legend = '<span class="legend"><span class="tag r">~D-2</span><span class="tag y">D-3~7</span><span class="tag s">D-8~</span><span class="tag ok">✓ 완료</span></span>';
+    var legend = '<span class="legend"><span class="tag r">~내일</span><span class="tag y">2~5일</span><span class="tag gn">6일~</span><span class="tag ok">✓ 완료</span></span>';
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈</div><h1>' + esc(hello) + '</h1><p>' + md(h.today) + ' · 오늘 마감 ' + todayN + '건 · ' + (A ? '진행 중 취합 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') + '</p></div>' +
       (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + noticeCard + promoCardHtml() +
@@ -1188,7 +1191,7 @@
     var A = isAdmin(), link = safeUrl(r.link), n = regD(r), steps = A ? regFlowSteps(r.flow) : [];
     var tg = A && r.target && r.target !== '전체' ? (r.targets || []).length : 0;
     var due = n === null ? '<span class="rgdv none">마감 미정</span>' : '<span class="rgdv">' + md(r.due) + '</span>';
-    return '<article class="item rg' + (regHot(r) ? ' hot' : '') + '" id="rg-' + esc(r.id) + '">' +
+    return '<article class="item rg' + uc(urgCls(n)) + (regHot(r) ? ' hot' : '') + '" id="rg-' + esc(r.id) + '">' +
       '<div class="ih"><span class="badge bd-when">' + esc(r.when) + '</span>' + (A && r.pub === false ? '<span class="badge bd-off">비공개</span>' : '') + (tg ? '<span class="badge bd-tg">' + tg + '곳만</span>' : '') + '<span class="ihd">' + regDd(r) + '</span></div>' +
       '<h3>' + esc(r.title) + '</h3>' +
       '<div class="rgdue"><span class="rgdl">' + ico('clock') + '이번 달 마감</span>' + due + '</div>' +
@@ -1290,7 +1293,7 @@
   /* 홈 요약용: 마감일이 잡힌 정기 업무 */
   function regDueList() { return (regList() || []).filter(function (r) { return regD(r) !== null; }); }
   function regAlertRow(r) {
-    var n = regD(r), lv = n <= 0 ? 'r' : 'y', link = safeUrl(r.link);
+    var n = regD(r), lv = urgCls(n) === 'y' ? 'y' : 'r', link = safeUrl(r.link);
     return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + dLabel(n) + '</b><span>[정기] ' + esc(r.title) + ' · 마감 ' + md(r.due) + (r.note ? ' · ' + esc(r.note) : '') + '</span>' +
       (link && !isAdmin() ? '<a class="btn sm warn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">바로가기</a>' : '<button class="btn sm warn" data-rgfocus="' + esc(r.id) + '">정기 업무 보기</button>') + '</div>';
   }
@@ -1377,7 +1380,7 @@
     function it2(it) { return spanOf(it)[1]; }
     var rows = list.length ? list.map(function (it) {
       var p = barPct(it), isDue = spanOf(it)[1] === sel;
-      return '<div class="arow' + (careOf(it) ? ' care' : '') + (it.closed ? ' done' : '') + '" data-gi="' + esc(it.id) + '" tabindex="0" role="button"><div class="at">' + ctag(it) + '<b>' + esc(it.title) + '</b>' + (isDue ? '<em class="adue">◆ 마감</em>' : '') + '</div>' +
+      return '<div class="arow' + uc(tagOf(it)[0]) + (careOf(it) ? ' care' : '') + (it.closed ? ' done' : '') + '" data-gi="' + esc(it.id) + '" tabindex="0" role="button"><div class="at">' + ctag(it) + '<b>' + esc(it.title) + '</b>' + (isDue ? '<em class="adue">◆ 마감</em>' : '') + '</div>' +
         '<div class="am"><span>' + period(it) + '</span><span>' + sideTxt(it) + '</span></div>' + (p != null ? '<div class="abar"><i style="width:' + Math.round(p * 100) + '%"></i></div>' : '') + '</div>';
     }).join('') : '<p class="empty">' + md(sel) + '에 잡힌 일정·취합이 없습니다.</p>';
     return '<section class="card wkcal"><div class="ftb"><button class="btn sm" data-mw="-7" aria-label="이전 주">' + ico('left') + '</button><b>' + md(ws) + ' ~ ' + md(days[6]) + '</b><button class="btn sm" data-mw="7" aria-label="다음 주">' + ico('right') + '</button>' +
@@ -1407,7 +1410,7 @@
     if (A && link && it.type !== '링크') btn.push('<a class="btn sm" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '링크</a>');
     if (A) btn.push(it.closed ? '<button class="btn sm" data-fin="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-fin="' + esc(it.id) + '" data-v="1">' + ico('check') + '완료하기</button>');
     if (A) btn.push('<details class="imore"><summary class="btn sm" aria-label="더 보기" title="수정·삭제">' + ico('more') + '</summary><div class="imenu"><button class="btn sm" data-edit="' + esc(it.id) + '">' + ico('edit') + '수정</button><button class="btn sm warn" data-del="' + esc(it.id) + '">' + ico('trash') + '삭제</button></div></details>');
-    return '<article class="item' + (coll ? '' : ' ev') + (hot ? ' hot' : '') + (it.closed ? ' closed' : '') + (!A && coll && myDone(it) ? ' mine-done' : '') + '" id="it-' + esc(it.id) + '">' +
+    return '<article class="item' + (coll ? '' : ' ev') + uc(t[0]) + (hot ? ' hot' : '') + (it.closed ? ' closed' : '') + (!A && coll && myDone(it) ? ' mine-done' : '') + '" id="it-' + esc(it.id) + '">' +
       '<div class="ih">' + (A && !it.pub ? '<span class="badge bd-off">비공개</span>' : '') + (perN ? '<span class="badge bd-adm">매장별 ' + perN + '곳</span>' : '') + (isOpen(it) ? '<span class="badge bd-adm">' + (A ? '대상 지정 안 함' : '해당 매장만') + '</span>' : '') + '<span class="ihd">' + ddTxt(it) + '</span></div>' +
       '<h3>' + ctag(it) + ' ' + esc(it.title) + '</h3>' + (it.body ? '<div class="ibw"><p class="ib">' + esc(it.body) + '</p><button type="button" class="ibm" hidden>더 보기</button></div>' : '') + (!A && it.my && it.my.v ? '<div class="mybox"><b>우리 매장</b>' + esc(it.my.v) + '</div>' : '') +
       '<div class="im">' + meta + '</div>' + prog + (btn.length ? '<div class="ia">' + btn.join('') + '</div>' : '') + '</article>';
@@ -2059,11 +2062,14 @@
   }
   function myRow(it, today) {
     var g = myGroup(it, today), chk = it.kind === '할일';
-    return '<li class="myr k-' + it.kind + (it.done ? ' dn' : '') + (g === 'over' ? ' ov' : '') + '" data-myid="' + esc(it.id) + '">' +
+    var mn = it.date ? Math.round((dt(it.date) - dt(today)) / 864e5) : null;
+    var mc = it.kind === '메모' || it.done || mn === null || (it.kind === '일정' && mn < 0) ? '' : urgCls(mn);   // 날짜 있는 할 일·일정만 색 (완료·지난 일정·날짜 없음은 색 없음)
+    var mw = myWhen(it, today) + (mn !== null && (mn >= 2 || mn <= -2) && !it.done ? ' · ' + dLabel(mn) : '');
+    return '<li class="myr k-' + it.kind + (it.done ? ' dn' : '') + (g === 'over' ? ' ov' : '') + uc(mc) + '" data-myid="' + esc(it.id) + '">' +
       (chk ? '<button class="myc' + (it.done ? ' on' : '') + '" data-mydone="' + esc(it.id) + '" aria-label="' + (it.done ? '완료 취소' : '완료') + '">' + ico('check') + '</button>'
         : '<span class="myi">' + ico(MYK[it.kind][1]) + '</span>') +
       '<div class="myt" data-myedit="' + esc(it.id) + '"><b>' + esc(it.title) + '</b>' +
-      '<span class="mym">' + (it.date ? '<em class="' + (g === 'over' ? 'r' : g === 'today' ? 'b' : '') + '">' + esc(myWhen(it, today)) + '</em>' : '') +
+      '<span class="mym">' + (it.date ? '<em class="' + (mc === 'g' ? '' : mc) + '">' + esc(mw) + '</em>' : '') +
       (it.kind === '일정' ? '<i>일정</i>' : '') + (it.memo ? '<span class="mmo">' + esc(it.memo.split('\n')[0].slice(0, 60)) + '</span>' : '') + '</span></div>' +
       '<button class="mys' + (it.star ? ' on' : '') + '" data-mystar="' + esc(it.id) + '" aria-label="중요">★</button></li>';
   }

@@ -246,11 +246,11 @@ dialog::backdrop{background:rgba(10,20,45,.45)}
 body.in-sales{overflow:hidden}
 @media(max-width:1000px){.sales-wrap{left:0}}
 /* D-day 색: 촉박(연빨강) · 얼마 안 남음(연노랑) · 여유(하늘색) · 완료(초록) */
-.tag.r{background:#fde8e8;color:#c62828}.tag.y{background:#fff4cc;color:#946200}.tag.s{background:#e1f1fd;color:#1565a8}.tag.ok{background:var(--grnbg);color:var(--grn)}
-.dd{font-weight:800;font-size:12.5px;white-space:nowrap;color:var(--sub)}.dd.r{color:#d32f2f}.dd.y{color:#b07800}.dd.s{color:#1a73c0}.dd.ok{color:var(--grn)}.dd.g{color:var(--mut)}
+.tag.r{background:#fde8e8;color:#c62828}.tag.y{background:#fff4cc;color:#946200}.tag.s{background:#e1f1fd;color:#1565a8}.tag.gn{background:#e8f5dc;color:#3b7a1c}.tag.ok{background:var(--grnbg);color:var(--grn)}
+.dd{font-weight:800;font-size:12.5px;white-space:nowrap;color:var(--sub)}.dd.r{color:#d32f2f}.dd.y{color:#8a5a00}.dd.gn{color:#3b7a1c}.dd.s{color:#1a73c0}.dd.ok{color:var(--grn)}.dd.g{color:var(--mut)}
 .item .ih .ihd{margin-left:auto;font-size:14px}.item .ih .ihd .dd{font-size:14px}
 .item h3 .tag{min-width:0;padding:2px 8px;font-size:12px;vertical-align:2px;margin-right:2px}
-.item.closed{background:#f7fbf8;border-color:#cfe9d8}.item.closed h3{color:var(--sub)}
+.item.closed{background:#fff;border-color:var(--line)}.item.closed h3{color:var(--sub)}
 .todo li>.tag{min-width:64px}.todo .ts .dd{font-size:12px}
 .prog .pt .tag{min-width:0;padding:1px 7px;font-size:12px;margin-right:4px}.prog .pt .dd{margin-left:auto}
 .car .cc.s{border-top-color:#64b5f6}.car .cc.ok{border-top-color:#3fb36b}
@@ -1118,3 +1118,20 @@ dialog.vbig{width:min(1100px,96vw);max-width:96vw}
 @media(max-width:700px){.sxw button{font-size:14px;padding:10px 6px;gap:5px}.sxw button .svi{display:none}}
 .bd-tg{background:#fff4cc;color:#7a5200}
 .rgtg{margin:0;font-size:12.5px;color:var(--sub);background:#fffaeb;border:1px solid #f4e3a6;border-radius:8px;padding:6px 9px;word-break:keep-all}.rgtg b{color:#7a5200;margin-right:6px}
+
+/* ---------- 마감 색 3단계 (2026-12-19) ----------
+ * 급함 u-r: 지남·오늘·내일 / 가까움 u-y: 2~5일 남음 / 여유 u-gn: 6일 이상
+ * 마감 없음·완료·제출한 것은 색 없음. 색만으로 구분하지 않도록 「오늘」「3일 남음」「2일 지남」 글자와 함께 씀. */
+.item.u-r,.car .cc.r,.arow.u-r{background:#fff6f5;border-color:#f5d3cf}
+.item.u-y,.car .cc.y,.arow.u-y{background:#fffaea;border-color:#efdfa8}
+.item.u-gn,.car .cc.gn,.arow.u-gn{background:#f4faee;border-color:#d4e8c2}
+.car .cc.r{border-top-color:#e5484d}.car .cc.y{border-top-color:#e9b836}.car .cc.gn{border-top-color:#7cbf55}
+.todo li.u-r,.todo li.u-y,.todo li.u-gn,.prog.u-r,.prog.u-y,.prog.u-gn,.myr.u-r,.myr.u-y,.myr.u-gn{border-radius:10px;border-bottom-color:transparent;margin:3px 0;padding-left:8px;padding-right:8px}
+.prog.u-r,.prog.u-y,.prog.u-gn{padding-top:8px;padding-bottom:8px}
+.todo li.u-r,.prog.u-r,.myr.u-r,.pop .pi.u-r{background:#fff6f5}
+.todo li.u-y,.prog.u-y,.myr.u-y,.pop .pi.u-y{background:#fffaea}
+.todo li.u-gn,.prog.u-gn,.myr.u-gn,.pop .pi.u-gn{background:#f4faee}
+.todo li.u-r:hover,.pop .pi.u-r:hover{background:#feeeec}.todo li.u-y:hover,.pop .pi.u-y:hover{background:#fff4d6}.todo li.u-gn:hover,.pop .pi.u-gn:hover{background:#ebf6e1}
+.pop .pi+.pi{margin-top:4px}
+.mym em.y{color:#8a5a00}.mym em.gn{color:#3b7a1c}
+.car .cc.r .cs,.car .cc.y .cs,.car .cc.gn .cs{color:var(--sub)}
