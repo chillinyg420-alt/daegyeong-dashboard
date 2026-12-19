@@ -257,7 +257,7 @@
   function fromHash() {
     var want = location.hash.slice(1) || 'home';
     want = ({ week: 'sched', ai: 'home', lib: 'home' })[want] || want;   // 매출 대시보드 왼쪽 메뉴에서 넘어올 때
-    return want === 'kpi' || menus().some(function (m) { return m[0] === want; }) ? want : 'home';
+    return menus().some(function (m) { return m[0] === want; }) ? want : 'home';
   }
   /* 일정·취합: 휴대폰 ↔ PC 폭이 바뀌면 보기(주간 띠 ↔ 흐름·달력)를 다시 그림 */
   (function () { var mq = window.matchMedia('(max-width:700px)'), f = function () { if (st.home && st.page === 'sched') drawSched(); else if (st.home && st.page === 'shift' && st.sh && st.sh.view !== 'month') drawShift(); };
@@ -356,7 +356,7 @@
     bindActs($('#mbar'));
     markNav();
   }
-  function markNav() { $$('#sbnav [data-p], #mbar [data-p]').forEach(function (b) { b.classList.toggle('on', b.dataset.p === (st.page === 'kpi' ? 'sales' : st.page)); }); }
+  function markNav() { $$('#sbnav [data-p], #mbar [data-p]').forEach(function (b) { b.classList.toggle('on', b.dataset.p === st.page); }); }
   function bindActs(root) {
     (root || document).querySelectorAll('[data-act]').forEach(function (b) {
       b.onclick = function (e) {
@@ -468,12 +468,10 @@
   }
 
   function go(p, keepScroll) {
-    if (st.page === 'kpi' && p !== 'kpi' && st.kpiDirty && !confirm('관리지표에 저장하지 않은 칸이 ' + st.kpiDirty + '개 있습니다. 저장하지 않고 나갈까요?')) { markNav(); return; }
-    if (p !== 'kpi') { st.kpiDirty = 0; document.body.classList.remove('kfullon'); }
     st.page = p; if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') { drawSales(); salesBarPaint(); } else if (p === 'kpi') drawKpi(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -489,7 +487,7 @@
     if (!on || salesBad || !load(K_KEY)) { if (w) w.hidden = true; pg.hidden = false; document.body.classList.remove('in-sales'); return; }
     if (!w) {
       w = document.createElement('div'); w.id = 'salesWrap'; w.className = 'sales-wrap';
-      w.innerHTML = '<div class="sales-bar" id="salesBar" hidden></div><div class="sales-load" id="salesLoad"><div class="spin"></div>매출 자료 여는 중…</div>';
+      w.innerHTML = '<div class="sales-load" id="salesLoad"><div class="spin"></div>매출 자료 여는 중…</div>';
       salesFrame = document.createElement('iframe'); salesFrame.title = '매출·실적'; salesFrame.src = EMBED_URL + '&t=' + Date.now();   // 매번 최신 매출 화면을 받도록(브라우저 저장본 방지)
       salesFrame.onload = function () { var l = $('#salesLoad'); if (l) l.remove(); };
       w.appendChild(salesFrame); document.querySelector('.hw').appendChild(w);
@@ -500,7 +498,7 @@
     if (!salesBad && load(K_KEY)) return;
     $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>매출·실적</div><h1>매출·실적</h1></div></div>' +
       '<div class="card"><div class="empty"><b>매출 자료를 열지 못했습니다</b><br>허브 로그인으로 받은 열쇠가 없거나 맞지 않습니다. 로그아웃했다가 다시 로그인해 보시고, 그래도 안 되면 지역장에게 알려 주세요.' +
-      '<div style="margin-top:12px"><button class="btn" data-act="out">다시 로그인하기</button></div></div></div>' + (salesBarHtml() ? '<div class="card sales-bar in-page">' + salesBarHtml() + '</div>' : '');
+      '<div style="margin-top:12px"><button class="btn" data-act="out">다시 로그인하기</button></div></div></div>';
     bindActs($('#page'));
   }
   var salesRetry = false;
@@ -648,7 +646,7 @@
     var legend = '<span class="legend"><span class="tag r">~D-2</span><span class="tag y">D-3~7</span><span class="tag s">D-8~</span><span class="tag ok">✓ 완료</span></span>';
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈</div><h1>' + esc(hello) + '</h1><p>' + md(h.today) + ' · 오늘 마감 ' + todayN + '건 · ' + (A ? '진행 중 취합 ' + s.live.length + '건' : '내 할 일 ' + s.todo.length + '건') + '</p></div>' +
-      (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + homeBanners() + noticeCard + promoCardHtml() +
+      (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + noticeCard + promoCardHtml() +
       '<div class="grid">' + kpis + '</div>' +
       '<div class="hcols"><div class="hcol">' +
       '<section class="card"><h2>' + ico('list') + '오늘의 업무 ' + legend + '<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
@@ -673,7 +671,6 @@
     if (safeUrl(h.folder)) add('folder', '허브 화면', '업무 메인 폴더', '<a class="qa" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-y">' + ico('folder') + '</span>업무 메인 폴더<small>가이드·양식·자료</small></a>', 1);
     if (A) add('new', '허브 화면', '새 일정·취합', '<button class="qa" data-act="new"><span class="ki t-b">' + ico('plus') + '</span>새 일정·취합<small>일정 등록, 매장 취합</small></button>', 1);
     gb('sched', 'sched', 't-g', 'flow', '일정·취합 보기', A ? '제출 현황 확인' : '내 할 일 처리', 1);
-    gb('kpi', 'kpi', 't-b', 'target', '관리지표', A ? '작성 현황·내려받기' : '우리 매장 칸 쓰기');
     gb('my', 'my', 't-g', 'clist', '할 일·메모', '나만 보는 할 일·메모');
     gb('shift', 'shift', 't-b', 'calu', '근무현황', A ? '주간표·확인' : '이번 주 근무 적기');
     gb('vmd', 'vmd', 't-p', 'img', '연출·VMD 가이드', '채널별 진열 가이드');
@@ -1402,12 +1399,7 @@
     } else if (coll) {
       prog = myDone(it) ? '<div class="st ok">' + ico('check').replace('class="svi ', 'style="width:15px;height:15px;vertical-align:-3px" class="svi ') + ' 제출했어요 · ' + esc(it.mine.at) + '</div>' : isOpen(it) ? '<div class="st" style="color:var(--sub)">해당하는 매장만 제출하면 됩니다</div>' : it.closed ? '' : '<div class="st no">아직 제출하지 않았어요</div>';
     }
-    var btn = [], isK = it.type === '일정' && /^\[관리지표\]/.test(it.title || ''), km = st.home && st.home.kpi;
-    if (isK) {
-      var kd = !A && km && km.mine === '완료';
-      btn.push('<button class="btn sm' + (kd ? '' : ' pri') + '" data-act="go" data-to="kpi">' + ico('target') + (A ? '작성 현황 보기' : kd ? '관리지표 다시 보기' : '관리지표 쓰기') + '</button>');
-      if (!A && km) prog = kd ? '<div class="st ok">' + ico('check').replace('class="svi ', 'style="width:15px;height:15px;vertical-align:-3px" class="svi ') + ' 작성 완료했어요</div>' : km.mine === '저장' ? '<div class="st" style="color:#a16207">작성 중 · 다 쓰면 「작성 완료」를 눌러 주세요</div>' : '<div class="st no">아직 작성하지 않았어요</div>';
-    }
+    var btn = [];
     if (link && (it.type === '링크' || !A)) btn.push('<a class="btn sm' + (it.type === '링크' && !A && !myDone(it) ? ' pri' : '') + '" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + (myL ? '우리 매장 바로가기' : '바로 이동') + '</a>');
     if (!A && it.type === '링크') btn.push(myDone(it) ? '<button class="btn sm" data-mark="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-mark="' + esc(it.id) + '" data-v="1">' + ico('check') + '다 했어요</button>');
     if (!A && it.type === '양식') btn.push('<button class="btn sm ' + (myDone(it) ? '' : 'pri') + '" data-fill="' + esc(it.id) + '">' + ico('form') + (myDone(it) ? '제출 내용 고치기' : '작성하기') + '</button>');
@@ -1449,7 +1441,7 @@
     [/매출\s*대시보드/, '매장 매출과 목표 대비 진행을 볼 때'],
     [/상권/, '우리 매장 주변 상권 소식(새 매장·행사·공사 등)을 확인할 때'],
     [/동업계/, '같은 상권 다른 브랜드의 매출 흐름과 비교할 때'],
-    [/관리지표/, '매달 관리지표를 쓸 때. 허브 「매출·실적 › 관리지표」에서도 지역장이 올린 이번 달 파일의 우리 매장 칸을 숫자를 보면서 바로 쓸 수 있습니다.'],
+    [/관리지표/, '매달 관리지표를 쓸 때. 이번 달 파일 바로가기와 마감일은 「일정·취합 › 정기 업무」의 「월 관리지표」 카드에서 봅니다.'],
     [/경신/, '매장 최고 매출을 넘긴 날·달을 확인하거나 남길 때'],
     [/POS|차액/, '입점처 POS 매출과 우리 매출이 다른 금액을 매달 맞춰 적을 때'],
     [/인시|예상\s*마감/, '이번 달 쓸 수 있는 근무 시간과 예상 마감 매출을 확인할 때'],
@@ -1471,7 +1463,7 @@
   /* 도구별 사용법 (12/18-5) — 지역장이 「안내 고치기」로 적은 글이 있으면 그 글이 먼저 보입니다. 이름이 맞는 첫 줄을 씁니다. */
   var TOOL_GUIDE = [
     [/매출\s*대시보드/, '■ 언제 쓰나요\n우리 매장 매출이 목표 대비 어디쯤인지, 왜 오르거나 내렸는지 볼 때\n■ 이렇게 씁니다\n1. 카드를 누르면 허브 안에서 바로 열립니다. 암호를 따로 넣지 않습니다.\n2. 위쪽 탭을 결과 → 원인 → 매장 → 상품 → 할 일 순서로 봅니다.\n3. 「할 일」 탭에 우리 매장이 먼저 챙길 상품이 정리돼 있습니다.\n■ 주의\n숫자는 지역장이 자료를 마지막으로 갱신한 날까지 기준입니다.'],
-    [/관리지표/, '■ 언제 쓰나요\n매달 관리지표를 쓸 때\n■ 이렇게 씁니다\n1. 허브 「매출·실적 › 관리지표」 화면에서 쓰는 것이 가장 편합니다. 이번 달 파일의 우리 매장 탭이 시트 모양 그대로 열립니다.\n2. 인원현황 같은 노란 칸과 영업시간처럼 바뀐 내용을 눌러서 고칩니다. 계산식 칸은 저절로 계산되어 고칠 수 없습니다.\n3. 중간에는 「저장하기」, 다 쓰면 「작성 완료」를 누릅니다.\n4. 마감일은 일정의 「[관리지표] ○월 관리지표 작성」에서 확인합니다.\n■ 주의\n이 카드로 원본 시트를 열면 다른 매장 탭도 보입니다. 우리 매장 탭만 고쳐 주세요.'],
+    [/관리지표/, '■ 언제 쓰나요\n매달 관리지표를 쓸 때\n■ 이렇게 씁니다\n1. 「일정·취합 › 정기 업무」의 「월 관리지표」 카드에서 이번 달 파일 바로가기와 마감일을 확인합니다.\n2. 파일의 우리 매장 탭에서 인원현황 같은 노란 칸과 영업시간처럼 바뀐 내용을 고칩니다. 계산식 칸은 고치지 않습니다.\n■ 주의\n파일을 열면 다른 매장 탭도 보입니다. 우리 매장 탭만 고쳐 주세요.'],
     [/경신/, '■ 언제 쓰나요\n일 최고매출이나 월 최고매출을 넘긴 날, 그 기록을 남길 때\n■ 이렇게 씁니다\n1. 「매출경신 요약 작성」 탭의 맨 위 표(■ ○月 일 매출 경신매장)에 한 줄을 적습니다.\n2. 칸 순서: 지역 · 매장명 · 매장 오픈일 · 리뉴얼 · 기존날짜 · 기존 일 최고매출 · 경신날짜 · 경신금액 · 인원\n3. 「예시」 줄과 같은 모양으로 적습니다. 날짜는 2026-12-18, 금액은 쉼표를 넣어 씁니다.\n4. 자세한 내용은 「매출경신 세부내용 작성」 탭에 같은 칸 순서로 적습니다.\n■ 주의\n기존 최고매출이 지난번 경신 기록과 같은 금액인지 한 번 더 확인하고 적어 주세요.'],
     [/POS|차액/, '■ 언제 쓰나요\n매달 말, 입점처(롯데·이마트 등) POS 매출과 우리 ABC 매출이 다를 때\n■ 이렇게 씁니다\n1. 시트 아래쪽 탭 중 우리 매장 이름 탭을 엽니다.\n2. 이번 달 줄에 ABC 금액과 입점처 금액을 적고 차이를 확인합니다.\n3. 차이가 있으면 옆 칸에 [사유]와 [반영]을 나눠 적습니다. 예: [사유] 환불 미처리 1건 / [반영] 다음 달 1일 환불 완료\n4. 증빙이 필요하면 「증빙 필요시 사진첨부」 칸에 사진을 넣습니다.\n■ 주의\n차이가 0원이어도 금액은 적어 둡니다. 해를 넘기는 건은 적기 전에 지역장에게 먼저 알려 주세요.'],
     [/인시|예상\s*마감/, '■ 언제 쓰나요\n이번 달 쓸 수 있는 근무 시간(허용인시)과 예상 마감 매출을 확인할 때\n■ 이렇게 씁니다\n1. 「전체 매장 현황」에서 우리 매장 줄의 목표와 잔여인시를 봅니다.\n2. 「🏬 내 매장 확인」에서 우리 매장을 고릅니다.\n3. 「📤 매출 파일 올리기」로 우리 매장 「일자별 매출현황(금액)」 엑셀을 올립니다. 몰입점은 「재고통합 매출」도 파일이나 직접 입력으로 넣습니다.\n4. 예상 진도율, 예상 마감금액, 85% 기준 대비 과부족이 바로 나옵니다.\n■ 주의\n올린 파일은 이 기기 안에서만 계산되고 밖으로 보내지지 않습니다. 인원수 칸을 바꾸면 잔여인시가 다시 계산됩니다.'],
@@ -1773,322 +1765,8 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, old); else old();
   }
 
-  /* ---------- 관리지표 (매출·실적 안) ---------- */
+  /* 「N월」 표시 (도구 진행 현황) */
   function kpiMon(ym) { return ym ? (+String(ym).slice(5, 7)) + '월' : ''; }
-  function salesBarHtml() {
-    var h = st.home, k = h && h.kpi, A = isAdmin();
-    if (!k) return A ? '<span class="sbt">' + ico('file') + '이번 달 관리지표가 아직 없습니다.</span><button class="btn sm" data-act="go" data-to="kpi">관리지표 올리기</button>' : '';
-    var done = !A && k.mine === '완료';
-    return '<span class="sbt">' + ico('file') + '<b>' + kpiMon(k.ym) + ' 관리지표</b>' + (k.due ? '<span class="mut">마감 ' + md(k.due) + '</span>' : '') +
-      (!A ? (done ? '<span class="stt ok">작성 완료</span>' : k.mine === '저장' ? '<span class="stt w">작성 중</span>' : '<span class="stt r">아직 안 씀</span>') : '') + '</span>' +
-      '<button class="btn sm' + (done ? '' : ' pri') + '" data-act="go" data-to="kpi">' + (A ? '작성 현황·내려받기' : done ? '다시 보기' : '작성하기') + '</button>';
-  }
-  function salesBarPaint() { var sb = $('#salesBar'); if (!sb) return; var x = salesBarHtml(); sb.innerHTML = x; sb.hidden = !x; bindActs(sb); salesFit(); }
-  function drawKpi() {
-    $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>매출·실적<span>›</span>관리지표</div><h1>관리지표' + phs(isAdmin() ? '그 달 관리지표 파일을 올리면 매장이 자기 탭의 작성 칸만 채우고, 다 모이면 엑셀로 받습니다.' : '지역장이 올린 이번 달 관리지표에서 우리 매장 작성 칸을 채웁니다.') + '</h1></div>' +
-      '<div class="pha"><button class="btn" data-act="go" data-to="sales">' + ico('chart') + '매출 대시보드</button></div></div><div id="kpiBody"><section class="card"><p class="muted">불러오는 중…</p></section></div>';
-    bindActs($('#page'));
-    api('kpiGet').then(function (r) { st.kpi = r; if (st.page === 'kpi') kpiPaint(); });
-  }
-  function kpiUpForm(r) {
-    return '<section class="card" id="kpiUp"><h2>' + ico('plus') + (r && !r.none ? '새 달 관리지표 올리기' : '이번 달 관리지표 올리기') + '</h2>' +
-      '<p class="sm mut" style="margin-top:0">매장 이름으로 된 탭이 있는 파일이면 됩니다. 구글 시트 주소를 넣거나 엑셀 파일을 고르세요. 올리면 지난 파일 대신 이 파일이 매장에 보입니다.</p>' +
-      '<label class="fld">구글 시트 주소<input id="kUrl" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/..."></label>' +
-      '<label class="fld">또는 엑셀 파일 <span class="mut">(.xlsx)</span><input id="kFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>' +
-      '<div class="row2"><label class="fld">매장 작성 마감일 <span class="req">*</span><input id="kDue" type="date" required></label>' +
-      '<label class="fld">매장 작성 칸 <span class="mut">(비우면 자동)</span><input id="kCells" placeholder="예) A36, H36, O36" value="' + esc(r && r.cells ? r.cells.join(', ') : '') + '"></label></div>' +
-      '<p class="khelp">' + ico('calev') + '<span>올리면 매장 일정에 <b>「[관리지표] N월 관리지표 작성」</b>이 이 마감일로 저절로 등록됩니다. 마감일은 올린 뒤에도 바꿀 수 있습니다.</span></p>' +
-      '<p class="sm mut" style="margin:-2px 0 10px">자동으로 찾을 때는 「■ 제목」이 나란히 있는 마지막 줄의 바로 아래 칸(분석·개선 방안 칸)을 매장 작성 칸으로 잡습니다.</p>' +
-      '<p class="err" id="kErr"></p><div class="ia"><button class="btn pri" id="kGo">' + ico('send') + '올리기</button></div></section>';
-  }
-  function kpiBindUp() {
-    var g = $('#kGo'); if (!g) return;
-    g.onclick = function () {
-      var url = $('#kUrl').value.trim(), f = $('#kFile').files[0], err = function (m) { $('#kErr').textContent = m; };
-      var body = { cells: $('#kCells').value, due: $('#kDue').value };
-      if (!url && !f) return err('구글 시트 주소를 넣거나 엑셀 파일을 골라 주세요.');
-      if (!body.due) { $('#kDue').focus(); return err('매장 작성 마감일을 골라 주세요. 이 날짜로 일정이 등록됩니다.'); }
-      if (f && f.size > 20 * 1048576) return err('파일은 20MB까지 올릴 수 있습니다.');
-      g.disabled = true; g.textContent = '올리는 중…'; err('');
-      var p = f ? b64(f).then(function (d) { body.name = f.name; body.data = d; return api('kpiUpload', body); }) : (body.url = url, api('kpiSet', body));
-      p.then(function (r) {
-        g.disabled = false; g.innerHTML = ico('send') + '올리기';
-        if (!r.ok) { if (r.code !== 'AUTH') err(oldServer(r)); return; }
-        st.home.kpi = { title: r.title, ym: r.ym, due: r.due || body.due || '' };
-        toast(kpiMon(r.ym) + ' 관리지표를 올리고, 매장 일정에 마감 ' + md(r.due || body.due) + '로 등록했습니다.');
-        reload();
-        if (r.miss && r.miss.length) alert('탭을 찾지 못한 매장이 있습니다. 탭 이름을 매장 이름과 같게 해 주세요.\n' + r.miss.join('\n'));
-        drawKpi();
-      }, function () { g.disabled = false; g.innerHTML = ico('send') + '올리기'; err('파일을 읽지 못했습니다.'); });
-    };
-  }
-  function kpiPaint() {
-    var r = st.kpi, A = isAdmin(), box = $('#kpiBody'); if (!box) return;
-    if (!r || !r.ok) { box.innerHTML = '<section class="card"><p class="err">' + esc(r ? oldServer(r) : '불러오지 못했습니다.') + '</p></section>'; return; }
-    if (r.none) { box.innerHTML = A ? kpiUpForm(null) : '<section class="card"><p class="empty">이번 달 관리지표가 아직 올라오지 않았습니다.<br>올라오면 여기와 홈에서 알려 드립니다.</p></section>'; kpiBindUp(); return; }
-    var head = '<div class="kph"><b>' + esc(r.title) + '</b><span class="mut sm">' + kpiMon(r.ym) + (r.due ? ' · 마감 ' + md(r.due) : '') + (r.at ? ' · ' + esc(r.at) + ' 올림' : '') + '</span></div>';
-    if (A) {
-      var rows = r.rows || [], dn = rows.filter(function (x) { return x.st === '완료'; }), sv = rows.filter(function (x) { return x.st === '저장'; }), no = rows.filter(function (x) { return !x.st; });
-      box.innerHTML = '<section class="card">' + head +
-        '<div class="sum"><div class="t-g">작성 완료<b>' + dn.length + '곳</b></div><div class="t-y">작성 중<b>' + sv.length + '곳</b></div><div class="t-r">아직 안 씀<b>' + no.length + '곳</b></div></div>' +
-        '<div class="ia" style="margin:4px 0 12px"><a class="btn pri" href="' + esc(safeUrl(r.xlsx)) + '" target="_blank" rel="noopener noreferrer">' + ico('down') + '엑셀로 받기</a><a class="btn" href="' + esc(safeUrl(r.url)) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '시트 열기</a>' +
-        '<button class="btn" id="kMiss"' + (no.length + sv.length ? '' : ' disabled') + '>' + ico('copy') + '안 끝낸 매장 복사</button><button class="btn" id="kNew">' + ico('plus') + '새 파일 올리기</button></div>' +
-        '<div class="kdueb">' + ico('calev') + '<span>매장 일정 <b>「[관리지표] ' + kpiMon(r.ym) + ' 관리지표 작성」</b> · 마감 <b id="kDueT">' + (r.due ? md(r.due) : '없음') + '</b></span><button type="button" class="btn sm" id="kDueB">' + ico('edit') + '마감일 바꾸기</button>' +
-          '<span class="kduef" id="kDueF" hidden><input type="date" class="inp" id="kDueIn" value="' + esc(r.due || '') + '"><button type="button" class="btn sm pri" id="kDueS">저장</button><button type="button" class="btn sm" id="kDueC">취소</button></span></div>' +
-        '<p class="sm mut" style="margin:0 0 8px">매장 작성 칸: ' + esc((r.cells || []).join(', ')) + ' · 엑셀로 받기는 지역장 구글 계정으로 열립니다.</p>' +
-        '<div class="tblw"><table class="tbl"><thead><tr><th>매장</th><th>상태</th><th>저장 시각</th></tr></thead><tbody>' + rows.map(function (x) {
-          return '<tr><td style="white-space:nowrap">' + esc(x.store) + '</td><td>' + (x.st === '완료' ? '<span class="stt ok">작성 완료</span>' : x.st === '저장' ? '<span class="stt w">작성 중</span>' : '<span class="stt r">아직 안 씀</span>') + '</td><td class="mut">' + esc(x.at || '') + '</td></tr>';
-        }).join('') + '</tbody></table></div></section>' +
-        '<section class="card" id="kPvW"><h2>' + ico('search') + '매장 화면 미리보기</h2><p class="sm mut" style="margin-top:0">매장을 고르면 그 매장이 관리지표 화면에서 보는 모습(숫자 표와 작성 칸)을 그대로 봅니다. 여기서는 저장되지 않습니다.</p>' +
-        '<div class="kpv"><select class="inp" id="kPvSel"><option value="">매장 고르기</option>' + rows.map(function (x) { return '<option value="' + esc(x.store) + '">' + esc(x.store) + '</option>'; }).join('') + '</select></div><div id="kPvBox"></div></section>' +
-        '<div id="kUpW" hidden>' + kpiUpForm(r) + '</div>';
-      $('#kMiss').onclick = function () { var L = no.concat(sv); copyText('[' + kpiMon(r.ym) + ' 관리지표] 아직 안 끝낸 매장 (' + L.length + '곳)\n' + L.map(function (x) { return x.store + (x.st ? ' (작성 중)' : ''); }).join('\n'), '안 끝낸 매장 목록을 복사했습니다.'); };
-      $('#kPvSel').onchange = function () {
-        var as = this.value, pb = $('#kPvBox'); if (!as) { pb.innerHTML = ''; return; }
-        pb.innerHTML = '<p class="muted">' + esc(as) + ' 화면을 불러오는 중…</p>';
-        api('kpiGet', { as: as }).then(function (x) {
-          if ($('#kPvSel').value !== as) return;
-          if (!x.ok) { if (x.code !== 'AUTH') pb.innerHTML = '<p class="err">' + esc(oldServer(x)) + '</p>'; return; }
-          if (!x.preview) { pb.innerHTML = '<p class="err">서버를 새 버전으로 배포한 뒤에 볼 수 있습니다.</p>'; return; }
-          if (x.sheet && x.sheet.v && x.sheet.v.length) { pb.innerHTML = '<div class="kpvin">' + kpiSheetHtml(x, true) + '</div>'; kpiSheetBind(x, pb, true); return; }
-          pb.innerHTML = '<div class="kpvin">' + kpiStoreHtml(x, true) + '</div>'; kpiStoreBind(x, pb, true);
-        });
-      };
-      $('#kDueB').onclick = function () { $('#kDueF').hidden = false; this.hidden = true; $('#kDueIn').focus(); };
-      $('#kDueC').onclick = function () { $('#kDueF').hidden = true; $('#kDueB').hidden = false; };
-      $('#kDueS').onclick = function () {
-        var d = $('#kDueIn').value, b = this; if (!d) { $('#kDueIn').focus(); return; }
-        b.disabled = true;
-        api('kpiDue', { due: d }).then(function (x) {
-          b.disabled = false;
-          if (!x.ok) { if (x.code !== 'AUTH') toast(oldServer(x)); return; }
-          r.due = x.due; if (st.home.kpi) st.home.kpi.due = x.due;
-          toast('마감일을 ' + md(x.due) + '로 바꾸고 매장 일정도 고쳤습니다.'); reload();
-        });
-      };
-      $('#kNew').onclick = function () { var w = $('#kUpW'); w.hidden = !w.hidden; if (!w.hidden) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-      kpiBindUp(); return;
-    }
-    if (r.sheet && r.sheet.v && r.sheet.v.length) { box.innerHTML = '<section class="card kst">' + kpiSheetHtml(r, false) + '</section>'; kpiSheetBind(r, box, false); return; }
-    box.innerHTML = '<section class="card kst">' + kpiStoreHtml(r, false) + '</section>';
-    kpiStoreBind(r, box, false);
-  }
-  /* ---------- 관리지표: 시트 모양 그대로 보고 칸을 바로 고치기 ---------- */
-  function kpiSheetHtml(r, pv) {
-    var head = (pv ? '<div class="kpvb">' + ico('search') + '<span><b>' + esc(r.preview) + '</b> 매장에서 보이는 화면입니다. 미리보기라 여기서는 저장되지 않습니다.</span></div>' : '') + kpiHead(r);
-    if (r.noTab) return head + '<p class="empty">' + (pv ? '관리지표 파일에 「' + esc(r.preview) + '」 탭이 없습니다. 탭 이름을 매장 이름과 같게 해 주세요.' : '관리지표 파일에 우리 매장 탭이 없습니다. 지역장에게 알려 주세요.') + '</p>';
-    var me = r.mine;
-    var stt = me && me.st === '완료' ? '<span class="stt ok">작성 완료 · ' + esc(me.at) + '</span>' : me ? '<span class="stt w">작성 중 · ' + esc(me.at) + ' 저장</span>' : '<span class="stt r">아직 안 씀</span>';
-    var jump = (r.fields || []).map(function (f) { return '<button type="button" class="kj" data-kj="' + esc(f.cell) + '">' + esc(f.label) + '</button>'; }).join('');
-    return head +
-      '<div class="kstt">' + stt + (r.due ? '<span class="kdue">' + ico('clock') + '마감 <b>' + md(r.due) + '</b></span>' : '') + '</div>' +
-      '<div class="ksh">' +
-        '<div class="ktb">' +
-          '<div class="ktg">' + (pv ? '' : '<span class="kdc" id="kDirty">고친 칸 없음</span><button type="button" class="btn sm" id="kUndo" disabled>' + ico('undo') + '고친 것 되돌리기</button>') + '</div>' +
-          '<div class="ktg kzm" role="group" aria-label="표 크기"><button type="button" class="btn sm" data-kz="-" aria-label="작게">−</button><span class="kzv" id="kZv">100%</span><button type="button" class="btn sm" data-kz="+" aria-label="크게">+</button><button type="button" class="btn sm" data-kz="fit">폭 맞추기</button><button type="button" class="btn sm" id="kFull">' + ico('expand') + '<span>크게 보기</span></button></div>' +
-          (pv ? '' : '<div class="ktg ksv"><button type="button" class="btn ksave">' + ico('check') + '저장하기</button><button type="button" class="btn pri kdone">' + ico('send') + (me && me.st === '완료' ? '다시 완료' : '작성 완료') + '</button></div>') +
-        '</div>' +
-        (jump ? '<div class="kjw"><span class="mut sm">분석 칸 바로 가기</span>' + jump + '</div>' : '') +
-        '<div class="kbar"><span class="kaddr" id="kAddr">—</span><div class="kbm"><span class="klab" id="kLab">표에서 고칠 칸을 누르세요.</span><textarea class="kin" id="kIn" rows="1" maxlength="3000" placeholder="칸을 누르면 여기서 고칠 수 있습니다" readonly></textarea><span class="khint" id="kHint"></span></div></div>' +
-        '<div class="kss" tabindex="0" aria-label="관리지표 시트"><table class="kxs"></table></div>' +
-        '<div class="klg"><span><i class="kle e"></i>흰 칸·색 칸: 눌러서 고치기</span><span><i class="kle f"></i>' + ico('lock') + '계산식 칸: 자동 계산(고칠 수 없음)</span><span><i class="kle d"></i>고친 칸(저장 전)</span><span><i class="kle a"></i>분석 칸</span></div>' +
-        (pv ? '<p class="sm mut" style="margin:6px 0 0">미리보기에서는 칸을 고치거나 저장할 수 없습니다.</p>' : '<p class="err kerr"></p>') +
-      '</div>';
-  }
-  function kpiSheetBind(r, root, pv) {
-    var S = r.sheet, nr = S.v.length, nc = nr ? S.v[0].length : 0, tbl = root.querySelector('.kxs'), ss = root.querySelector('.kss');
-    var inp = root.querySelector('#kIn'), dirty = {}, sel = null, fld = {};
-    (r.fields || []).forEach(function (f) { fld[f.cell] = f.label; });
-    var anc = [], span = {};
-    for (var i = 0; i < nr; i++) { anc.push([]); for (var j = 0; j < nc; j++) anc[i].push([i, j]); }
-    (S.m || []).forEach(function (m) {
-      span[m[0] + ',' + m[1]] = [Math.min(m[2], nr - m[0]), Math.min(m[3], nc - m[1])];
-      for (var a = m[0]; a < Math.min(nr, m[0] + m[2]); a++) for (var b = m[1]; b < Math.min(nc, m[1] + m[3]); b++) anc[a][b] = [m[0], m[1]];
-    });
-    var A1 = function (y, x) { return colA(x) + (y + 1); };
-    var isF = function (y, x) { return S.f && S.f[y] && S.f[y][x]; };
-    var orig = function (y, x) { return S.v[y][x]; };
-    var cur = function (y, x) { var a = A1(y, x); return dirty.hasOwnProperty(a) ? dirty[a] : orig(y, x); };
-    var multi = function (y, x) { var sp = span[y + ',' + x]; return !!fld[A1(y, x)] || (sp && sp[0] > 1); };
-    var z = st.kpiZoom || (window.innerWidth < 700 ? 0.85 : 1);
-    var tdOf = function (y, x) { return tbl.querySelector('td[data-r="' + y + '"][data-c="' + x + '"]'); };
-    var paint = function () {
-      var cols = '<colgroup><col style="width:34px">' + S.w.map(function (w) { return '<col style="width:' + Math.round(Math.max(w, 18) * z) + 'px">'; }).join('') + '</colgroup>';
-      var hd = '<thead><tr><th class="kc0"></th>' + S.w.map(function (w, x) { return '<th>' + colA(x) + '</th>'; }).join('') + '</tr></thead>';
-      var body = '';
-      for (var y = 0; y < nr; y++) {
-        body += '<tr style="height:' + Math.round(Math.max((S.h && S.h[y]) || 21, 18) * z) + 'px"><th class="krh">' + (y + 1) + '</th>';
-        for (var x = 0; x < nc; x++) {
-          var an = anc[y][x]; if (an[0] !== y || an[1] !== x) continue;
-          var sp = span[y + ',' + x], a = A1(y, x), bg = S.bg && S.bg[y][x], fc = S.fc && S.fc[y][x], fs = S.fs && S.fs[y][x];
-          var cls = [isF(y, x) ? 'kf' : 'ke']; if (fld[a]) cls.push('kfld'); if (dirty.hasOwnProperty(a)) cls.push('kd');
-          if (S.ha && S.ha[y][x] === 'c') cls.push('kac'); else if (S.ha && S.ha[y][x] === 'r') cls.push('kar');
-          if (S.b && S.b[y][x]) cls.push('kb');
-          var sty = (bg && !/^#ffffff$/i.test(bg) ? 'background:' + bg + ';' : '') + (fc && !/^#000000$/i.test(fc) ? 'color:' + fc + ';' : '') + 'font-size:' + (Math.round((fs || 10) * 4 / 3 * z * 10) / 10) + 'px';
-          body += '<td data-r="' + y + '" data-c="' + x + '"' + (sp ? (sp[0] > 1 ? ' rowspan="' + sp[0] + '"' : '') + (sp[1] > 1 ? ' colspan="' + sp[1] + '"' : '') : '') + ' class="' + cls.join(' ') + '" style="' + sty + '">' + esc(cur(y, x)) + '</td>';
-        }
-        body += '</tr>';
-      }
-      tbl.innerHTML = cols + hd + '<tbody>' + body + '</tbody>';
-      var zv = root.querySelector('#kZv'); if (zv) zv.textContent = Math.round(z * 100) + '%';
-      if (sel) { var t = tdOf(sel[0], sel[1]); if (t) t.classList.add('ksel'); }
-    };
-    var labelOf = function (y, x) {
-      if (fld[A1(y, x)]) return fld[A1(y, x)];
-      var num = function (v) { return /^[\s\d,.%()+\-원명개건]*$/.test(v); }, L = '', T = '';
-      for (var c = x - 1; c >= 0 && !L; c--) { var v = orig(anc[y][c][0], anc[y][c][1]); if (v && !num(v)) L = v; }
-      for (var q = y - 1; q >= 0 && !T; q--) { var w = orig(anc[q][x][0], anc[q][x][1]); if (w && !num(w)) T = w; }
-      var cut = function (s) { s = String(s).replace(/\s+/g, ' ').replace(/^■\s*/, '').trim(); return s.length > 18 ? s.slice(0, 18) + '…' : s; };
-      return [L && cut(L), T && T !== L && cut(T)].filter(Boolean).join(' · ') || '';
-    };
-    var count = function () {
-      var n = Object.keys(dirty).length, d = root.querySelector('#kDirty'), u = root.querySelector('#kUndo');
-      if (d) { d.textContent = n ? '고친 칸 ' + n + '개 · 저장 전' : '고친 칸 없음'; d.classList.toggle('on', n > 0); }
-      if (u) u.disabled = !n;
-      st.kpiDirty = n;
-    };
-    var grow = function () { inp.rows = 1; var lines = inp.value.split('\n').length; inp.rows = Math.min(sel && multi(sel[0], sel[1]) ? 8 : 3, Math.max(lines, sel && multi(sel[0], sel[1]) ? 3 : 1)); };
-    var show = function (y, x, focus) {
-      var an = anc[y][x]; y = an[0]; x = an[1];
-      var old = tbl.querySelector('td.ksel'); if (old) old.classList.remove('ksel');
-      sel = [y, x]; var td = tdOf(y, x); if (td) td.classList.add('ksel');
-      var sp = span[y + ',' + x], a = A1(y, x), f = isF(y, x), ro = pv || f;
-      root.querySelector('#kAddr').textContent = sp ? a + ':' + A1(y + sp[0] - 1, x + sp[1] - 1) : a;
-      root.querySelector('#kLab').textContent = labelOf(y, x) || (f ? '계산식 칸' : '빈 칸');
-      inp.value = cur(y, x); inp.readOnly = ro; inp.classList.toggle('ro', ro); grow();
-      root.querySelector('#kHint').innerHTML = pv ? '미리보기라 고칠 수 없습니다.' : f ? ico('lock') + '계산식 칸입니다. 다른 칸을 고치고 저장하면 시트에서 다시 계산됩니다.' : multi(y, x) ? 'Enter 줄바꿈 · Tab 다음 칸 · Esc 되돌리기' : 'Enter 아래 칸 · Tab 오른쪽 칸 · Esc 되돌리기';
-      if (td) {
-        var br = ss.getBoundingClientRect(), cr = td.getBoundingClientRect(), hh = 30, rh = 34;
-        if (cr.top < br.top + hh) ss.scrollTop += cr.top - br.top - hh - 8; else if (cr.bottom > br.bottom) ss.scrollTop += cr.bottom - br.bottom + 8;
-        if (cr.left < br.left + rh) ss.scrollLeft += cr.left - br.left - rh - 8; else if (cr.right > br.right) ss.scrollLeft += Math.min(cr.right - br.right + 8, cr.left - br.left - rh - 8);
-      }
-      if (focus && !ro) { inp.focus(); if (focus === 'all') inp.select(); }
-    };
-    var setVal = function (v) {
-      if (!sel || pv || isF(sel[0], sel[1])) return;
-      var a = A1(sel[0], sel[1]), td = tdOf(sel[0], sel[1]);
-      if (v === orig(sel[0], sel[1])) delete dirty[a]; else dirty[a] = v;
-      if (td) { td.textContent = v; td.classList.toggle('kd', dirty.hasOwnProperty(a)); td.title = dirty.hasOwnProperty(a) ? '원래 값: ' + (orig(sel[0], sel[1]) || '(빈 칸)') : ''; }
-      count();
-    };
-    var move = function (dy, dx, skip) {
-      if (!sel) return show(0, 0, true);
-      var sp = span[sel[0] + ',' + sel[1]] || [1, 1], y = sel[0], x = sel[1];
-      for (var k = 0; k < nr * nc; k++) {
-        if (dy > 0) y = y + (k ? 1 : sp[0]); else if (dy < 0) y--; else if (dx > 0) x = x + (k ? 1 : sp[1]); else x--;
-        if (y < 0 || x < 0 || y >= nr || x >= nc) return;
-        var an = anc[y][x]; if (an[0] === sel[0] && an[1] === sel[1]) continue;
-        if (!skip || !isF(an[0], an[1])) return show(an[0], an[1], skip ? 'all' : false);
-      }
-    };
-    paint(); count();
-    tbl.addEventListener('click', function (e) { var td = e.target.closest('td[data-r]'); if (td) show(+td.dataset.r, +td.dataset.c, 'all'); });
-    tbl.addEventListener('dblclick', function (e) { var td = e.target.closest('td[data-r]'); if (td) { show(+td.dataset.r, +td.dataset.c, true); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (x) { /* */ } } });
-    ss.addEventListener('keydown', function (e) {
-      if (e.target !== ss || !sel) return;
-      var K = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] }[e.key];
-      if (K) { e.preventDefault(); move(K[0], K[1], false); return; }
-      if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); show(sel[0], sel[1], true); return; }
-      if (!pv && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !isF(sel[0], sel[1])) { e.preventDefault(); show(sel[0], sel[1], true); inp.value = e.key; setVal(inp.value); grow(); }
-    });
-    inp.addEventListener('input', function () { setVal(inp.value); grow(); });
-    inp.addEventListener('keydown', function (e) {
-      if (!sel) return;
-      if (e.key === 'Escape') { e.preventDefault(); inp.value = orig(sel[0], sel[1]); setVal(inp.value); grow(); ss.focus(); return; }
-      if (e.key === 'Tab') { e.preventDefault(); move(0, e.shiftKey ? -1 : 1, true); return; }
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !multi(sel[0], sel[1])) { e.preventDefault(); move(1, 0, true); }
-    });
-    root.querySelectorAll('[data-kj]').forEach(function (b) { b.onclick = function () { var p = b.dataset.kj.match(/^([A-Z]+)(\d+)$/); if (!p) return; var x = 0; for (var q = 0; q < p[1].length; q++) x = x * 26 + p[1].charCodeAt(q) - 64; if (+p[2] - 1 < nr && x - 1 < nc) show(+p[2] - 1, x - 1, true); }; });
-    root.querySelectorAll('[data-kz]').forEach(function (b) {
-      b.onclick = function () {
-        var k = b.dataset.kz;
-        if (k === 'fit') { var tw = S.w.reduce(function (s, w) { return s + Math.max(w, 18); }, 0); z = (ss.clientWidth - 40) / (tw || 1); }
-        else z = z + (k === '+' ? 0.1 : -0.1);
-        z = Math.max(0.5, Math.min(1.8, Math.round(z * 100) / 100)); st.kpiZoom = z; paint();
-      };
-    });
-    var fb = root.querySelector('#kFull'), box = root.querySelector('.ksh');
-    if (fb) fb.onclick = function () { var on = !box.classList.contains('kfull'); box.classList.toggle('kfull', on); document.body.classList.toggle('kfullon', on); fb.querySelector('span').textContent = on ? '작게 보기' : '크게 보기'; };
-    if (pv) return;
-    var ub = root.querySelector('#kUndo');
-    if (ub) ub.onclick = function () { if (!confirm('저장하지 않은 고친 칸 ' + Object.keys(dirty).length + '개를 원래대로 되돌릴까요?')) return; dirty = {}; paint(); count(); if (sel) show(sel[0], sel[1], false); };
-    var send = function (done, b) {
-      var cells = {}, vals = {}, keys = Object.keys(dirty);
-      keys.forEach(function (a) { cells[a] = dirty[a]; if (fld[a] !== undefined) vals[a] = dirty[a]; });
-      if (!done && !keys.length) { toast('고친 칸이 없습니다.'); return; }
-      var er = root.querySelector('.kerr'); er.textContent = '';
-      b.disabled = true; var bt = b.innerHTML; b.textContent = '저장하는 중…';
-      api('kpiSave', { cells: cells, vals: vals, done: done }).then(function (x) {
-        b.disabled = false; b.innerHTML = bt;
-        if (!x.ok) { if (x.code !== 'AUTH') er.textContent = oldServer(x); return; }
-        if (!Array.isArray(x.skip) && keys.some(function (a) { return fld[a] === undefined; })) { er.textContent = '서버가 아직 예전 버전이라 분석 칸만 저장됐습니다. 지역장에게 서버 새 버전 배포를 알려 주세요.'; return; }
-        if (x.skip && x.skip.length) alert('계산식 칸이라 저장하지 않은 칸이 있습니다: ' + x.skip.join(', '));
-        st.kpiDirty = 0;
-        r.mine = { st: x.st, at: x.at }; if (st.home.kpi) st.home.kpi.mine = x.st;
-        toast(x.st === '완료' ? '작성 완료로 냈습니다. 지역장이 바로 확인합니다.' : '저장했습니다. 다 쓰면 「작성 완료」를 눌러 주세요.');
-        drawChrome();
-        api('kpiGet').then(function (n) { if (n.ok && !n.none) st.kpi = n; else keys.forEach(function (a) { var p = a1p(a); if (p) S.v[p[0]][p[1]] = dirty[a]; }); if (st.page === 'kpi') kpiPaint(); });
-      });
-    };
-    var a1p = function (a) { var m = String(a).match(/^([A-Z]+)(\d+)$/); if (!m) return null; var x = 0; for (var q = 0; q < m[1].length; q++) x = x * 26 + m[1].charCodeAt(q) - 64; return [+m[2] - 1, x - 1]; };
-    root.querySelector('.ksave').onclick = function () { send(false, this); };
-    root.querySelector('.kdone').onclick = function () { if (Object.keys(dirty).length || confirm('고친 칸 없이 작성 완료로 낼까요?')) send(true, this); };
-  }
-  window.addEventListener('beforeunload', function (e) { if (st.page === 'kpi' && st.kpiDirty) { e.preventDefault(); e.returnValue = ''; } });
-  function kpiHead(r) { return '<div class="kph"><b>' + esc(r.title) + '</b><span class="mut sm">' + kpiMon(r.ym) + (r.due ? ' · 마감 ' + md(r.due) : '') + (r.at ? ' · ' + esc(r.at) + ' 올림' : '') + '</span></div>'; }
-  function kpiStoreHtml(r, pv) {
-    var head = (pv ? '<div class="kpvb">' + ico('search') + '<span><b>' + esc(r.preview) + '</b> 매장에서 보이는 화면입니다. 미리보기라 여기서는 저장되지 않습니다.</span></div>' : '') + kpiHead(r);
-    if (r.noTab) return head + '<p class="empty">' + (pv ? '관리지표 파일에 「' + esc(r.preview) + '」 탭이 없습니다. 탭 이름을 매장 이름과 같게 해 주세요.' : '관리지표 파일에 우리 매장 탭이 없습니다. 지역장에게 알려 주세요.') + '</p>';
-    var me = r.mine, cellSet = {}, dis = pv ? ' disabled' : '';
-    (r.fields || []).forEach(function (f) { cellSet[f.cell] = 1; });
-    var stt = me && me.st === '완료' ? '<span class="stt ok">작성 완료 · ' + esc(me.at) + '</span>' : me ? '<span class="stt w">작성 중 · ' + esc(me.at) + ' 저장</span>' : '<span class="stt r">아직 안 씀</span>';
-    var maxC = 0; (r.grid || []).forEach(function (row) { row.forEach(function (v, c) { if (v && c + 1 > maxC) maxC = c + 1; }); });
-    var grid = (r.grid || []).map(function (row, ri) {
-      if (!row.some(function (v) { return v; }) && !row.some(function (v, c) { return cellSet[colA(c) + (ri + 1)]; })) return '';
-      return '<tr>' + row.slice(0, Math.max(maxC, 1)).map(function (v, c) { var a = colA(c) + (ri + 1); return '<td' + (cellSet[a] ? ' class="kfc" data-a="' + a + '" title="눌러서 이 칸 쓰기"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>';
-    }).join('');
-    return head + '<div class="kstt">' + stt + '</div>' +
-      '<div class="kwrap"><div class="kgw"><div class="kgh"><b>' + ico('file') + (pv ? '이 매장' : '우리 매장') + ' 관리지표 숫자</b><span class="mut sm">노란 칸이 적는 칸입니다. 표는 옆으로 밀어 볼 수 있습니다.</span><button type="button" class="link sm kgt">표 접기</button></div>' +
-      '<div class="kscroll"><table class="tbl kgrid"><tbody>' + grid + '</tbody></table></div></div>' +
-      '<div class="kform"><div class="kgh"><b>' + ico('edit') + '작성 칸</b><span class="mut sm">칸을 누르면 왼쪽 표에서 그 자리를 보여 줍니다.</span></div>' +
-      (r.fields || []).map(function (f) { return '<label class="fld">' + esc(f.label) + ' <span class="mut sm">(' + esc(f.cell) + ')</span><textarea class="kta" rows="6" data-kc="' + esc(f.cell) + '" maxlength="3000"' + (pv ? ' readonly' : '') + '>' + esc(f.val) + '</textarea></label>'; }).join('') +
-      '<p class="err kerr"></p><div class="ia"><button class="btn ksave"' + dis + '>' + ico('check') + '저장하기</button><button class="btn pri kdone"' + dis + '>' + ico('send') + (me && me.st === '완료' ? '고친 내용으로 다시 완료' : '작성 완료') + '</button></div>' +
-      (pv ? '<p class="sm mut">미리보기에서는 저장·완료 버튼이 눌리지 않습니다.</p>' : '') + '</div></div>';
-  }
-  function kpiStoreBind(r, root, pv) {
-    var sc = root.querySelector('.kscroll'), tg = root.querySelector('.kgt');
-    if (tg && sc) tg.onclick = function () { sc.hidden = !sc.hidden; tg.textContent = sc.hidden ? '표 펼치기' : '표 접기'; };
-    var cellOf = function (a) { var c = null; root.querySelectorAll('.kgrid td[data-a]').forEach(function (td) { if (td.dataset.a === a) c = td; }); return c; };
-    root.querySelectorAll('[data-kc]').forEach(function (t) {
-      t.addEventListener('focus', function () {
-        root.querySelectorAll('.kgrid td.kon').forEach(function (x) { x.classList.remove('kon'); });
-        var c = cellOf(t.dataset.kc); if (!c || !sc || sc.hidden) return;
-        c.classList.add('kon');
-        var br = sc.getBoundingClientRect(), cr = c.getBoundingClientRect();
-        sc.scrollTop += cr.top - br.top - sc.clientHeight / 3; sc.scrollLeft += cr.left - br.left - 24;
-      });
-      t.addEventListener('input', function () { var c = cellOf(t.dataset.kc); if (c) c.textContent = t.value; });
-    });
-    root.querySelectorAll('.kgrid td[data-a]').forEach(function (td) { td.onclick = function () { root.querySelectorAll('[data-kc]').forEach(function (t) { if (t.dataset.kc === td.dataset.a) t.focus(); }); }; });
-    if (pv) return;
-    var me = r.mine;
-    var send = function (done, b) {
-      var vals = {}; root.querySelectorAll('[data-kc]').forEach(function (t) { vals[t.dataset.kc] = t.value; });
-      b.disabled = true;
-      api('kpiSave', { vals: vals, done: done }).then(function (x) {
-        b.disabled = false;
-        if (!x.ok) { if (x.code !== 'AUTH') root.querySelector('.kerr').textContent = oldServer(x); return; }
-        r.mine = { st: x.st, at: x.at }; if (st.home.kpi) st.home.kpi.mine = x.st;
-        (r.fields || []).forEach(function (f) { f.val = vals[f.cell]; });
-        toast(x.st === '완료' ? '작성 완료로 냈습니다. 지역장이 바로 확인합니다.' : '저장했습니다. 다 쓰면 「작성 완료」를 눌러 주세요.');
-        kpiPaint(); drawChrome();
-      });
-    };
-    root.querySelector('.ksave').onclick = function () { send(false, this); };
-    root.querySelector('.kdone').onclick = function () { send(true, this); };
-  }
-  function colA(c) { var x = ''; c++; while (c > 0) { var m = (c - 1) % 26; x = String.fromCharCode(65 + m) + x; c = Math.floor((c - 1) / 26); } return x; }
-
   /* ---------- 도구 진행 현황 (평가표·인테리어 AS·재고요청) ---------- */
   var TOOL_KEYS = { home: ['as', 'eval', 'rehire', 'stock'], hr: ['eval', 'rehire'], stock: ['stock'], ops: ['as'] };
   function toolCardHtml(p) {
@@ -2137,11 +1815,6 @@
       '<a class="btn" href="' + esc(safeUrl(t.url)) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '도구 열기</a><button class="btn pri" data-close>닫기</button>');
   }
 
-  function homeBanners() {
-    var h = st.home, A = isAdmin(), out = '';
-    if (!A && h.kpi && h.kpi.mine !== '완료') out += '<div class="hb-alert y">' + ico('file') + '<b>' + kpiMon(h.kpi.ym) + ' 관리지표</b><span>' + (h.kpi.mine === '저장' ? '작성 중입니다. 다 쓰면 「작성 완료」를 눌러 주세요.' : '우리 매장 작성 칸을 채워 주세요.') + (h.kpi.due ? ' 마감 ' + md(h.kpi.due) : '') + '</span><button class="btn sm" data-act="go" data-to="kpi">작성하기</button></div>';
-    return out;
-  }
 
   /* 새로 만들기·수정 (지역장) */
   function editItem(it) {
