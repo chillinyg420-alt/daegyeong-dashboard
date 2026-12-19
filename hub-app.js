@@ -940,6 +940,20 @@
   }
   function oldServer(r) { return r.err === '알 수 없는 요청입니다.' ? '서버를 새 버전으로 배포한 뒤에 쓸 수 있습니다.' : r.err; }
 
+  /* 단톡방(구글챗) 알림 체크: 매장에 보이는 항목만. 새로 올릴 때·나만 보기였던 항목을 공개할 때 기본 켜짐 */
+  function chatBoxHtml(px, on) {
+    return '<div class="fld rpbox" id="' + px + 'ChatW"><label class="chk" style="margin:0"><input type="checkbox" id="' + px + 'Chat"' + (on ? ' checked' : '') + '> 단톡방에 알림 보내기</label>' +
+      '<p class="sm mut" style="margin:4px 0 0">구글챗 단톡방에 제목·짧은 요약·링크를 보냅니다. 보내지 않으려면 체크를 끄세요.</p></div>';
+  }
+  function chatBoxSync(px) { var pub = $('#' + px + 'Pub'); $('#' + px + 'ChatW').hidden = !pub.checked; pub.addEventListener('change', function () { $('#' + px + 'ChatW').hidden = !pub.checked; }); }
+  function chatToast(sent, r, base) {
+    if (!sent) return toast(base);
+    if (r.chat === 'sent') return toast(base + ' 단톡방에도 알렸습니다.');
+    if (r.chat === 'nohook') return toast(base + ' 단톡방 연결(IFTTT 키)이 아직 설정되지 않아 알림은 보내지 않았습니다.');
+    if (r.chat === 'fail') return toast(base + ' 단톡방 알림은 보내지 못했습니다.');
+    toast(base + ' 단톡방 알림은 서버를 새 버전으로 배포한 뒤부터 보내집니다.');
+  }
+
   function editNotice(n) {
     var h = st.home, isNew = !n, stores = h.stores || [];
     n = n || { title: '', body: '', link: '', important: false, target: '전체', targets: [], pub: true };
@@ -957,12 +971,13 @@
       '<span class="mut sm nhint">큰 사진은 올릴 때 자동으로 줄여서 빨리 열립니다. 매장은 허브에 로그인해야만 볼 수 있습니다.</span></div>' +
       '<label class="chk"><input type="checkbox" id="nImp"' + (n.important ? ' checked' : '') + '> 중요 공지 (맨 위에 고정)</label>' +
       '<label class="chk"><input type="checkbox" id="nPub"' + (n.pub !== false ? ' checked' : '') + '> 매장에 보이기 (끄면 지역장만 봅니다)</label>' +
+      chatBoxHtml('n', isNew || n.pub === false) +
       '<p class="err" id="nErr"></p>';
     openDlg(isNew ? '새 공지' : '공지 수정', body, '<button class="btn" data-close>취소</button><button class="btn pri" id="nSave">' + ico('check') + (isNew ? '올리기' : '저장하기') + '</button>');
     var B = $('#dlgB');
     var cnt = function () { var k = 0; B.querySelectorAll('[data-nst]').forEach(function (b) { if (b.checked) k++; }); $('#nCnt').textContent = '(' + k + ' / ' + stores.length + '곳)'; };
     B.querySelectorAll('input[name="ntm"]').forEach(function (r) { r.onchange = function () { $('#nPickW').hidden = B.querySelector('input[name="ntm"]:checked').value !== 'pick'; }; });
-    B.querySelectorAll('[data-nst]').forEach(function (b) { b.onchange = cnt; }); cnt();
+    B.querySelectorAll('[data-nst]').forEach(function (b) { b.onchange = cnt; }); cnt(); chatBoxSync('n');
     var files = (n.files || []).map(function (x) { return { id: x.id, name: x.name, mime: x.mime, size: x.size }; }), busy = 0;
     var drawFiles = function () {
       $('#nFiles').innerHTML = files.map(function (x, i) {
@@ -997,12 +1012,13 @@
       if (busy) return err('파일을 올리는 중입니다. 끝난 뒤 다시 눌러 주세요.');
       if (files.some(function (x) { return x.err; })) return err('올리지 못한 파일이 있습니다. 「빼기」를 누른 뒤 저장해 주세요.');
       var payload = { title: title, body: $('#nBody').value, link: link, important: $('#nImp').checked, pub: $('#nPub').checked, targets: mode === 'pick' && targets.length < stores.length ? targets : [], files: files.map(function (x) { return { id: x.id }; }) };
+      payload.chat = payload.pub && $('#nChat').checked;
       if (!isNew) payload.id = n.id;
       var b = $('#nSave'); b.disabled = true; b.textContent = '저장 중…'; err('');
       api('noticeSave', { notice: payload }).then(function (r) {
         b.disabled = false; b.innerHTML = ico('check') + (isNew ? '올리기' : '저장하기');
         if (!r.ok) { if (r.code !== 'AUTH') err(oldServer(r)); return; }
-        closeDlg(); toast(isNew ? '공지를 올렸습니다.' : '저장했습니다.');
+        closeDlg(); chatToast(payload.chat, r, isNew ? '공지를 올렸습니다.' : '저장했습니다.');
         st.nOpen = true; st.nItem = r.id; reload();
       });
     };
@@ -2065,6 +2081,7 @@
       '<div class="fld rpbox"><label class="chk" style="margin:0"><input type="checkbox" id="eRep"' + (it.rep && it.rep.on ? ' checked' : '') + '> 매달 하는 업무</label><p class="sm mut" style="margin:4px 0 6px">켜 두면 다음 달에 「매달 반복」에서 마감일만 넣고 바로 다시 올립니다. 대상 매장·질문·링크는 그대로 씁니다.</p>' +
       '<label class="sm" id="eRepDayW">보통 마감: 매달 <input type="number" class="inp" id="eRepDay" min="1" max="31" style="width:70px;display:inline-block" value="' + esc(it.rep && it.rep.d ? it.rep.d : '') + '"> 일 <span class="mut">(비우면 그때 정함)</span></label></div>' +
       '<label class="chk"><input type="checkbox" id="ePub"' + (it.pub !== false ? ' checked' : '') + '> 매장에 보이기 (끄면 지역장만 봅니다)</label>' +
+      chatBoxHtml('e', isNew || it.pub === false) +
       '<p class="err" id="eErr"></p>';
     openDlg(isNew ? '새 일정·취합' : '일정·취합 수정', body, '<button class="btn" data-close>취소</button><button class="btn pri" id="eSave">' + ico('check') + (isNew ? '등록하기' : '저장하기') + '</button>');
     var B = $('#dlgB');
@@ -2151,7 +2168,7 @@
     $('#ePerOnly').onchange = function () { var ck = perChecked(); if ($('#ePerOnly').checked && ck.length) perTargets(ck); };
     var syncRep = function () { $('#eRepDayW').hidden = !$('#eRep').checked; };
     $('#eRep').onchange = function () { if ($('#eRep').checked && !$('#eRepDay').value && $('#eDue').value) $('#eRepDay').value = +$('#eDue').value.slice(8, 10); syncRep(); };
-    drawQs(); syncType(); syncStores(); syncTm(); syncRep(); drawPer();
+    drawQs(); syncType(); syncStores(); syncTm(); syncRep(); drawPer(); chatBoxSync('e');
 
     $('#eSave').onclick = function () {
       var err = function (m) { $('#eErr').textContent = m; };
@@ -2182,12 +2199,13 @@
         if (!form.length) return err('질문을 하나 이상 만들어 주세요.');
       }
       var payload = { type: type, title: title, body: $('#eBody').value, start: start, due: due, link: link, form: form, targets: tmode === 'pick' && targets.length < stores.length ? targets : [], open: tmode === 'open', pub: $('#ePub').checked, per: pm, repeat: { on: $('#eRep').checked, day: +$('#eRepDay').value || 0 } };
+      payload.chat = payload.pub && $('#eChat').checked;
       if (!isNew) payload.id = it.id;
       var b = $('#eSave'); b.disabled = true; b.textContent = '저장 중…'; err('');
       api('itemSave', { item: payload }).then(function (r) {
         b.disabled = false; b.innerHTML = ico('check') + (isNew ? '등록하기' : '저장하기');
         if (!r.ok) { if (r.code !== 'AUTH') err(r.err); return; }
-        closeDlg(); toast(isNew ? '등록했습니다.' : '저장했습니다.');
+        closeDlg(); chatToast(payload.chat, r, isNew ? '등록했습니다.' : '저장했습니다.');
         if (isNew) { st.tab = 'all'; st.kind = 'all'; if (st.page !== 'sched') st.page = 'sched'; }
         reload().then(function () { if (isNew) focusItem(r.id); });
       });
