@@ -1100,9 +1100,10 @@
     var nOn = rows.filter(function (r) { return r.on; }).length, nSoon = rows.length - nOn;
     var list = rows.length ? '<ul class="pml">' + rows.map(function (r) {
       var it = r.it, kind = /^스팟/.test(it.body || '') ? '스팟' : '정규';
-      var st0 = r.on ? (r.left === 0 ? '오늘 종료' : r.left + '일 남음') : (r.left === 1 ? '내일 시작' : r.left + '일 뒤 시작');
+      /* 프로모션은 마감이 아닌 행사 기간: 빨강·노랑·연두(마감 색)와 「남음」은 쓰지 않고 파랑(진행 중)·회색(시작 전)만 */
+      var st0 = r.on ? (r.left === 0 ? '오늘 종료' : r.left === 1 ? '내일 종료' : md(r.e0).replace(/\(.\)$/, '') + ' 종료 · ' + r.left + '일 뒤') : (r.left === 1 ? '내일 시작' : r.left + '일 뒤 시작');
       return '<li class="' + (r.on ? 'on' : 'soon') + '"><span class="prk' + (kind === '스팟' ? ' s' : '') + '">' + kind + '</span><b>' + esc(it.title.replace(PROMO_RE, '')) + '</b>' +
-        '<span class="pmd">' + md(r.s0) + ' ~ ' + md(r.e0) + '</span><span class="pms ' + (r.on ? (r.left <= 2 ? 'r' : 'b') : 'y') + '">' + st0 + '</span>' +
+        '<span class="pmd">' + md(r.s0) + ' ~ ' + md(r.e0) + '</span><span class="pms ' + (r.on ? (r.left <= 2 ? 'b end' : 'b') : 'g') + '">' + st0 + '</span>' +
         (A ? '<span class="pma"><button class="link" data-edit="' + esc(it.id) + '">수정</button><button class="link warn" data-del="' + esc(it.id) + '">삭제</button></span>' : '') + '</li>';
     }).join('') + '</ul>' : '<p class="empty">진행 중이거나 2주 안에 시작하는 프로모션이 없습니다.' + (A ? ' 「불러오기」로 최신 파일을 읽어 오세요.' : '') + '</p>';
     return '<section class="card pmc ptop"><h2>' + ico('tag') + '프로모션 <span class="mut sm" style="font-weight:600">진행 중 ' + nOn + '건 · 2주 안 시작 ' + nSoon + '건</span>' +
