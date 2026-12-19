@@ -1166,3 +1166,38 @@ body.kfullon{overflow:hidden}
 .tgb .tgs i{flex:0 0 auto;width:19px;height:19px;border-radius:50%;background:var(--acc);color:#fff;font-style:normal;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
 .tgb .tgs em{font-style:normal;color:var(--ink);min-width:0}
 .tgb .tgw{background:#fff7dc;border:1px solid #f1dc9a;border-radius:8px;padding:6px 9px;color:#5a4300}
+
+/* 12/19 정기 업무: 일정·취합 「정기 업무 | 이번 달 일정·취합」 전환 + 정기 업무 카드 */
+.sxw{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#e9edf5;border-radius:16px;padding:5px;margin:0 0 14px}
+.sxw button{display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:none;border-radius:12px;padding:11px 10px;font-size:15px;font-weight:800;color:var(--sub);cursor:pointer;min-height:46px}
+.sxw button .svi{width:18px;height:18px}
+.sxw button em{font-style:normal;font-size:12.5px;font-weight:800;background:#fff;color:var(--sub);border-radius:999px;padding:1px 8px}
+.sxw button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.sxw button.on em{background:var(--hub);color:#fff}
+.sxw .sxh{font-size:12px;font-weight:800;color:#c62828;background:#fde8e8;border-radius:999px;padding:1px 8px}
+.tag.rg{background:#e3f6f7;color:#0e6f78}
+.bd-when{background:#e8eefc;color:#2348a3}
+.rghint{margin:0 0 12px;font-size:13px;color:var(--sub)}
+.rggrp{margin:0 0 18px}
+.rgh{display:flex;align-items:baseline;gap:6px;margin:0 0 8px;font-size:16px;font-weight:800;color:var(--ink)}.rgh span{font-size:13px;color:var(--mut);font-weight:700}
+.item.rg{gap:8px}
+.item.rg h3{font-size:17px}
+.rgdue{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:10px;padding:8px 10px}
+.rgdl{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:var(--sub)}.rgdl .svi{width:14px;height:14px}
+.rgdv{margin-left:auto;font-size:16px;font-weight:800;color:var(--ink)}.rgdv.none{font-size:14px;color:var(--mut)}
+.rgnote{margin:0;font-size:13px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.rgflow summary{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:13px;font-weight:800;color:var(--acc);padding:4px 0;list-style:none}
+.rgflow summary::-webkit-details-marker{display:none}
+.rgflow summary .svi{width:15px;height:15px}.rgflow summary .mut{font-weight:700}
+.rgflow[open] summary{margin-bottom:4px}
+.rghow{margin:0 0 6px;font-size:13px;color:var(--sub)}.rghow b{color:var(--ink);margin-right:6px}
+.rgflow ol{margin:0;padding-left:20px;font-size:13px;color:var(--tx);line-height:1.55}.rgflow li+li{margin-top:3px}
+.item.rg .ia{gap:8px}
+.item.rg .rgo{flex:1;min-height:42px}
+.item.rg .ia .btn{min-height:42px}
+.btn.rgo.off{background:#f1f4f9;border-color:#e6eaf2;color:var(--mut);cursor:default;box-shadow:none;font-size:13px}
+.item.flash{outline:3px solid #7aa2ff;outline-offset:2px;transition:outline-color 1.5s}
+.rgdrow{display:flex;gap:8px;align-items:center;margin-top:4px}.rgdrow input{flex:1}
+@media(max-width:700px){.sxw button{font-size:14px;padding:10px 6px;gap:5px}.sxw button .svi{display:none}}
+.bd-tg{background:#fff4cc;color:#7a5200}
+.rgtg{margin:0;font-size:12.5px;color:var(--sub);background:#fffaeb;border:1px solid #f4e3a6;border-radius:8px;padding:6px 9px;word-break:keep-all}.rgtg b{color:#7a5200;margin-right:6px}
