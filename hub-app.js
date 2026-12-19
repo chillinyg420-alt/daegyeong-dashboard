@@ -551,7 +551,8 @@
     /* 1) 급한 알림 쌓기: 가장 급한 것이 맨 위 */
     var urgent = A ? s.over.concat(s.soon.filter(isColl)) : s.urgent;
     var rDue = regDueList();
-    var dk = function (x) { var n = x.kind === 'reg' ? regD(x.r) : x.dday; return n === null || n === undefined ? 9999 : n; };
+    /* 급한 순서: 오늘 마감(D-DAY) → 내일 → 모레 … 마감이 남은 것 먼저, 그다음 이미 지난 것(어제 지난 것 → 오래 지난 것), 날짜 없는 것 맨 뒤 */
+    var dk = function (x) { var n = x.kind === 'reg' ? regD(x.r) : x.dday; return n === null || n === undefined ? 9999 : n >= 0 ? n : 1000 - n; };
     var byD = function (L) { return L.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return dk(a[0]) - dk(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; }); };
     urgent = byD(urgent.concat(rDue.filter(regHot).map(function (r) { return { kind: 'reg', r: r }; })));
     var arow0 = function (it) {
