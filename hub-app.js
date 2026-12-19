@@ -596,7 +596,7 @@
     });
     todo = byD(todo.concat(rDue.filter(function (r) { var n = regD(r); return n >= -7 && n <= 7; }).map(function (r) { return { kind: 'reg', r: r }; }))).slice(0, 8);
     var todoHtml = todo.length ? '<ul class="todo">' + todo.map(function (it) {
-      if (it.kind === 'reg') return '<li class="' + uc(urgCls(regD(it.r))).trim() + '" data-rgfocus="' + esc(it.r.id) + '">' + regTag() + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="tr">' + (safeUrl(it.r.link) && !A ? '바로가기 ›' : '보기 ›') + '</span></li>';
+      if (it.kind === 'reg') return '<li class="' + uc(urgCls(regD(it.r))).trim() + '" data-rgfocus="' + esc(it.r.id) + '">' + regTag(it.r) + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="tr">' + (regGo(it.r) ? '바로가기 ›' : '보기 ›') + '</span></li>';
       var right = isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : it.done + '/' + it.total + '곳') : (it.type === '양식' ? '작성하기 ›' : '바로 이동 ›')) : '일정';
       return '<li class="' + uc(tagOf(it)[0]).trim() + '" data-item="' + esc(it.id) + '">' + ctag(it) + '<div><div class="tt">' + esc(it.title) + '</div><div class="ts">' + ddTxt(it) + ' · ' + period(it) + '</div></div><span class="tr">' + right + '</span></li>';
     }).join('') + '</ul>' : '<p class="empty">이번 주에 챙길 업무가 없습니다.</p>';
@@ -633,7 +633,7 @@
     });
     up = byD(up.concat(rDue.filter(function (r) { return r.due >= h.today && r.due <= end; }).map(function (r) { return { kind: 'reg', r: r }; }))).slice(0, 12);
     var carHtml = up.length ? '<div class="car"><button class="cn pv" data-car="-1" aria-label="이전">‹</button><div class="track" id="carT">' + up.map(function (it) {
-      if (it.kind === 'reg') { var rr = it.r; return '<div class="cc rgc ' + urgCls(regD(rr)) + '" data-rgfocus="' + esc(rr.id) + '"><div style="display:flex;gap:6px;align-items:center">' + regTag() + '<span style="margin-left:auto">' + regDd(rr) + '</span></div><div class="cd">마감 ' + md(rr.due) + '</div><h4>' + esc(rr.title) + '</h4><div class="cs">' + esc(rr.note || '정기 업무') + '</div></div>'; }
+      if (it.kind === 'reg') { var rr = it.r; return '<div class="cc rgc ' + urgCls(regD(rr)) + '" data-rgfocus="' + esc(rr.id) + '"><div style="display:flex;gap:6px;align-items:center">' + regTag(rr) + '<span style="margin-left:auto">' + regDd(rr) + '</span></div><div class="cd">마감 ' + md(rr.due) + '</div><h4>' + esc(rr.title) + '</h4><div class="cs">' + esc(rr.note || (regIsHq(rr) ? '본사 보고' : '정기 업무')) + '</div></div>'; }
       var t = tagOf(it);
       return '<div class="cc ' + t[0] + '" data-item="' + esc(it.id) + '"><div style="display:flex;gap:6px;align-items:center">' + ctag(it) + '<span style="margin-left:auto">' + ddTxt(it) + '</span></div>' +
         '<div class="cd">' + period(it) + '</div><h4>' + esc(it.title) + '</h4><div class="cs">' + (isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : '제출 ' + it.done + '/' + it.total + '곳') : (isOpen(it) ? '해당 매장만 제출' : '미제출')) : (it.body ? esc(it.body.slice(0, 40)) : '일정')) + '</div></div>';
@@ -1074,7 +1074,7 @@
     fitIb(P);
     P.querySelectorAll('[data-goto]').forEach(function (b) { b.onclick = function () { go(b.dataset.goto); }; });
     P.querySelectorAll('[data-item]').forEach(function (b) { b.onclick = function () { focusItem(b.dataset.item); }; });
-    P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && safeUrl(rr.link) && !isAdmin()) window.open(rr.link, '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
+    P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
     P.querySelectorAll('[data-res]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); results(b.dataset.res); }; });
     P.querySelectorAll('[data-do]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); doItem(b.dataset.do); }; });
     P.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editItem(find(b.dataset.edit)); }; });
@@ -1173,9 +1173,14 @@
    * 지역장: 연필로 고치기, 「진행 순서」(업무 플로우) 펼쳐 보기. 매장: 바로가기·마감일만.
    * 마감일이 있는 것은 홈 급한 알림·오늘의 업무·다가오는 일정에도 「정기」 표시로 나옴. */
   var REG_WHEN = ['월초', '월말', '변동'];
+  /* 본사 보고: 지역장이 본사에 내는 반복 업무. 서버가 지역장에게만 보냄. 정기 업무 칸 맨 위 묶음, 홈·캘린더엔 「본사」 표시.
+   * 반복이 「매주 월」이면 마감일이 늘 다가오는 월요일(서버가 계산). */
+  var REG_HQ = '본사', REG_WEEKLY = '매주 월';
+  function regIsHq(r) { return !!r && r.when === REG_HQ; }
+  function regGo(r) { var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
   function schedSx() { var v = st.sx || ls('dg_sx'); return v === 'reg' ? 'reg' : 'items'; }
   function regList() { return Array.isArray(st.home.reg) ? st.home.reg : null; }
-  function regTag() { return '<span class="tag rg">정기</span>'; }
+  function regTag(r) { return regIsHq(r) ? '<span class="tag rg hq">본사</span>' : '<span class="tag rg">정기</span>'; }
   function regD(r) { return r.due && r.dday !== null && r.dday !== undefined ? r.dday : null; }
   function regDd(r) { var n = regD(r); return n === null ? '<b class="dd g">마감 미정</b>' : '<b class="dd ' + urgCls(n) + '">' + dLabel(n) + '</b>'; }
   function regHot(r) { var n = regD(r); return n !== null && n <= 2; }
@@ -1190,12 +1195,13 @@
   function regFlowSteps(f) { return String(f || '').split(/\s*(?:\n|>)\s*/).map(function (x) { return x.trim(); }).filter(Boolean); }
   function regCard(r) {
     var A = isAdmin(), link = safeUrl(r.link), n = regD(r), steps = A ? regFlowSteps(r.flow) : [];
-    var tg = A && r.target && r.target !== '전체' ? (r.targets || []).length : 0;
-    var due = n === null ? '<span class="rgdv none">마감 미정</span>' : '<span class="rgdv">' + md(r.due) + '</span>';
+    var hq = regIsHq(r), wk = hq && r.rep === REG_WEEKLY;
+    var tg = A && !hq && r.target && r.target !== '전체' ? (r.targets || []).length : 0;
+    var due = n === null ? '<span class="rgdv none">마감 미정</span>' : '<span class="rgdv">' + md(r.due) + (wk ? ' (월)' : '') + '</span>';
     return '<article class="item rg' + uc(urgCls(n)) + (regHot(r) ? ' hot' : '') + '" id="rg-' + esc(r.id) + '">' +
-      '<div class="ih"><span class="badge bd-when">' + esc(r.when) + '</span>' + (A && r.pub === false ? '<span class="badge bd-off">비공개</span>' : '') + (tg ? '<span class="badge bd-tg">' + tg + '곳만</span>' : '') + '<span class="ihd">' + regDd(r) + '</span></div>' +
+      '<div class="ih">' + (hq ? '<span class="badge bd-hq">본사 보고</span>' + (wk ? '<span class="badge bd-wk">매주 월요일</span>' : '') : '<span class="badge bd-when">' + esc(r.when) + '</span>' + (A && r.pub === false ? '<span class="badge bd-off">비공개</span>' : '')) + (tg ? '<span class="badge bd-tg">' + tg + '곳만</span>' : '') + '<span class="ihd">' + regDd(r) + '</span></div>' +
       '<h3>' + esc(r.title) + '</h3>' +
-      '<div class="rgdue"><span class="rgdl">' + ico('clock') + '이번 달 마감</span>' + due + '</div>' +
+      '<div class="rgdue"><span class="rgdl">' + ico('clock') + (wk ? '이번 주 마감' : '이번 달 마감') + '</span>' + due + '</div>' +
       (r.note ? '<p class="rgnote">' + esc(r.note) + '</p>' : '') +
       (tg ? '<p class="rgtg"><b>대상 ' + tg + '곳</b>' + esc((r.targets || []).join(', ')) + '</p>' : '') +
       (A && (steps.length || r.how) ? '<details class="rgflow"><summary>' + ico('flow') + '진행 순서' + (steps.length ? ' <span class="mut">' + steps.length + '단계</span>' : '') + '</summary>' +
@@ -1212,7 +1218,10 @@
     else {
       var byDue = function (a, b) { var x = regD(a), y = regD(b); return (x === null ? 9999 : x) - (y === null ? 9999 : y); };
       var withDue = R.filter(function (r) { return regD(r) !== null; }).length;
+      var hqG = R.filter(regIsHq);
+      if (hqG.length) hqG = hqG.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return byDue(a[0], b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
       body = '<p class="rghint">' + (A ? '시기별로 모았어요. 시트 주소나 마감일이 바뀌면 카드의 <b>고치기</b>를 눌러 바꿔 주세요. 마감일은 지나고 7일 뒤 저절로 「마감 미정」으로 돌아가요.' : '매달 챙길 정기 업무예요. <b>바로가기</b>로 작성 시트를 열어요.') + ' 마감일이 잡힌 업무 <b>' + withDue + '건</b>은 홈에도 보여요.</p>' +
+        (hqG.length ? '<section class="rggrp rghq"><h2 class="rgh">본사 보고 <span>' + hqG.length + '건</span><em class="rgonly">' + ico('lock') + '지역장님만 보여요</em></h2><div class="items">' + hqG.map(regCard).join('') + '</div></section>' : '') +
         REG_WHEN.map(function (w) {
           var g = R.filter(function (r) { return r.when === w; });
           if (!g.length) return '';
@@ -1237,15 +1246,18 @@
     var steps = regFlowSteps(r.flow);
     var body =
       '<label class="fld">업무 이름<input id="gTitle" maxlength="100" value="' + esc(r.title) + '" placeholder="예) 신상명세서"></label>' +
-      '<div class="fld">시기<div class="seg">' + REG_WHEN.map(function (w) { return '<label><input type="radio" name="gwhen" value="' + w + '"' + (r.when === w ? ' checked' : '') + '><span>' + w + '</span></label>'; }).join('') + '</div></div>' +
+      '<div class="fld">시기<div class="seg">' + REG_WHEN.concat([REG_HQ]).map(function (w) { return '<label><input type="radio" name="gwhen" value="' + w + '"' + (r.when === w ? ' checked' : '') + '><span>' + (w === REG_HQ ? '본사 보고' : w) + '</span></label>'; }).join('') + '</div>' +
+      '<p class="sm mut" id="gHqTip" style="margin:4px 0 0">본사 보고는 지역장님 화면에만 보이고 매장에는 보이지 않습니다.</p></div>' +
+      '<div class="fld" id="gRepW">마감 방식<div class="seg">' + [['', '날짜 직접 넣기'], [REG_WEEKLY, '매주 월요일 자동']].map(function (x) { return '<label><input type="radio" name="grep" value="' + x[0] + '"' + ((r.rep || '') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join('') + '</div>' +
+      '<p class="sm mut" style="margin:4px 0 0">매주 월요일 자동은 마감일이 늘 다가오는 월요일로 저절로 넘어갑니다.</p></div>' +
       '<label class="fld">바로가기 링크 <span class="mut">(작성 시트 주소)</span><input id="gLink" type="url" inputmode="url" placeholder="https://" value="' + esc(r.link) + '"></label>' +
       '<p class="sm mut" style="margin:-4px 0 8px">시트가 바뀌면 새 주소로 바꿔 넣으면 됩니다. 매장 「바로가기」가 바로 새 주소로 열립니다.</p>' +
-      '<div class="fld">이번 달 마감일 <span class="mut">(비우면 마감 미정)</span><div class="rgdrow"><input type="date" id="gDue" value="' + esc(r.setDue || '') + '"><button type="button" class="btn sm" id="gDueX">지우기</button></div>' +
+      '<div class="fld" id="gDueW">이번 달 마감일 <span class="mut">(비우면 마감 미정)</span><div class="rgdrow"><input type="date" id="gDue" value="' + esc(r.setDue || '') + '"><button type="button" class="btn sm" id="gDueX">지우기</button></div>' +
       '<p class="sm mut" style="margin:4px 0 0">마감일을 넣으면 홈 화면 마감 요약에도 나옵니다. 지나고 7일 뒤에는 저절로 「마감 미정」으로 돌아갑니다.</p></div>' +
       '<label class="fld">마감 비고 <span class="mut">(카드에 한 줄로 보임)</span><input id="gNote" maxlength="200" value="' + esc(r.note) + '" placeholder="예) 월 마감 후 즉시"></label>' +
-      '<div class="fld">대상 매장<div class="seg">' + [['all', '전체 매장'], ['pick', '매장 고르기']].map(function (x) { return '<label><input type="radio" name="gtm" value="' + x[0] + '"' + ((pick ? 'pick' : 'all') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join('') + '</div>' +
+      '<div class="fld" id="gTmW">대상 매장<div class="seg">' + [['all', '전체 매장'], ['pick', '매장 고르기']].map(function (x) { return '<label><input type="radio" name="gtm" value="' + x[0] + '"' + ((pick ? 'pick' : 'all') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join('') + '</div>' +
       '<div id="gPickW"><span class="mut sm" id="gCnt"></span><div class="stores">' + stores.map(function (s, i) { return '<label><input type="checkbox" data-gs="' + i + '"' + (sel.indexOf(s) >= 0 ? ' checked' : '') + '>' + esc(s) + '</label>'; }).join('') + '</div></div></div>' +
-      '<label class="chk"><input type="checkbox" id="gPub"' + (r.pub !== false ? ' checked' : '') + '> 매장에 보이기 (끄면 지역장만 봅니다)</label>' +
+      '<label class="chk" id="gPubW"><input type="checkbox" id="gPub"' + (r.pub !== false ? ' checked' : '') + '> 매장에 보이기 (끄면 지역장만 봅니다)</label>' +
       '<details class="perd"' + (isNew ? ' open' : '') + '><summary>지역장만 보는 내용 <span class="mut">작성 방식 · 진행 순서</span></summary>' +
       '<label class="fld">작성 방식<input id="gHow" maxlength="100" value="' + esc(r.how) + '" placeholder="예) 각 점 링크 수기 작성"></label>' +
       '<label class="fld">진행 순서 <span class="mut">(한 줄에 한 단계)</span><textarea id="gFlow" rows="5" maxlength="1500">' + esc(steps.join('\n')) + '</textarea></label></details>' +
@@ -1261,9 +1273,18 @@
     B.querySelectorAll('input[name="gtm"]').forEach(function (x) { x.onchange = syncTm; });
     B.querySelectorAll('[data-gs]').forEach(function (x) { x.onchange = syncTm; });
     syncTm();
+    var isHqSel = function () { var w = B.querySelector('input[name="gwhen"]:checked'); return !!w && w.value === REG_HQ; };
+    var isWkSel = function () { var x = B.querySelector('input[name="grep"]:checked'); return isHqSel() && !!x && x.value === REG_WEEKLY; };
+    var syncHq = function () {   // 본사 보고: 대상 매장·매장에 보이기 숨김, 마감 방식 보임 / 매주 월요일: 마감일 칸 숨김
+      var hq = isHqSel();
+      $('#gHqTip').hidden = !hq; $('#gRepW').hidden = !hq; $('#gTmW').hidden = hq; $('#gPubW').hidden = hq;
+      $('#gDueW').hidden = isWkSel();
+    };
+    B.querySelectorAll('input[name="gwhen"], input[name="grep"]').forEach(function (x) { x.addEventListener('change', syncHq); });
+    syncHq();
     $('#gDueX').onclick = function () { $('#gDue').value = ''; };
     $('#gSave').onclick = function () {
-      var pk = B.querySelector('input[name="gtm"]:checked').value === 'pick', tg = [];
+      var pk = !isHqSel() && B.querySelector('input[name="gtm"]:checked').value === 'pick', tg = [];
       B.querySelectorAll('[data-gs]:checked').forEach(function (c) { tg.push(stores[+c.dataset.gs]); });
       var link = $('#gLink').value.trim(), err = '';
       if (!$('#gTitle').value.trim()) err = '업무 이름을 적어 주세요.';
@@ -1271,8 +1292,8 @@
       else if (pk && !tg.length) err = '대상 매장을 골라 주세요.';
       if (err) { $('#gErr').textContent = err; return; }
       var w = B.querySelector('input[name="gwhen"]:checked');
-      var reg = { id: r.id || '', title: $('#gTitle').value, when: w ? w.value : '', link: link, due: $('#gDue').value, note: $('#gNote').value, how: $('#gHow').value, flow: $('#gFlow').value,
-        targets: pk && tg.length < stores.length ? tg : [], pub: $('#gPub').checked };
+      var reg = { id: r.id || '', title: $('#gTitle').value, when: w ? w.value : '', link: link, due: isWkSel() ? '' : $('#gDue').value, note: $('#gNote').value, how: $('#gHow').value, flow: $('#gFlow').value,
+        targets: pk && tg.length < stores.length ? tg : [], pub: isHqSel() ? false : $('#gPub').checked, rep: isWkSel() ? REG_WEEKLY : '' };
       var b = $('#gSave'); b.disabled = true; b.textContent = '저장 중…';
       api('regSave', { reg: reg }).then(function (m) {
         b.disabled = false; b.innerHTML = ico('check') + '저장';
@@ -1282,7 +1303,7 @@
     };
     var del = $('#gDel');
     if (del) del.onclick = function () {
-      if (!confirm('「' + r.title + '」 정기 업무를 지울까요? 지우면 매장 화면과 홈 요약에서도 사라집니다.')) return;
+      if (!confirm('「' + r.title + '」 ' + (regIsHq(r) ? '본사 보고 업무를 지울까요? 지우면 홈 요약과 캘린더에서도 사라집니다.' : '정기 업무를 지울까요? 지우면 매장 화면과 홈 요약에서도 사라집니다.'))) return;
       del.disabled = true;
       api('regDelete', { id: r.id }).then(function (m) {
         del.disabled = false;
@@ -1294,9 +1315,9 @@
   /* 홈 요약용: 마감일이 잡힌 정기 업무 */
   function regDueList() { return (regList() || []).filter(function (r) { return regD(r) !== null; }); }
   function regAlertRow(r) {
-    var n = regD(r), lv = urgCls(n) === 'y' ? 'y' : 'r', link = safeUrl(r.link);
-    return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + dLabel(n) + '</b><span>[정기] ' + esc(r.title) + ' · 마감 ' + md(r.due) + (r.note ? ' · ' + esc(r.note) : '') + '</span>' +
-      (link && !isAdmin() ? '<a class="btn sm warn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">바로가기</a>' : '<button class="btn sm warn" data-rgfocus="' + esc(r.id) + '">정기 업무 보기</button>') + '</div>';
+    var n = regD(r), lv = urgCls(n) === 'y' ? 'y' : 'r', link = regGo(r);
+    return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + dLabel(n) + '</b><span>[' + (regIsHq(r) ? '본사' : '정기') + '] ' + esc(r.title) + ' · 마감 ' + md(r.due) + (r.note ? ' · ' + esc(r.note) : '') + '</span>' +
+      (link ? '<a class="btn sm warn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">바로가기</a>' : '<button class="btn sm warn" data-rgfocus="' + esc(r.id) + '">정기 업무 보기</button>') + '</div>';
   }
 
   /* ---------- 일정·취합 캘린더 (흐름 · 달력 · 휴대폰 주간) ---------- */
