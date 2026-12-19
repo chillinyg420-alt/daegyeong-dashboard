@@ -551,7 +551,7 @@
 
     /* 1) 급한 알림 쌓기: 가장 급한 것이 맨 위 */
     var urgent = A ? s.over.concat(s.soon.filter(isColl)) : s.urgent;
-    var rDue = regDueList();
+    var rDue = regDueList().filter(function (r) { return !regIsHq(r); });   // 본사 보고는 「내 업무」 카드로 따로
     /* 급한 순서: 오늘 마감(D-DAY) → 내일 → 모레 … 마감이 남은 것 먼저, 그다음 이미 지난 것(어제 지난 것 → 오래 지난 것), 날짜 없는 것 맨 뒤 */
     var dk = function (x) { var n = x.kind === 'reg' ? regD(x.r) : x.dday; return n === null || n === undefined ? 9999 : n >= 0 ? n : 1000 - n; };
     var byD = function (L) { return L.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return dk(a[0]) - dk(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; }); };
@@ -654,7 +654,7 @@
       '<div class="hcols"><div class="hcol">' +
       '<section class="card"><h2>' + ico('list') + '오늘의 업무 ' + legend + '<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
       '<section class="card"><h2>' + ico('cal') + '다가오는 일정·취합 <span class="mut sm" style="font-weight:600">2주</span><button class="link" data-goto="sched">일정·취합 ›</button></h2>' + carHtml + '</section>' +
-      '</div><div class="hcol">' + myCardHtml() +
+      '</div><div class="hcol">' + hqCardHtml() + myCardHtml() +
       '<section class="card"><h2>' + ico('target') + (A ? '제출 달성률' : '내 완료율') + '</h2>' + gaugeCard + '<div class="hsep"></div>' + flowCard.replace('<h2>', '<h3 class="hsub">').replace('</h2>', '</h3>') + '</section>' +
       '</div></div>' +
       '<div class="grid">' + shiftCardHtml() + toolCardHtml('home') +
@@ -665,6 +665,23 @@
     $$('#page [data-car]').forEach(function (b) { b.onclick = function () { var t = $('#carT'); t.scrollBy({ left: +b.dataset.car * (t.clientWidth * 0.8), behavior: 'smooth' }); }; });
     bindPage(); bindNotices(); loadShiftCard(); loadToolCard(); myLoad().then(myCardPaint);
     $('#qFav').onclick = favDlg;
+    $$('#page [data-hqall]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); st.sx = 'mine'; ls('dg_sx', 'mine'); go('sched'); }; });
+  }
+  /* 홈 「내 업무」 카드 (지역장만): 본사 보고를 마감 순으로. 누르면 작성 시트가 바로 열림 */
+  function hqCardHtml() {
+    if (!isAdmin()) return '';
+    var R = regList(), M = R ? R.filter(regIsHq) : [];
+    if (!M.length) return '';
+    var key = function (r) { var n = regD(r); return n === null ? 9999 : n >= 0 ? n : 1000 - n; };
+    M = M.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return key(a[0]) - key(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+    var hot = M.filter(regHot).length;
+    return '<section class="card hqc"><h2>' + ico('send') + '내 업무 <span class="mut sm" style="font-weight:600">본사 보고 · 지역장님만</span>' + (hot ? '<span class="sxh">임박 ' + hot + '</span>' : '') + '<button class="link" data-hqall>전체 ›</button></h2>' +
+      '<ul class="todo">' + M.map(function (r) {
+        var n = regD(r), c = urgCls(n);
+        return '<li class="' + uc(c).trim() + '" data-rgfocus="' + esc(r.id) + '"><span class="tag ' + (c === 'g' ? '' : c) + '">' + (n === null ? '마감 미정' : esc(dLabel(n))) + '</span>' +
+          '<div><div class="tt">' + esc(r.title) + '</div><div class="ts">' + (r.due ? '마감 ' + md(r.due) + (r.rep === REG_WEEKLY ? ' · 매주 월요일' : '') : esc(r.note || '마감일 넣기 전')) + '</div></div>' +
+          '<span class="tr">' + (regGo(r) ? '바로가기 ›' : '보기 ›') + '</span></li>';
+      }).join('') + '</ul></section>';
   }
   function quickItems() {
     var h = st.home, A = isAdmin(), L = [];
