@@ -1186,3 +1186,23 @@ dialog.vbig{width:min(1100px,96vw);max-width:96vw}
 .pop .pi+.pi{margin-top:4px}
 .mym em.y{color:#8a5a00}.mym em.gn{color:#3b7a1c}
 .car .cc.r .cs,.car .cc.y .cs,.car .cc.gn .cs{color:var(--sub)}
+
+/* ===== 일정·취합 예시 사진·링크 미리보기 (매장이 바로 확인) ===== */
+[data-iph]:empty{display:none}
+.iphw{display:flex;flex-direction:column;gap:6px}
+.iphl{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--sub)}.iphl .svi{width:16px;height:16px;color:var(--acc)}
+.iphl b{color:var(--ink)}.iphl span{font-weight:600;color:var(--sub);margin-left:auto;font-size:12.5px}
+.iph{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:420px}
+.ipt{aspect-ratio:1;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f6f8fc;cursor:zoom-in;display:flex;align-items:center;justify-content:center}
+.ipt img{width:100%;height:100%;object-fit:cover;display:block}
+.ipt:hover{border-color:#9fb6ee}.ipt:focus-visible{outline:3px solid #b9cdfb;outline-offset:1px}
+.lkc{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fbfcfe;text-decoration:none;color:var(--tx);min-width:0}
+.lkc:hover{border-color:#b8c9ee;background:#f4f8ff}
+.lkc.main{border-color:#9fb6ee;background:#f2f6ff;box-shadow:0 0 0 3px rgba(47,95,208,.08)}
+.lki{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;background:#56607a}
+.lki .svi{width:20px;height:20px}
+.k-sh .lki{background:#188038}.k-fm .lki{background:#7248b9}.k-dc .lki{background:#1a73e8}.k-sl .lki{background:#c26401}.k-dr .lki{background:#0f7a6e}.k-nt .lki{background:#2f3437}.k-wb .lki{background:var(--acc)}
+.lkt{display:flex;flex-direction:column;min-width:0;flex:1}
+.lkt b{font-size:14.5px;font-weight:800;color:var(--ink)}
+.lkt small{font-size:12.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lkg{flex:none;color:var(--acc)}.lkg .svi{width:18px;height:18px}

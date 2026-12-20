@@ -242,7 +242,7 @@
     Promise.all([api('home'), api('dataKey')]).then(function (rs) {
       var h = rs[0], k = rs[1];
       if (!h.ok) { if (h.code !== 'AUTH') { show('#v-login'); step(1); alertBox(h.err); initGoogle(); } return; }
-      h.items = h.items || []; splitPromo(h); h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; st.me = st.me || { account: h.account, role: h.role };
+      h.items = h.items || []; splitPromo(h); h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; st.me = st.me || { account: h.account, role: h.role }; loadItemAtt();
       if (k.ok) {   // 매출 대시보드가 따로 로그인 없이 열리도록 이 기기에만 보관 (허브 로그인과 같은 기간만 유효)
         save(K_KEY, k.key); save(K_EXP, String(Date.now() + (remembered() ? 30 * 864e5 : 12 * 36e5)));
       } else if (k.code !== 'AUTH') note = '매출 대시보드 열쇠를 받지 못했습니다. ' + (k.err || '') + ' 지역장에게 알려 주세요.';
@@ -252,7 +252,7 @@
     });
   }
   function reload() {
-    return api('home').then(function (h) { if (!h.ok) { if (h.code !== 'AUTH') toast(h.err); return; } h.items = h.items || []; splitPromo(h); h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; drawChrome(); go(st.page, true); });
+    return api('home').then(function (h) { if (!h.ok) { if (h.code !== 'AUTH') toast(h.err); return; } h.items = h.items || []; splitPromo(h); h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; drawChrome(); go(st.page, true); loadItemAtt(); });
   }
   function fromHash() {
     var want = location.hash.slice(1) || 'home';
@@ -908,7 +908,7 @@
     });
   }
   /* 크게 보기: 열린 창 위에 겹쳐 띄움 (양식·현황 창은 그대로) */
-  function viewPhoto(itemId, f, list, store) {
+  function viewPhoto(itemId, f, list, store, act) {
     list = list && list.length ? list : [f];
     var at = Math.max(0, list.indexOf(f)), pc = st.pcache || (st.pcache = {});
     var lb = document.createElement('dialog'); lb.className = 'lbx';
@@ -921,12 +921,12 @@
       lb.innerHTML = '<div class="lbh"><b>' + esc(store ? store + ' · ' : '') + (at + 1) + ' / ' + list.length + '</b><span class="sp"></span><button class="btn sm" data-lbs disabled>' + ico('down') + '저장</button><button class="btn sm" data-lbc>닫기</button></div>' +
         '<div class="lbb">' + (list.length > 1 ? '<button class="lbn" data-lbp' + (at ? '' : ' disabled') + ' aria-label="이전 사진">‹</button>' : '') + '<div class="lbi"><span class="mut">사진 불러오는 중…</span></div>' + (list.length > 1 ? '<button class="lbn" data-lbn' + (at < list.length - 1 ? '' : ' disabled') + ' aria-label="다음 사진">›</button>' : '') + '</div>';
       if (!x.id) { lb.querySelector('.lbi').innerHTML = x.src ? '<img alt="" src="' + x.src + '">' : ''; return; }
-      var kk = itemId + '|' + x.id;
-      if (!pc[kk]) pc[kk] = api('formPhoto', { id: itemId, mode: 'full', file: x.id }).then(function (r) { if (!r.ok) delete pc[kk]; return r; });
+      var kk = (act || 'f') + '|' + itemId + '|' + x.id;
+      if (!pc[kk]) pc[kk] = api(act || 'formPhoto', act ? { id: itemId, file: x.id } : { id: itemId, mode: 'full', file: x.id }).then(function (r) { if (!r.ok) delete pc[kk]; return r; });
       pc[kk].then(function (r) {
         if (at !== list.indexOf(x) || !lb.isConnected) return;
         var box = lb.querySelector('.lbi');
-        if (!r.ok) { box.innerHTML = x.src ? '<img alt="" src="' + x.src + '"><p class="sm mut">' + (r.code === 'AUTH' ? '' : '아직 제출 전이라 미리보기만 보입니다.') + '</p>' : '<p class="err">' + esc(r.code === 'AUTH' ? '' : oldServer(r)) + '</p>'; return; }
+        if (!r.ok) { box.innerHTML = x.src ? '<img alt="" src="' + x.src + '"><p class="sm mut">' + (r.code === 'AUTH' ? '' : act ? '큰 사진을 불러오지 못해 작은 사진으로 보여 드립니다.' : '아직 제출 전이라 미리보기만 보입니다.') + '</p>' : '<p class="err">' + esc(r.code === 'AUTH' ? '' : oldServer(r)) + '</p>'; return; }
         box.innerHTML = '<img alt="' + esc(r.name) + '" src="data:' + r.mime + ';base64,' + r.data + '">';
         var sv = lb.querySelector('[data-lbs]'); sv.disabled = false; sv.onclick = function () { saveBlob({ name: (store ? store + '_' : '') + r.name, mime: r.mime, data: r.data }); };
       });
@@ -1447,6 +1447,46 @@
       (st.mw ? '<button class="btn sm" data-mw="0">이번 주</button>' : '') + '</div><div class="wstrip">' + strip + '</div><div class="fsec">' + md(sel) + ' <em>' + list.length + '</em></div>' + rows + '</section>';
   }
 
+  /* ---------- 일정·취합: 예시 사진·링크 미리보기 (매장 화면에서 바로 확인) ---------- */
+  var IPH_N = 5;
+  function attSrc(f) { return f && f.thumb ? 'data:image/jpeg;base64,' + f.thumb : ''; }
+  function loadItemAtt() {
+    api('itemAtt').then(function (r) {
+      if (!r || !r.ok) return;   // 서버가 예전 버전이면 조용히 넘어감 (사진 없이 보임)
+      st.att = r.att || {};
+      document.querySelectorAll('[data-iph]').forEach(function (b) { b.innerHTML = iphHtml(b.dataset.iph); });
+    });
+  }
+  function iphHtml(id) {
+    var L = (st.att || {})[id] || []; if (!L.length) return '';
+    return '<div class="iphw"><div class="iphl">' + ico('img') + '예시 사진 <b>' + L.length + '장</b><span>누르면 크게 봐요</span></div><div class="iph">' +
+      L.map(function (f, j) { var src = attSrc(f); return '<button type="button" class="ipt" data-iat="' + esc(id) + '" data-j="' + j + '" title="' + esc(f.name) + ' · 크게 보기" aria-label="예시 사진 ' + (j + 1) + ' 크게 보기">' + (src ? '<img alt="" src="' + src + '">' : '<span class="mut sm">사진</span>') + '</button>'; }).join('') + '</div></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-iat]'); if (!b) return;
+    var id = b.dataset.iat, L = ((st.att || {})[id] || []).map(function (f) { return { id: f.id, name: f.name, src: attSrc(f) }; });
+    if (L.length) viewPhoto(id, L[+b.dataset.j] || L[0], L, '', 'itemAttFile');
+  });
+  /* 링크는 주소만 보고 종류를 알려 줌 (바깥 사이트에 접속하지 않음 → 로그인 필요한 구글 시트도 똑같이 보임) */
+  function linkKind(u) {
+    var m = /^https:\/\/([^\/?#]+)([^?#]*)/i.exec(u) || [], h = String(m[1] || '').toLowerCase().replace(/^www\./, ''), p = m[2] || '';
+    if (h === 'docs.google.com') {
+      if (/^\/spreadsheets\//.test(p)) return ['구글 시트', 'grid', 'k-sh'];
+      if (/^\/forms\//.test(p)) return ['구글 설문지', 'form', 'k-fm'];
+      if (/^\/document\//.test(p)) return ['구글 문서', 'file', 'k-dc'];
+      if (/^\/presentation\//.test(p)) return ['구글 슬라이드', 'file', 'k-sl'];
+    }
+    if (h === 'forms.gle') return ['구글 설문지', 'form', 'k-fm'];
+    if (h === 'drive.google.com') return /\/folders\//.test(p) ? ['구글 드라이브 폴더', 'folder', 'k-dr'] : ['구글 드라이브 파일', 'file', 'k-dr'];
+    if (/(^|\.)notion\.(so|site)$/.test(h)) return ['노션 페이지', 'file', 'k-nt'];
+    return ['웹페이지', 'link', 'k-wb'];
+  }
+  function linkCard(u, mine, main) {
+    var k = linkKind(u), h = String((/^https:\/\/([^\/?#]+)/i.exec(u) || [])[1] || '').replace(/^www\./, '');
+    return '<a class="lkc ' + k[2] + (main ? ' main' : '') + '" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' +
+      '<span class="lki">' + ico(k[1]) + '</span><span class="lkt"><b>' + (mine ? '우리 매장 ' : '') + esc(k[0]) + ' 열기</b><small>' + esc(h) + ' · 새 창으로 열려요</small></span><span class="lkg">' + ico('ext') + '</span></a>';
+  }
+
   function itemCard(it) {
     var A = isAdmin(), T = TYPE[it.type], t = tagOf(it), coll = isColl(it), myL = !A && it.my && safeUrl(it.my.l), link = myL || safeUrl(it.link), perN = A ? Object.keys(it.per || {}).length : 0;
     var hot = careOf(it);
@@ -1463,16 +1503,15 @@
       prog = myDone(it) ? '<div class="st ok">' + ico('check').replace('class="svi ', 'style="width:15px;height:15px;vertical-align:-3px" class="svi ') + ' 제출했어요 · ' + esc(it.mine.at) + '</div>' : isOpen(it) ? '<div class="st" style="color:var(--sub)">해당하는 매장만 제출하면 됩니다</div>' : it.closed ? '' : '<div class="st no">아직 제출하지 않았어요</div>';
     }
     var btn = [];
-    if (link && (it.type === '링크' || !A)) btn.push('<a class="btn sm' + (it.type === '링크' && !A && !myDone(it) ? ' pri' : '') + '" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + (myL ? '우리 매장 바로가기' : '바로 이동') + '</a>');
     if (!A && it.type === '링크') btn.push(myDone(it) ? '<button class="btn sm" data-mark="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-mark="' + esc(it.id) + '" data-v="1">' + ico('check') + '다 했어요</button>');
     if (!A && it.type === '양식') btn.push('<button class="btn sm ' + (myDone(it) ? '' : 'pri') + '" data-fill="' + esc(it.id) + '">' + ico('form') + (myDone(it) ? '제출 내용 고치기' : '작성하기') + '</button>');
     if (A && coll) btn.push('<button class="btn sm pri" data-res="' + esc(it.id) + '">' + ico('list') + '제출 현황</button>');
-    if (A && link && it.type !== '링크') btn.push('<a class="btn sm" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '링크</a>');
     if (A) btn.push(it.closed ? '<button class="btn sm" data-fin="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-fin="' + esc(it.id) + '" data-v="1">' + ico('check') + '완료하기</button>');
     if (A) btn.push('<details class="imore"><summary class="btn sm" aria-label="더 보기" title="수정·삭제">' + ico('more') + '</summary><div class="imenu"><button class="btn sm" data-edit="' + esc(it.id) + '">' + ico('edit') + '수정</button><button class="btn sm warn" data-del="' + esc(it.id) + '">' + ico('trash') + '삭제</button></div></details>');
     return '<article class="item' + (coll ? '' : ' ev') + uc(t[0]) + (hot ? ' hot' : '') + (it.closed ? ' closed' : '') + (!A && coll && myDone(it) ? ' mine-done' : '') + '" id="it-' + esc(it.id) + '">' +
       '<div class="ih">' + (A && !it.pub ? '<span class="badge bd-off">비공개</span>' : '') + (perN ? '<span class="badge bd-adm">매장별 ' + perN + '곳</span>' : '') + (isOpen(it) ? '<span class="badge bd-adm">' + (A ? '대상 지정 안 함' : '해당 매장만') + '</span>' : '') + '<span class="ihd">' + ddTxt(it) + '</span></div>' +
       '<h3>' + ctag(it) + ' ' + esc(it.title) + '</h3>' + (it.body ? '<div class="ibw"><p class="ib">' + esc(it.body) + '</p><button type="button" class="ibm" hidden>더 보기</button></div>' : '') + (!A && it.my && it.my.v ? '<div class="mybox"><b>우리 매장</b>' + esc(it.my.v) + '</div>' : '') +
+      '<div data-iph="' + esc(it.id) + '">' + iphHtml(it.id) + '</div>' + (link ? linkCard(link, !!myL, !A && it.type === '링크' && !myDone(it) && !it.closed) : '') +
       '<div class="im">' + meta + '</div>' + prog + (btn.length ? '<div class="ia">' + btn.join('') + '</div>' : '') + '</article>';
   }
 
@@ -1900,6 +1939,7 @@
       '<label class="fld">내용<textarea id="eBody" rows="3" maxlength="2000" placeholder="매장에 알릴 내용">' + esc(it.body) + '</textarea></label>' +
       '<div class="row2"><label class="fld">시작일 <span class="mut">(선택)</span><input type="date" id="eStart" value="' + esc(it.start) + '"></label><label class="fld">마감일 <span class="mut" id="eDueOpt">(선택)</span><input type="date" id="eDue" value="' + esc(it.due) + '"></label></div>' +
       '<label class="fld" id="eLinkW">링크 <span class="mut" id="eLinkOpt"></span><input id="eLink" type="url" inputmode="url" placeholder="https://" value="' + esc(it.link) + '"></label>' +
+      '<div class="fld" id="ePhW">예시·양식 사진 <span class="mut">(선택 · ' + IPH_N + '장까지)</span><p class="sm mut" style="margin:2px 0 0">작성 예시나 양식 사진을 올리면 매장 화면에 작은 사진으로 보이고, 누르면 크게 열립니다.</p><div id="ePh"></div></div>' +
       '<div class="fld" id="ePerW">매장별 내용 <span class="mut">(선택)</span>' +
       '<p class="sm mut" style="margin:2px 0 8px">매장마다 다른 내용이나 링크를 보낼 때만 씁니다. ① 매장을 체크하고 ② 그 매장 칸에 내용을 적습니다. 각 매장에는 자기 내용만 보이고, https:// 링크를 적으면 그 매장의 「바로 이동」이 그 링크로 바뀝니다.</p>' +
       '<details class="perd" id="ePerD"' + (perKeys.length ? ' open' : '') + '><summary>① 매장 고르기 <span class="mut" id="ePerCnt"></span></summary><div class="stores">' +
@@ -1922,7 +1962,7 @@
 
     function syncType() {
       type = B.querySelector('input[name="etype"]:checked').value;
-      $('#eLinkW').hidden = false; $('#eFormW').hidden = type !== '양식';
+      $('#eLinkW').hidden = false; $('#eFormW').hidden = type !== '양식'; $('#ePhW').hidden = type === '일정';
       $('#eLinkOpt').textContent = type === '링크' ? '(필수: 매장이 이 링크로 가서 작성)' : '(선택)';
       $('#eDueOpt').textContent = type === '일정' ? '(선택)' : '(필수)';
       $('#eTypeHint').textContent = type === '일정' ? '매장에 일정만 알립니다. 제출은 받지 않습니다.' : type === '링크' ? '구글 시트·폼 등 링크를 넣으면 매장이 그곳에서 작성하고 「다 했어요」를 눌러 완료합니다.' : '허브 안에서 질문을 만들고, 매장이 바로 답합니다. 결과는 엑셀로 받을 수 있습니다.';
@@ -2000,6 +2040,41 @@
       $('#ePerSame').value = ''; drawPer();
     };
     $('#ePerOnly').onchange = function () { var ck = perChecked(); if ($('#ePerOnly').checked && ck.length) perTargets(ck); };
+    /* 예시·양식 사진: 올리면 바로 첨부 폴더에 저장, 「등록하기」 때 이 취합에 붙음 */
+    var iph = ((st.att || {})[it.id] || []).map(function (f) { return { id: f.id, tid: '', name: f.name, src: attSrc(f) }; });
+    var iph0 = iph.map(function (f) { return f.id; }).join(','), iphBusy = 0;
+    function drawEPh() {
+      $('#ePh').innerHTML = '<div class="phg">' + iph.map(function (f, j) {
+        return '<div class="pht' + (f.busy ? ' busy' : '') + '">' + (f.src ? '<button type="button" class="phi" data-epv="' + j + '" title="크게 보기"><img alt="' + esc(f.name) + '" src="' + f.src + '"></button>' : '<span class="phw">불러오는 중…</span>') +
+          (f.busy ? '' : '<button type="button" class="phx" data-epd="' + j + '" aria-label="사진 빼기" title="빼기">×</button>') + '</div>';
+      }).join('') + (iph.length < IPH_N ? '<label class="phadd">' + ico('plus') + '<span>사진 추가</span><small>' + iph.length + ' / ' + IPH_N + '</small><input type="file" accept="image/*" multiple hidden id="ePhIn"></label>' : '') + '</div>';
+    }
+    $('#ePh').onchange = function (e) {
+      if (e.target.id !== 'ePhIn') return;
+      var files = Array.prototype.slice.call(e.target.files || []), room = IPH_N - iph.length;
+      if (files.length > room) toast('사진은 ' + IPH_N + '장까지라 ' + room + '장만 올립니다.');
+      files.slice(0, room).forEach(function (file) {
+        var f = { id: '', tid: '', name: file.name || '사진', src: '', busy: true }; iph.push(f); iphBusy++;
+        prepPhoto(file).then(function (pp) {
+          f.src = pp.thumbUrl; drawEPh();
+          return api('noticeUpload', { name: pp.name, mime: pp.mime, data: pp.data }).then(function (r) {
+            if (!r.ok) throw new Error(r.code === 'AUTH' ? '' : oldServer(r));
+            f.id = r.file.id; f.name = r.file.name;
+            return api('noticeUpload', { name: '미리보기_' + pp.name, mime: pp.mime, data: pp.thumb });
+          }).then(function (r) { if (r.ok) f.tid = r.file.id; f.busy = false; });
+        }).catch(function (er) {
+          var k = iph.indexOf(f); if (k >= 0) iph.splice(k, 1);
+          toast((file.name ? file.name + ': ' : '') + ((er && er.message) || '올리지 못했습니다'));
+        }).then(function () { iphBusy--; drawEPh(); });
+      });
+      drawEPh();
+    };
+    $('#ePh').onclick = function (e) {
+      var d = e.target.closest('[data-epd]'), v = e.target.closest('[data-epv]');
+      if (d) { iph.splice(+d.dataset.epd, 1); drawEPh(); }
+      else if (v) { var L = iph.filter(function (x) { return x.src; }).map(function (x) { return { id: '', name: x.name, src: x.src }; }); viewPhoto(it.id || 'new', L[+v.dataset.epv] || L[0], L); }
+    };
+    drawEPh();
     drawQs(); syncType(); syncStores(); syncTm(); drawPer(); chatBoxSync('e');
 
     $('#eSave').onclick = function () {
@@ -2020,6 +2095,7 @@
       if (type === '링크' && !safeUrl(link)) return err('링크는 https:// 로 시작하는 주소를 넣어 주세요.');
       if (link && !safeUrl(link)) return err('링크는 https:// 로 시작하는 주소만 넣을 수 있습니다.');
       if (tmode === 'pick' && !targets.length) return err('「매장 고르기」에서 매장을 한 곳 이상 골라 주세요. 정하기 어려우면 「지정 안 함」을 고르세요.');
+      if (iphBusy) return err('사진을 올리는 중입니다. 끝나면 다시 눌러 주세요.');
       var form = [];
       if (type === '양식') {
         for (var i = 0; i < qs.length; i++) {
@@ -2039,7 +2115,9 @@
         if (!r.ok) { if (r.code !== 'AUTH') err(r.err); return; }
         closeDlg(); chatToast(payload.chat, r, isNew ? '등록했습니다.' : '저장했습니다.');
         if (isNew) { st.tab = 'all'; st.kind = 'all'; if (st.page !== 'sched') st.page = 'sched'; }
-        reload().then(function () { if (isNew) focusItem(r.id); });
+        var want = type === '일정' ? [] : iph.filter(function (f) { return f.id; }).map(function (f) { return { id: f.id, tid: f.tid }; });
+        var after = want.map(function (f) { return f.id; }).join(',') === iph0 ? Promise.resolve() : api('itemAttSet', { id: r.id, files: want }).then(function (a) { if (!a.ok && a.code !== 'AUTH') toast('사진은 저장하지 못했습니다. ' + oldServer(a)); });
+        after.then(function () { return reload(); }).then(function () { if (isNew) focusItem(r.id); });
       });
     };
   }
@@ -2047,7 +2125,7 @@
   function delItem(it) {
     if (!it) return;
     if (!confirm('「' + it.title + '」을 지울까요?' + (isColl(it) && it.done ? '\n매장이 낸 제출 ' + it.done + '건도 함께 지워집니다. 먼저 「제출 현황」에서 엑셀로 받아 두세요.' : '') + '\n지우면 되돌릴 수 없습니다.')) return;
-    api('itemDelete', { id: it.id }).then(function (r) {
+    ((st.att || {})[it.id] ? api('itemAttSet', { id: it.id, files: [] }) : Promise.resolve()).then(function () { return api('itemDelete', { id: it.id }); }).then(function (r) {
       if (!r.ok) { if (r.code !== 'AUTH') alert(r.err); return; }
       toast('지웠습니다.'); reload();
     });
