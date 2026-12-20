@@ -1281,11 +1281,12 @@
     var h = st.home, isNew = !r, stores = h.stores || [];
     r = r || { title: '', when: when0 || '월초', link: '', note: '', how: '', flow: '', setDue: '', target: '전체', targets: [], pub: true };
     var pick = r.target && r.target !== '전체', sel = pick ? (r.targets || []).slice() : stores.slice();
-    var steps = regFlowSteps(r.flow);
+    var steps = regFlowSteps(r.flow), hqMode = r.when === REG_HQ;
     var body =
       '<label class="fld">업무 이름<input id="gTitle" maxlength="100" value="' + esc(r.title) + '" placeholder="예) 신상명세서"></label>' +
-      '<div class="fld">시기<div class="seg">' + REG_WHEN.concat([REG_HQ]).map(function (w) { return '<label><input type="radio" name="gwhen" value="' + w + '"' + (r.when === w ? ' checked' : '') + '><span>' + (w === REG_HQ ? '본사 보고' : w) + '</span></label>'; }).join('') + '</div>' +
-      '<p class="sm mut" id="gHqTip" style="margin:4px 0 0">본사 보고는 지역장님 화면에만 보이고 매장에는 보이지 않습니다.</p></div>' +
+      (hqMode   // 내 업무(본사 보고)는 「내 업무」 탭에서만 추가·고침 → 시기 고르기 없이 고정. 정기 업무 창에는 본사 보고 선택지를 두지 않음
+        ? '<div class="fld" hidden><input type="radio" name="gwhen" value="' + REG_HQ + '" checked></div><p class="sm mut" id="gHqTip" style="margin:-4px 0 10px">내 업무는 지역장님 화면에만 보이고 매장에는 보이지 않습니다.</p>'
+        : '<div class="fld">시기<div class="seg">' + REG_WHEN.map(function (w) { return '<label><input type="radio" name="gwhen" value="' + w + '"' + (r.when === w ? ' checked' : '') + '><span>' + w + '</span></label>'; }).join('') + '</div></div>') +
       '<div class="fld" id="gRepW">마감 방식<div class="seg">' + [['', '날짜 직접 넣기'], [REG_WEEKLY, '매주 월요일 자동']].map(function (x) { return '<label><input type="radio" name="grep" value="' + x[0] + '"' + ((r.rep || '') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join('') + '</div>' +
       '<p class="sm mut" style="margin:4px 0 0">매주 월요일 자동은 마감일이 늘 다가오는 월요일로 저절로 넘어갑니다.</p></div>' +
       '<label class="fld">바로가기 링크 <span class="mut">(작성 시트 주소)</span><input id="gLink" type="url" inputmode="url" placeholder="https://" value="' + esc(r.link) + '"></label>' +
@@ -1315,7 +1316,7 @@
     var isWkSel = function () { var x = B.querySelector('input[name="grep"]:checked'); return isHqSel() && !!x && x.value === REG_WEEKLY; };
     var syncHq = function () {   // 본사 보고: 대상 매장·매장에 보이기 숨김, 마감 방식 보임 / 매주 월요일: 마감일 칸 숨김
       var hq = isHqSel();
-      $('#gHqTip').hidden = !hq; $('#gRepW').hidden = !hq; $('#gTmW').hidden = hq; $('#gPubW').hidden = hq;
+      if ($('#gHqTip')) $('#gHqTip').hidden = !hq; $('#gRepW').hidden = !hq; $('#gTmW').hidden = hq; $('#gPubW').hidden = hq;
       $('#gDueW').hidden = isWkSel();
     };
     B.querySelectorAll('input[name="gwhen"], input[name="grep"]').forEach(function (x) { x.addEventListener('change', syncHq); });
