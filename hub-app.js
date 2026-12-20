@@ -419,6 +419,21 @@
     var el = $(id); el.hidden = !el.hidden;
     if (!el.hidden) id === '#bellPop' ? drawBell() : drawMe();
   }
+  /* 다크 모드: 기기마다 따로 기억 (이 브라우저에만 저장) */
+  var SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.4 8.4 0 1 0 10.6 10.6z"/></svg>';
+  function themePaint() {
+    var on = document.documentElement.classList.contains('dk'), b = $('#themeBtn');
+    if (b) { b.setAttribute('aria-checked', on ? 'true' : 'false'); b.title = on ? '다크 모드 끄기' : '다크 모드 켜기'; b.firstChild.innerHTML = on ? MOON : SUN; }
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = on ? '#120f0c' : '#0f2552';
+  }
+  function themeSet(on) {
+    var R = document.documentElement;
+    R.classList.add('dk-anim'); R.classList.toggle('dk', on);
+    try { localStorage.setItem('hubTheme', on ? 'dark' : 'light'); } catch (e) {}
+    themePaint(); setTimeout(function () { R.classList.remove('dk-anim'); }, 320);
+  }
+  if ($('#themeBtn')) { $('#themeBtn').onclick = function () { themeSet(!document.documentElement.classList.contains('dk')); }; themePaint(); }
   $('#bell').onclick = function (e) { e.stopPropagation(); togglePop('#bellPop'); };
   $('#me').onclick = function (e) { e.stopPropagation(); togglePop('#mePop'); };
   document.addEventListener('click', function (e) {
