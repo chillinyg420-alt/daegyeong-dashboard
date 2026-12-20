@@ -2270,96 +2270,126 @@
     myBindAdd(c, true, myCardPaint); myBindRows(c, myCardPaint); bindPage();
   }
 
-  /* ---------- 매장 기본 정보 (매장정보 MASTER): 시트처럼 표로 보고 칸을 눌러 바로 고침 ---------- */
-  var MS = { d: null, sec: '', q: '', ch: {}, busy: false };
+  /* ---------- 매장 기본 정보 (매장정보 MASTER): 화면에서는 보기만, 고칠 내용은 시트에서 ---------- */
+  var MS = { d: null, sec: '', q: '' };
   function masterLoad() {
     var box = $('#msBox'); if (!box) return;
     box.innerHTML = '<p class="hint">매장 정보를 불러오는 중…</p>';
     api('masterGet', {}).then(function (r) {
       var b = $('#msBox'); if (!b) return;
-      if (!r.ok) { if (r.code !== 'AUTH') b.innerHTML = '<p class="hint">' + (/action|알 수 없는|unknown/i.test(r.err || '') ? '서버를 새 버전으로 배포하면 여기서 매장 정보를 보고 고칠 수 있습니다.' : esc(r.err)) + '</p>'; return; }
-      MS.d = r; MS.ch = {};
+      if (!r.ok) { if (r.code !== 'AUTH') b.innerHTML = '<p class="hint">' + (/action|알 수 없는|unknown/i.test(r.err || '') ? '서버를 새 버전으로 배포하면 여기서 매장 정보를 볼 수 있습니다.' : esc(r.err)) + '</p>'; return; }
+      MS.d = r;
       var secs = masterSecs(); if (secs.indexOf(MS.sec) < 0) MS.sec = secs[0] || '';
       masterDraw();
     });
   }
   function masterSecs() { var o = []; (MS.d ? MS.d.cols : []).forEach(function (k) { if (o.indexOf(k.sec) < 0) o.push(k.sec); }); return o; }
-  function masterVal(ri, j) { var c = MS.ch[ri]; return c && c.hasOwnProperty(j) ? c[j] : MS.d.rows[ri].v[j]; }
+  function masterUrl() { var u = MS.d && MS.d.url; return /^https:\/\/docs\.google\.com\/spreadsheets\//.test(u || '') ? u : ''; }
+  function masterEditBtn() {
+    var u = masterUrl();
+    return u ? '<a class="btn pri msgo" href="' + esc(u) + '" target="_blank" rel="noopener">' + ico('grid') + '시트에서 수정하기</a>'
+      : '<button class="btn msgo" disabled title="서버를 새 버전으로 배포하면 켜집니다">' + ico('grid') + '시트에서 수정하기</button>';
+  }
+  /* 칸 하나: O → ✓, 줄바꿈 → 두 줄(아래 줄 작게), 숫자·시간·날짜는 고른 폭 숫자 */
+  function masterCell(v, label) {
+    v = String(v == null ? '' : v).trim();
+    if (!v) return { h: '<span class="msno" aria-label="비어 있음">–</span>', c: 'ce' };
+    if (/^[oO○●]$/.test(v)) return { h: '<span class="msyes" aria-label="있음">✓</span>', c: 'ce' };
+    var parts = v.split(/\s*\n\s*/);
+    if (parts.length > 1) return { h: '<span class="ms2"><b>' + esc(parts[0]) + '</b><small>' + esc(parts.slice(1).join(' ')) + '</small></span>', c: '' };
+    if (/^\d{1,2}:\d{2}$/.test(v) || /^\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}$/.test(v) || /CODE/i.test(label)) return { h: esc(v), c: 'ce nm' };
+    if (/^-?\d+(\.\d+)?$/.test(v)) return { h: esc(v), c: 'rt nm' };
+    if (v === '미설정') return { h: '<span class="mut">미설정</span>', c: '' };
+    return { h: esc(v), c: (/주소/.test(label) || v.length > 16) ? 'wr' : '' };
+  }
+  /* 이어진 열의 이름 앞부분이 같으면 한 묶음(예: 주중 → 출근·오픈·마감, 동업계 현황 → MUSINSA…) */
+  function masterGroups(cols) {
+    var d = MS.d, W = function (j) { return d.cols[j].label.split(' '); }, out = [], i = 0;
+    while (i < cols.length) {
+      var w = W(cols[i]), k = i + 1, n = 0;
+      if (w.length > 1) {
+        n = w.length - 1;
+        while (k < cols.length) {
+          var x = W(cols[k]), m = 0; while (m < n && m < x.length - 1 && x[m] === w[m]) m++;
+          if (!m) break; n = m; k++;
+        }
+      }
+      if (k - i > 1) { out.push({ g: w.slice(0, n).join(' '), js: cols.slice(i, k), sub: (function (nn) { return function (j) { return d.cols[j].label.split(' ').slice(nn).join(' '); }; })(n) }); i = k; }
+      else { out.push({ g: '', js: [cols[i]], sub: function (j) { return d.cols[j].label; } }); i++; }
+    }
+    return out;
+  }
+  /* 머리글 두 줄: 묶음은 위 칸에 묶음 이름, 아래 칸에 나머지 */
+  function masterHead(cols) {
+    var d = MS.d, out = masterGroups(cols);
+    var r1 = '', r2 = '', first = {};
+    out.forEach(function (o) {
+      if (!o.g) { r1 += '<th rowspan="2">' + esc(d.cols[o.js[0]].label) + '</th>'; return; }
+      first[o.js[0]] = 1;
+      r1 += '<th colspan="' + o.js.length + '" class="msg gs">' + esc(o.g) + '</th>';
+      o.js.forEach(function (j, t) { r2 += '<th class="' + (t === 0 ? 'gs' : '') + '">' + esc(o.sub(j)) + '</th>'; });
+    });
+    return { html: '<tr><th class="stc" rowspan="2">매장</th>' + r1 + '</tr><tr>' + r2 + '</tr>', first: first };
+  }
+  function masterName(s) {
+    var m = String(s).match(/^([A-Z]{2,3})\s+(.+)$/);
+    return m ? '<i class="msbr">' + esc(m[1]) + '</i><span>' + esc(m[2]) + '</span>' : '<span>' + esc(s) + '</span>';
+  }
   function masterDraw() {
     var b = $('#msBox'), d = MS.d; if (!b || !d) return;
     if (!d.rows.length) { b.innerHTML = '<p class="empty">매장정보 시트에서 매장 줄을 찾지 못했습니다.</p>'; return; }
-    var secs = masterSecs(), me = isAdmin() ? '' : st.home.account, q = MS.q.trim();
-    var cols = []; d.cols.forEach(function (k, j) { if (k.c !== d.cols[0].c && (MS.sec === '*' || k.sec === MS.sec)) cols.push(j); });
-    var rows = []; d.rows.forEach(function (r, i) { if (!q || r.store.indexOf(q) >= 0) rows.push(i); });
-    var wid = function (j) {   // 열 너비: 제목과 내용 중 긴 쪽 (글자 수 기준)
-      var n = d.cols[j].label.length * 1.6;
-      d.rows.forEach(function (r) { n = Math.max(n, String(r.v[j] || '').length); });
-      return Math.min(Math.max(Math.round(n), 5), 26);
-    };
-    var bar = '<div class="mstb"><div class="seg2 mseg">' + secs.concat(['*']).map(function (s) {
+    var secs = masterSecs();
+    var note = '<div class="msnote">' + ico('info') + '<p><b>이 화면은 보기 전용이에요.</b> 고칠 내용이 있으면 「시트에서 수정하기」를 눌러 시트에서 직접 고쳐 주세요. 고친 뒤 이 화면을 다시 열면 바뀐 내용이 보여요.</p>' + masterEditBtn() + '</div>' +
+      (!masterUrl() && isAdmin() ? '<p class="hint sm" style="margin:-4px 0 10px">시트 바로가기 버튼은 서버(Code.gs)를 새 버전으로 배포하면 켜집니다.</p>' : '');
+    var bar = '<div class="mstb"><div class="seg2 mstseg">' + secs.concat(['*']).map(function (s) {
       var n = s === '*' ? d.cols.length - 1 : d.cols.filter(function (k) { return k.sec === s; }).length - (s === d.cols[0].sec ? 1 : 0);
       return '<button data-msec="' + esc(s) + '" class="' + (MS.sec === s ? 'on' : '') + '">' + (s === '*' ? '전체' : esc(s)) + '<em>' + n + '</em></button>';
-    }).join('') + '</div><input class="inp mssq" id="msQ" placeholder="매장 찾기" value="' + esc(MS.q) + '"></div>';
-    var head = '<tr><th class="stc">매장</th>' + cols.map(function (j) {
-      var k = d.cols[j]; return '<th style="min-width:' + (wid(j) + 2) + 'ch">' + esc(k.label) + (k.ro ? ' <i class="lk">잠김</i>' : '') + '</th>';
-    }).join('') + '</tr>';
+    }).join('') + '</div><input class="inp mssq" id="msQ" type="search" placeholder="매장 이름으로 찾기" value="' + esc(MS.q) + '"></div>';
+    b.innerHTML = note + bar + '<div id="msT"></div>';
+    $$('#msBox [data-msec]').forEach(function (x) { x.onclick = function () { MS.sec = x.dataset.msec; $$('#msBox [data-msec]').forEach(function (y) { y.classList.toggle('on', y === x); }); masterTable(); }; });
+    $('#msQ').oninput = function () { MS.q = this.value; masterTable(); };
+    masterTable();
+  }
+  function masterTable() {
+    var t = $('#msT'), d = MS.d; if (!t || !d) return;
+    var me = isAdmin() ? '' : st.home.account, q = MS.q.trim();
+    var cols = []; d.cols.forEach(function (k, j) { if (j > 0 && (MS.sec === '*' || k.sec === MS.sec)) cols.push(j); });
+    var rows = []; d.rows.forEach(function (r, i) { if (!q || r.store.indexOf(q) >= 0) rows.push(i); });
+    rows.sort(function (a, c) { return (d.rows[c].store === me) - (d.rows[a].store === me) || a - c; });   // 점장: 우리 매장을 맨 위로
+    var H = masterHead(cols);
     var body = rows.map(function (ri) {
-      var r = d.rows[ri];
-      return '<tr' + (r.store === me ? ' class="me"' : '') + '><th class="stc">' + esc(r.store) + (r.store === me ? '<i class="meb">우리</i>' : '') + '</th>' + cols.map(function (j) {
-        var k = d.cols[j], lock = k.ro || r.fx[j], v = masterVal(ri, j), chg = MS.ch[ri] && MS.ch[ri].hasOwnProperty(j);
-        return '<td class="' + (lock ? 'lk' : '') + (chg ? ' chg' : '') + '">' + (lock ? '<span title="' + (r.fx[j] ? '시트에서 자동 계산' : '고칠 수 없는 칸') + '">' + esc(v) + '</span>'
-          : '<input data-ri="' + ri + '" data-j="' + j + '" value="' + esc(v) + '" aria-label="' + esc(r.store + ' ' + k.label) + '">') + '</td>';
+      var r = d.rows[ri], mine = r.store === me;
+      return '<tr' + (mine ? ' class="me"' : '') + '><th class="stc"><button class="msn" data-msd="' + ri + '" title="이 매장 정보를 한 화면에 모아 보기">' + masterName(r.store) + (mine ? '<i class="meb">우리</i>' : '') + '</button></th>' + cols.map(function (j) {
+        var c = masterCell(r.v[j], d.cols[j].label);
+        return '<td class="' + c.c + (H.first[j] ? ' gs' : '') + '">' + c.h + '</td>';
       }).join('') + '</tr>';
     }).join('');
-    b.innerHTML = bar + '<div class="mstw"><table class="mstt"><thead>' + head + '</thead><tbody>' + (body || '<tr><td class="empty" colspan="' + (cols.length + 1) + '">찾는 매장이 없습니다.</td></tr>') + '</tbody></table></div>' +
-      '<div class="msf"><span id="msN" class="muted sm"></span><button class="btn" id="msUndo">되돌리기</button><button class="btn pri" id="msSave">' + ico('check') + '저장</button></div>';
-    masterCount();
-    $$('#msBox [data-msec]').forEach(function (x) { x.onclick = function () { MS.sec = x.dataset.msec; masterDraw(); }; });
-    var qi = $('#msQ'); qi.oninput = function () { MS.q = qi.value; var pos = qi.selectionStart; masterDraw(); var n = $('#msQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
-    $$('#msBox input[data-ri]').forEach(function (inp) {
-      inp.oninput = function () {
-        var ri = +inp.dataset.ri, j = +inp.dataset.j, orig = MS.d.rows[ri].v[j];
-        MS.ch[ri] = MS.ch[ri] || {};
-        if (inp.value === orig) delete MS.ch[ri][j]; else MS.ch[ri][j] = inp.value;
-        if (!Object.keys(MS.ch[ri]).length) delete MS.ch[ri];
-        inp.parentNode.classList.toggle('chg', inp.value !== orig); masterCount();
-      };
-      inp.onkeydown = function (e) {   // Enter: 아래 칸, Esc: 원래 값
-        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); var tr = inp.closest('tr').nextElementSibling, idx = Array.prototype.indexOf.call(inp.closest('tr').children, inp.parentNode); var nx = tr && tr.children[idx] && tr.children[idx].querySelector('input'); if (nx) { nx.focus(); nx.select(); } }
-        else if (e.key === 'Escape') { inp.value = MS.d.rows[+inp.dataset.ri].v[+inp.dataset.j]; inp.oninput(); }
-      };
-    });
-    $('#msUndo').onclick = function () { if (masterDirty().n && confirm('바꾼 칸을 모두 원래대로 돌릴까요?')) { MS.ch = {}; masterDraw(); } };
-    $('#msSave').onclick = masterSave;
+    t.innerHTML = '<div class="mstw"><table class="mstt mstv"><thead>' + H.html + '</thead><tbody>' +
+      (body || '<tr><td class="empty" colspan="' + (cols.length + 1) + '">찾는 매장이 없습니다.</td></tr>') + '</tbody></table></div>' +
+      '<p class="msf2">' + rows.length + '개 매장 · 매장 이름을 누르면 그 매장 정보를 한 화면에 모아 볼 수 있어요.</p>';
+    $$('#msT [data-msd]').forEach(function (x) { x.onclick = function () { masterDetail(+x.dataset.msd); }; });
   }
-  function masterDirty() { var n = 0, s = 0; Object.keys(MS.ch).forEach(function (ri) { var k = Object.keys(MS.ch[ri]).length; if (k) { n += k; s++; } }); return { n: n, s: s }; }
-  function masterCount() {
-    var dd = masterDirty(), el = $('#msN'); if (!el) return;
-    el.textContent = dd.n ? dd.s + '개 매장 ' + dd.n + '칸 바뀜' : '칸을 눌러 바로 고치고 저장을 누르세요';
-    $('#msSave').disabled = !dd.n || MS.busy; $('#msUndo').disabled = !dd.n;
-    var w = $('#msBox .msf'); if (w) w.classList.toggle('on', !!dd.n);
-  }
-  function masterSave() {
-    var todo = Object.keys(MS.ch).map(Number); if (!todo.length || MS.busy) return;
-    var lines = []; todo.forEach(function (ri) { var r = MS.d.rows[ri]; Object.keys(MS.ch[ri]).forEach(function (j) { lines.push('· ' + r.store + ' 「' + MS.d.cols[j].label + '」 ' + (r.v[j] === '' ? '(빈칸)' : r.v[j]) + ' → ' + (MS.ch[ri][j] === '' ? '(빈칸)' : MS.ch[ri][j])); }); });
-    if (!confirm('매장정보 MASTER 시트를 정말 고칠까요?\n' + lines.slice(0, 12).join('\n') + (lines.length > 12 ? '\n… 외 ' + (lines.length - 12) + '칸' : '') + '\n\n저장하면 시트에 바로 반영되고 변경 기록이 남습니다.')) return;
-    MS.busy = true; masterCount();
-    var done = 0, cells = 0;
-    var next = function () {
-      if (!todo.length) { MS.busy = false; toast(done + '개 매장 ' + cells + '칸을 저장했습니다.'); masterLoad(); return; }
-      var ri = todo.shift(), row = MS.d.rows[ri], ch = {};
-      Object.keys(MS.ch[ri]).forEach(function (j) { ch[MS.d.cols[j].c] = MS.ch[ri][j]; });
-      api('masterSave', { row: row.row, store: row.store, changes: ch }).then(function (r) {
-        if (!r.ok) { MS.busy = false; masterCount(); if (r.code !== 'AUTH') alert(row.store + ': ' + r.err + (done ? '\n(앞의 ' + done + '개 매장은 저장했습니다)' : '')); return; }
-        done++; cells += r.n || Object.keys(ch).length;
-        Object.keys(MS.ch[ri]).forEach(function (j) { row.v[j] = MS.ch[ri][j]; }); delete MS.ch[ri];
-        next();
-      });
-    };
-    next();
+  /* 매장 한 곳 자세히: 묶음별로 이름·값, 경쟁사처럼 O 표시만 있는 묶음은 있는 곳만 이름표로 */
+  function masterDetail(ri) {
+    var d = MS.d, r = d.rows[ri]; if (!r) return;
+    var isO = function (v) { return /^[oO○●]$/.test(String(v == null ? '' : v).trim()); };
+    var html = masterSecs().map(function (s) {
+      var js = []; d.cols.forEach(function (k, j) { if (j > 0 && k.sec === s) js.push(j); });
+      if (!js.length) return '';
+      var allOX = js.every(function (j) { var v = String(r.v[j] == null ? '' : r.v[j]).trim(); return !v || isO(v); });
+      if (allOX) {
+        var grp = masterGroups(js).map(function (o) { return { g: o.g, on: o.js.filter(function (j) { return isO(r.v[j]); }).map(o.sub) }; });
+        var inner = grp.map(function (o) { return '<div class="msdr"><dt>' + esc(o.g || s) + '</dt><dd>' + (o.on.length ? o.on.map(function (x) { return '<i class="mschip">' + esc(x) + '</i>'; }).join('') : '<span class="msno">없음</span>') + '</dd></div>'; }).join('');
+        return '<section class="msds"><h3>' + esc(s) + '</h3><dl>' + inner + '</dl></section>';
+      }
+      return '<section class="msds"><h3>' + esc(s) + '</h3><dl>' + js.map(function (j) {
+        var c = masterCell(r.v[j], d.cols[j].label); return '<div class="msdr"><dt>' + esc(d.cols[j].label) + '</dt><dd>' + c.h + '</dd></div>';
+      }).join('') + '</dl></section>';
+    }).join('');
+    openDlg(r.store, '<div class="msd">' + html + '</div>', masterEditBtn() + '<button class="btn" data-close>닫기</button>');
   }
   function masterCardHtml() {
-    return '<section class="card mst"><h2>' + ico('store') + '매장 기본 정보 <span class="mut sm" style="font-weight:600">매장정보 MASTER 시트와 바로 연결 · 고친 기록이 남습니다</span></h2><div id="msBox"></div></section>';
+    return '<section class="card mst"><h2>' + ico('store') + '매장 기본 정보 <span class="mut sm" style="font-weight:600">매장정보 MASTER 시트 · 보기 전용</span></h2><div id="msBox"></div></section>';
   }
 
 
