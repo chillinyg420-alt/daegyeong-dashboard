@@ -134,7 +134,7 @@
   /* ---------- 대화상자 ---------- */
   var dlgOnClose = null;
   function openDlg(title, body, foot, onClose) {
-    $('#dlg').classList.remove('vbig');
+    $('#dlg').classList.remove('vbig'); $('#dlg').style.width = ''; $('#dlg').style.height = '';
     $('#dlgT').textContent = title; $('#dlgB').innerHTML = body; $('#dlgF').innerHTML = foot || '<button class="btn" data-close>닫기</button>';
     $('#dlgF').hidden = foot === false; dlgOnClose = onClose || null;
     var d = $('#dlg'); if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
@@ -143,6 +143,7 @@
   }
   function closeDlg() { var d = $('#dlg'); if (d.open) { if (d.close) d.close(); else d.removeAttribute('open'); } }
   $('#dlgX').onclick = closeDlg;
+  $('#dlg').addEventListener('cancel', function (e) { e.preventDefault(); });   // Esc로 닫히지 않게 (작성 중인 내용 보호)
   $('#dlg').addEventListener('close', function () { var f = dlgOnClose; dlgOnClose = null; if (f) f(); });
 
   /* ---------- 로그인 ---------- */
@@ -1114,6 +1115,10 @@
       b.onclick = function (e) { if (e.target.closest('[data-edit],[data-del]')) return; open(); };
       b.onkeydown = function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); open(); } };
     });
+    P.querySelectorAll('[data-iview]').forEach(function (b) {
+      b.onclick = function (e) { if (e.target.closest('button,a,summary,details,input,label')) return; itemView(b.dataset.iview); };
+      b.onkeydown = function (e) { if (e.key === 'Enter' && e.target === b) { e.preventDefault(); itemView(b.dataset.iview); } };
+    });
     P.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editItem(find(b.dataset.edit)); }; });
     P.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { delItem(find(b.dataset.del)); }; });
     P.querySelectorAll('[data-mark]').forEach(function (b) { b.onclick = function () { markLink(find(b.dataset.mark), b.dataset.v === '1', b); }; });
@@ -1500,6 +1505,7 @@
       if (!r || !r.ok) return;   // 서버가 예전 버전이면 조용히 넘어감 (사진 없이 보임)
       st.att = r.att || {};
       document.querySelectorAll('[data-iph]').forEach(function (b) { b.innerHTML = iphHtml(b.dataset.iph); });
+      document.querySelectorAll('[data-ihint]').forEach(function (b) { var it = find(b.dataset.ihint); if (it) { var myL = !isAdmin() && it.my && safeUrl(it.my.l); b.innerHTML = ihintHtml(it, myL || safeUrl(it.link), !!myL); } });
     });
   }
   function iphHtml(id) {
@@ -1532,6 +1538,28 @@
       '<span class="lki">' + ico(k[1]) + '</span><span class="lkt"><b>' + (mine ? '우리 매장 ' : '') + esc(k[0]) + ' 열기</b><small>' + esc(h) + ' · 새 창으로 열려요</small></span><span class="lkg">' + ico('ext') + '</span></a>';
   }
 
+  function ihintHtml(it, link, mine) {   // 카드에는 상세 창에 무엇이 있는지만 짧게
+    var A = isAdmin(), n = ((st.att || {})[it.id] || []).length, h = [];
+    if (it.body) h.push('<span>' + ico('file') + '내용</span>');
+    if (!A && it.my && it.my.v) h.push('<span>' + ico('edit') + '우리 매장 값</span>');
+    if (n) h.push('<span>' + ico('img') + '사진 ' + n + '장</span>');
+    if (link) h.push('<span>' + ico('link') + (mine ? '우리 매장 링크' : '링크') + '</span>');
+    return h.join('') + '<span class="ivm">자세히 ›</span>';
+  }
+  function itemView(id) {
+    var it = find(id); if (!it) return;
+    var A = isAdmin(), card = document.getElementById('it-' + id), myL = !A && it.my && safeUrl(it.my.l), link = myL || safeUrl(it.link);
+    var meta = card ? card.querySelector('.im') : null, prog = card ? card.querySelector('.im ~ :not(.ia)') : null, ia = card ? card.querySelector('.ia') : null;
+    var body = '<div class="ivh">' + ctag(it) + '<span class="ihd">' + ddTxt(it) + '</span></div>' +
+      (it.body ? '<div class="ivs"><h4>내용</h4><p class="ivb">' + esc(it.body) + '</p></div>' : '') +
+      (!A && it.my && it.my.v ? '<div class="mybox"><b>우리 매장</b>' + esc(it.my.v) + '</div>' : '') +
+      '<div data-iph="' + esc(it.id) + '">' + iphHtml(it.id) + '</div>' +
+      (link ? linkCard(link, !!myL, !A && it.type === '링크' && !myDone(it) && !it.closed) : '') +
+      (meta ? '<div class="im">' + meta.innerHTML + '</div>' : '') + (prog ? prog.outerHTML : '');
+    var acts = ia ? Array.prototype.filter.call(ia.querySelectorAll('button[data-fill],button[data-mark],button[data-res],button[data-fin],button[data-edit],button[data-del]'), function (b) { return !b.closest('summary'); }) : [];
+    openDlg(it.title, body, acts.map(function (b, i) { var c = b.cloneNode(true); c.removeAttribute('data-fill'); c.removeAttribute('data-mark'); c.removeAttribute('data-res'); c.removeAttribute('data-fin'); c.removeAttribute('data-edit'); c.removeAttribute('data-del'); c.setAttribute('data-ivact', i); return c.outerHTML; }).join('') + '<span style="flex:1"></span><button class="btn" data-close>닫기</button>');
+    $$('#dlg [data-ivact]').forEach(function (b) { b.onclick = function () { var src = acts[+b.dataset.ivact]; closeDlg(); if (src) src.click(); }; });
+  }
   function itemCard(it) {
     var A = isAdmin(), T = TYPE[it.type], t = tagOf(it), coll = isColl(it), myL = !A && it.my && safeUrl(it.my.l), link = myL || safeUrl(it.link), perN = A ? Object.keys(it.per || {}).length : 0;
     var hot = careOf(it);
@@ -1548,15 +1576,15 @@
       prog = myDone(it) ? '<div class="st ok">' + ico('check').replace('class="svi ', 'style="width:15px;height:15px;vertical-align:-3px" class="svi ') + ' 제출했어요 · ' + esc(it.mine.at) + '</div>' : isOpen(it) ? '<div class="st" style="color:var(--sub)">해당하는 매장만 제출하면 됩니다</div>' : it.closed ? '' : '<div class="st no">아직 제출하지 않았어요</div>';
     }
     var btn = [];
+    if (!A && it.type === '링크' && link && !it.closed) btn.push('<a class="btn sm" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '열기</a>');
     if (!A && it.type === '링크') btn.push(myDone(it) ? '<button class="btn sm" data-mark="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-mark="' + esc(it.id) + '" data-v="1">' + ico('check') + '다 했어요</button>');
     if (!A && it.type === '양식') btn.push('<button class="btn sm ' + (myDone(it) ? '' : 'pri') + '" data-fill="' + esc(it.id) + '">' + ico('form') + (myDone(it) ? '제출 내용 고치기' : '작성하기') + '</button>');
     if (A && coll) btn.push('<button class="btn sm pri" data-res="' + esc(it.id) + '">' + ico('list') + '제출 현황</button>');
     if (A) btn.push(it.closed ? '<button class="btn sm" data-fin="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-fin="' + esc(it.id) + '" data-v="1">' + ico('check') + '완료하기</button>');
     if (A) btn.push('<details class="imore"><summary class="btn sm" aria-label="더 보기" title="수정·삭제">' + ico('more') + '</summary><div class="imenu"><button class="btn sm" data-edit="' + esc(it.id) + '">' + ico('edit') + '수정</button><button class="btn sm warn" data-del="' + esc(it.id) + '">' + ico('trash') + '삭제</button></div></details>');
-    return '<article class="item' + (coll ? '' : ' ev') + uc(t[0]) + (hot ? ' hot' : '') + (it.closed ? ' closed' : '') + (!A && coll && myDone(it) ? ' mine-done' : '') + '" id="it-' + esc(it.id) + '">' +
+    return '<article class="item' + (coll ? '' : ' ev') + uc(t[0]) + (hot ? ' hot' : '') + (it.closed ? ' closed' : '') + (!A && coll && myDone(it) ? ' mine-done' : '') + '" id="it-' + esc(it.id) + '" data-iview="' + esc(it.id) + '" tabindex="0" title="눌러서 자세히 보기">' +
       '<div class="ih">' + (A && !it.pub ? '<span class="badge bd-off">비공개</span>' : '') + (perN ? '<span class="badge bd-adm">매장별 ' + perN + '곳</span>' : '') + (isOpen(it) ? '<span class="badge bd-adm">' + (A ? '대상 지정 안 함' : '해당 매장만') + '</span>' : '') + '<span class="ihd">' + ddTxt(it) + '</span></div>' +
-      '<h3>' + ctag(it) + ' ' + esc(it.title) + '</h3>' + (it.body ? '<div class="ibw"><p class="ib">' + esc(it.body) + '</p><button type="button" class="ibm" hidden>더 보기</button></div>' : '') + (!A && it.my && it.my.v ? '<div class="mybox"><b>우리 매장</b>' + esc(it.my.v) + '</div>' : '') +
-      '<div data-iph="' + esc(it.id) + '">' + iphHtml(it.id) + '</div>' + (link ? linkCard(link, !!myL, !A && it.type === '링크' && !myDone(it) && !it.closed) : '') +
+      '<h3>' + ctag(it) + ' ' + esc(it.title) + '</h3>' + '<div class="ihint" data-ihint="' + esc(it.id) + '">' + ihintHtml(it, link, !!myL) + '</div>' +
       '<div class="im">' + meta + '</div>' + prog + (btn.length ? '<div class="ia">' + btn.join('') + '</div>' : '') + '</article>';
   }
 
