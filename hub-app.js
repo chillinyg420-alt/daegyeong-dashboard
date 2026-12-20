@@ -2446,7 +2446,7 @@
     else if (ch === '공통') body = block(V.list.filter(function (g) { return has(g, '공통') && match(g); }));
     else body = block(V.list.filter(function (g) { return has(g, ch) && match(g); }), ch + ' 채널') + block(V.list.filter(function (g) { return has(g, '공통') && match(g); }), '모든 채널 공통');
     $('#page').innerHTML = vmdHead() + '<div class="vwrap"><section class="card vlist">' +
-      '<div class="vtop"><div class="seg2 mseg vchips">' + chips + '</div><input class="vq" id="vq" type="search" placeholder="가이드 이름으로 찾기" value="' + esc(st.vmdQ || '') + '"></div>' +
+      '<div class="vtop"><div class="seg2 vseg vchips">' + chips + '</div><input class="vq" id="vq" type="search" placeholder="가이드 이름으로 찾기" value="' + esc(st.vmdQ || '') + '"></div>' +
       (body || '<p class="empty">찾는 가이드가 없습니다.</p>') +
       '<p class="hint vnote">' + (isAdmin() ? '새 가이드를 넣거나 빼려면 알려 주세요. 목록을 고쳐 드립니다.' : '미리보기가 안 보이면 「새 창으로 열기」를 눌러 주세요.') + '</p></section>' +
       '<section class="card vview" id="vview"></section></div>';
