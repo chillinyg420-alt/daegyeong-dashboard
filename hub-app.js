@@ -2270,13 +2270,15 @@
   }
   function myEdit(it, after) {
     if (!it) return;
-    var body = '<div class="myk">' + ['할일', '일정', '메모'].map(function (k) { return '<button type="button" data-ek="' + k + '" class="' + (it.kind === k ? 'on' : '') + '">' + ico(MYK[k][1]) + MYK[k][0] + '</button>'; }).join('') + '</div>' +
+    var isNew = !it.id;   // 새로 만들 때: 할 일·일정만 고르고, 삭제 버튼 없음
+    it = isNew ? { kind: it.kind || '할일', title: '', date: it.date || '', time: '', memo: '', star: false } : it;
+    var body = '<div class="myk">' + (isNew ? ['할일', '일정'] : ['할일', '일정', '메모']).map(function (k) { return '<button type="button" data-ek="' + k + '" class="' + (it.kind === k ? 'on' : '') + '">' + ico(MYK[k][1]) + MYK[k][0] + '</button>'; }).join('') + '</div>' +
       '<label class="fld">내용<input id="meT" maxlength="120" value="' + esc(it.title) + '"></label>' +
       '<div class="myed2"><label class="fld">날짜<input type="date" id="meD" value="' + esc(it.date) + '"></label><label class="fld">시간<input type="time" id="meH" value="' + esc(it.time) + '"></label></div>' +
       '<div class="mychips">' + [['오늘', 0], ['내일', 1], ['다음 주', 7], ['날짜 없음', null]].map(function (x) { return '<button type="button" class="chip" data-ed="' + x[1] + '">' + x[0] + '</button>'; }).join('') + '</div>' +
       '<label class="fld">메모<textarea id="meM" rows="4" maxlength="2000" placeholder="자세한 내용 (선택)">' + esc(it.memo) + '</textarea></label>' +
       '<label class="chk"><input type="checkbox" id="meS"' + (it.star ? ' checked' : '') + '> 중요 (맨 위에)</label>';
-    openDlg(MYK[it.kind][0] + ' 고치기', body, '<button class="btn warn" id="meDel">' + ico('trash') + '삭제</button><span style="flex:1"></span><button class="btn" data-close>취소</button><button class="btn pri" id="meSave">' + ico('check') + '저장</button>');
+    openDlg(isNew ? '할 일 추가' : MYK[it.kind][0] + ' 고치기', body, (isNew ? '' : '<button class="btn warn" id="meDel">' + ico('trash') + '삭제</button>') + '<span style="flex:1"></span><button class="btn" data-close>취소</button><button class="btn pri" id="meSave">' + ico('check') + '저장</button>');
     var kind = it.kind;
     var fit = function () {   // 메모는 날짜 칸을 숨기고 「제목·설명」으로 보이기
       var m = kind === '메모';
@@ -2296,10 +2298,12 @@
       api('mySave', { item: o }).then(function (r) {
         $('#meSave').disabled = false;
         if (!r.ok) { if (r.code !== 'AUTH') toast(r.err); return; }
-        var i = st.my.list.indexOf(it); if (i >= 0) st.my.list[i] = r.item;
-        closeDlg(); toast('저장했습니다.'); after();
+        st.my = st.my || { list: [] };
+        if (isNew) st.my.list.push(r.item); else { var i = st.my.list.indexOf(it); if (i >= 0) st.my.list[i] = r.item; }
+        closeDlg(); toast(isNew ? '「' + r.item.title + '」' + (r.item.date ? ' ' + myWhen(r.item, st.home.today) : '') + ' 추가했습니다.' : '저장했습니다.'); after();
       });
     };
+    if (isNew) { setTimeout(function () { var t = $('#meT'); if (t) t.focus(); }, 30); return; }
     $('#meDel').onclick = function () {
       if (!confirm('「' + it.title + '」을 지울까요?')) return;
       api('myDel', { id: it.id }).then(function (r) {
@@ -2357,16 +2361,23 @@
     mGo.onclick = memoSave;
   }
   /* 홈 카드: 지난·오늘·내일 할 일과 빠른 추가 */
-  function myCardHtml() { return '<section class="card" id="myCard"><h2>' + ico('check') + '내 할 일 <span class="mut sm" style="font-weight:600">' + (isAdmin() ? '나만 보기' : '우리 매장만 보기') + '</span><button class="link" data-goto="my" style="margin-left:auto">전체 ›</button></h2><p class="hint">불러오는 중…</p></section>'; }
+  function myCardHtml() { return '<section class="card" id="myCard"><h2>' + ico('check') + '내 할 일 <span class="mut sm" style="font-weight:600">' + (isAdmin() ? '나만 보기' : '우리 매장만 보기') + '</span><span class="mch">' + '<button class="btn pri sm" data-mynew>' + ico('plus') + '추가</button><button class="link" data-goto="my">전체 ›</button></span></h2><p class="hint">불러오는 중…</p></section>'; }
+  var MY_CARD_N = 5;   // 홈 카드에 먼저 보이는 개수 (나머지는 펼치기)
+  function myCardSort(a, b) {   // 가까운 날짜부터, 날짜 없는 것은 맨 뒤
+    return (a.date || '9999').localeCompare(b.date || '9999') || (a.time || '99').localeCompare(b.time || '99') || (b.star ? 1 : 0) - (a.star ? 1 : 0) || a.created.localeCompare(b.created);
+  }
   function myCardPaint() {
     var c = $('#myCard'); if (!c || st.page !== 'home' || !st.my) return;
     var head = c.querySelector('h2').outerHTML, today = st.home.today;
     if (st.my.err) { c.innerHTML = head + '<p class="hint">' + esc(st.my.err) + '</p>'; bindPage(); return; }
-    var list = st.my.list.filter(function (it) { var g = myGroup(it, today); return g === 'over' || g === 'today' || g === 'tmr'; }).sort(mySort);
-    var rest = st.my.list.filter(function (it) { return it.kind !== '메모' && !it.done; }).length - list.length;
-    c.innerHTML = head + myAddHtml(true) + (list.length ? '<ul class="myl">' + list.slice(0, 6).map(function (it) { return myRow(it, today); }).join('') + '</ul>' : '<p class="hint" style="margin:6px 2px 0">오늘·내일 할 일이 없습니다.</p>') +
-      (rest > 0 || list.length > 6 ? '<button class="link" data-goto="my" style="margin-top:6px">나머지 ' + (rest + Math.max(0, list.length - 6)) + '건 보기 ›</button>' : '');
-    myBindAdd(c, true, myCardPaint); myBindRows(c, myCardPaint); bindPage();
+    var list = st.my.list.filter(function (it) { var g = myGroup(it, today); return g !== 'memo' && g !== 'done' && g !== 'pastcal'; }).sort(myCardSort);
+    var more = list.length - MY_CARD_N, open = !!st.myCardOpen && more > 0;
+    c.innerHTML = head + (list.length ? '<ul class="myl">' + list.slice(0, open ? list.length : MY_CARD_N).map(function (it) { return myRow(it, today); }).join('') + '</ul>' +
+      (more > 0 ? '<button class="mymore" data-mymore aria-expanded="' + open + '">' + (open ? '접기 ▲' : '나머지 ' + more + '건 펼치기 ▼') + '</button>' : '')
+      : '<p class="hint" style="margin:6px 2px 0">남은 할 일이 없습니다. 「추가」를 눌러 적어 보세요.</p>');
+    var mb = c.querySelector('[data-mymore]'); if (mb) mb.onclick = function () { st.myCardOpen = !open; myCardPaint(); };
+    c.querySelector('[data-mynew]').onclick = function () { myEdit({ kind: '할일' }, myCardPaint); };
+    myBindRows(c, myCardPaint); bindPage();
   }
 
   /* ---------- 매장 기본 정보 (매장정보 MASTER): 화면에서는 보기만, 고칠 내용은 시트에서 ---------- */

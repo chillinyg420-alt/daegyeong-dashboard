@@ -1221,3 +1221,9 @@ html,body{background:#e6eaf1}
 .mmnew input{font-weight:700}
 .mmnew input:focus,.mmnew textarea:focus{outline:2px solid #b9cdfb;border-color:var(--acc)}
 .mmbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+/* 홈 내 할 일 카드: 추가 버튼·펼치기 */
+#myCard h2 .mch{margin-left:auto;display:inline-flex;align-items:center;gap:10px}
+.mymore{display:block;width:100%;margin-top:8px;padding:9px 12px;border:1px dashed #c7d3ec;border-radius:12px;background:#f7f9fc;color:var(--blu);font-size:14px;font-weight:800;cursor:pointer}
+.mymore:hover{background:#eef3fd}
+#myCard h2 .mch>*{margin-left:0}
