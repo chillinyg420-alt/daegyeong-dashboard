@@ -375,7 +375,7 @@
     openDlg('프로모션 불러오기', '<p class="hint">드라이브에서 가장 최근의 프로모션 파일을 읽고 있습니다…</p>', false);
     api('promoPreview', {}).then(function (r) {
       if (!r.ok) { if (r.code !== 'AUTH') $('#dlgB').innerHTML = '<p class="hb-alert r">' + esc(r.err) + '</p>'; $('#dlgF').hidden = false; $('#dlgF').innerHTML = '<button class="btn" data-close>닫기</button>'; $$('#dlg [data-close]').forEach(function (b) { b.onclick = closeDlg; }); return; }
-      var lab = { 'new': ['새 행사', 'b'], changed: ['기간 바뀜', 'y'], same: ['이미 있음', 'n'] };
+      var lab = { 'new': ['새 행사', 'b'], changed: ['기간 바뀜', 'y'], more: ['내용 추가', 'b'], same: ['이미 있음', 'n'] };
       var rows = r.list.map(function (x, i) {
         var l = lab[x.state];
         return '<label class="prw ' + x.state + '"><input type="checkbox" data-pk="' + esc(x.kind + '|' + x.title) + '"' + (x.state === 'same' ? ' disabled' : ' checked') + '>' +
@@ -384,7 +384,7 @@
           '<i class="prs ' + l[1] + '">' + l[0] + '</i></label>';
       }).join('');
       var todo = r.list.filter(function (x) { return x.state !== 'same'; }).length;
-      $('#dlgB').innerHTML = '<p class="hint">읽은 파일: <b>' + esc(r.file) + '</b><br>체크한 행사만 일정(모든 매장)으로 넣습니다. 이미 있는 행사는 기간만 고칩니다.</p>' +
+      $('#dlgB').innerHTML = '<p class="hint">읽은 파일: <b>' + esc(r.file) + '</b><br>체크한 행사만 일정(모든 매장)으로 넣습니다. 이미 있는 행사는 기간과 행사 내용만 고칩니다.</p>' +
         (r.list.length ? '<div class="prl">' + rows + '</div>' : '<p class="empty">파일의 report 탭에서 "(정규) 12/11 ~ 12/31 …" 같은 줄을 찾지 못했습니다.</p>');
       $('#dlgF').hidden = false;
       $('#dlgF').innerHTML = '<button class="btn" data-close>닫기</button>' + (todo ? '<button class="btn pri" id="prGo">' + ico('check') + '일정에 넣기</button>' : '');
@@ -1094,6 +1094,11 @@
     P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
     P.querySelectorAll('[data-res]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); results(b.dataset.res); }; });
     P.querySelectorAll('[data-do]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); doItem(b.dataset.do); }; });
+    P.querySelectorAll('[data-pmo]').forEach(function (b) {
+      var open = function () { promoView(find(b.dataset.pmo)); };
+      b.onclick = function (e) { if (e.target.closest('[data-edit],[data-del]')) return; open(); };
+      b.onkeydown = function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); open(); } };
+    });
     P.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editItem(find(b.dataset.edit)); }; });
     P.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { delItem(find(b.dataset.del)); }; });
     P.querySelectorAll('[data-mark]').forEach(function (b) { b.onclick = function () { markLink(find(b.dataset.mark), b.dataset.v === '1', b); }; });
@@ -1107,7 +1112,7 @@
   function isPromo(it) { return it && it.type === '일정' && PROMO_RE.test(it.title || ''); }
   function splitPromo(h) { h.promos = h.items.filter(isPromo); h.items = h.items.filter(function (it) { return !isPromo(it); }); }
   function promoCardHtml() {
-    var h = st.home, A = isAdmin(), t = h.today, end = addDays(t, 14);
+    var h = st.home, A = isAdmin(), t = h.today, end = addDays(t, PROMO_SOON);
     var rows = (h.promos || []).filter(function (it) { var s0 = it.start || it.due, e0 = it.due || it.start; return e0 && e0 >= t && s0 <= end; })
       .map(function (it) {
         var s0 = it.start || it.due, e0 = it.due || it.start, on = s0 <= t;
@@ -1119,12 +1124,36 @@
       var it = r.it, kind = /^스팟/.test(it.body || '') ? '스팟' : '정규';
       /* 프로모션은 마감이 아닌 행사 기간: 빨강·노랑·연두(마감 색)와 「남음」은 쓰지 않고 파랑(진행 중)·회색(시작 전)만 */
       var st0 = r.on ? (r.left === 0 ? '오늘 종료' : r.left === 1 ? '내일 종료' : md(r.e0).replace(/\(.\)$/, '') + ' 종료 · ' + r.left + '일 뒤') : (r.left === 1 ? '내일 시작' : r.left + '일 뒤 시작');
-      return '<li class="' + (r.on ? 'on' : 'soon') + '"><span class="prk' + (kind === '스팟' ? ' s' : '') + '">' + kind + '</span><b>' + esc(it.title.replace(PROMO_RE, '')) + '</b>' +
+      return '<li class="' + (r.on ? 'on' : 'soon') + '" data-pmo="' + esc(it.id) + '" role="button" tabindex="0" title="눌러서 행사 내용 보기"><span class="prk' + (kind === '스팟' ? ' s' : '') + '">' + kind + '</span><b>' + esc(it.title.replace(PROMO_RE, '')) + '</b>' +
         '<span class="pmd">' + md(r.s0) + ' ~ ' + md(r.e0) + '</span><span class="pms ' + (r.on ? (r.left <= 2 ? 'b end' : 'b') : 'g') + '">' + st0 + '</span>' +
-        (A ? '<span class="pma"><button class="link" data-edit="' + esc(it.id) + '">수정</button><button class="link warn" data-del="' + esc(it.id) + '">삭제</button></span>' : '') + '</li>';
-    }).join('') + '</ul>' : '<p class="empty">진행 중이거나 2주 안에 시작하는 프로모션이 없습니다.' + (A ? ' 「불러오기」로 최신 파일을 읽어 오세요.' : '') + '</p>';
-    return '<section class="card pmc ptop"><h2>' + ico('tag') + '프로모션 <span class="mut sm" style="font-weight:600">진행 중 ' + nOn + '건 · 2주 안 시작 ' + nSoon + '건</span>' +
+        '<span class="pma">' + (A ? '<button class="link" data-edit="' + esc(it.id) + '">수정</button><button class="link warn" data-del="' + esc(it.id) + '">삭제</button>' : '') + '<span class="pmv">내용 보기 ›</span></span></li>';
+    }).join('') + '</ul>' : '<p class="empty">진행 중이거나 한 달 안에 시작하는 프로모션이 없습니다.' + (A ? ' 「불러오기」로 최신 파일을 읽어 오세요.' : '') + '</p>';
+    return '<section class="card pmc ptop"><h2>' + ico('tag') + '프로모션 <span class="mut sm" style="font-weight:600">진행 중 ' + nOn + '건 · 다가오는 행사 ' + nSoon + '건</span>' +
       (A ? '<button class="btn sm" data-act="promo" style="margin-left:auto">' + ico('cal') + '불러오기</button>' : '') + '</h2>' + list + '</section>';
+  }
+  var PROMO_SOON = 31;   // 홈 프로모션 카드: 며칠 안에 시작하는 행사까지 보일지
+  function promoFileUrl(it) {   // 행사에 저장된 파일 주소 → 없으면 메뉴의 「프로모션 일정」 바로가기
+    var u = safeUrl(it && it.link);
+    if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)) return u;
+    var m = (st.home.menus || []).filter(function (x) { return /프로모션/.test(String(x.name || '')) && safeUrl(x.url); })[0];
+    return m ? safeUrl(m.url) : '';
+  }
+  function promoView(it) {
+    if (!it) return;
+    var t = st.home.today, s0 = it.start || it.due, e0 = it.due || it.start, on = s0 <= t;
+    var body = String(it.body || ''), cut = body.indexOf('\n\n');
+    var head = cut >= 0 ? body.slice(0, cut) : body, detail = cut >= 0 ? body.slice(cut + 2).trim() : '';
+    var kind = /^스팟/.test(head) ? '스팟' : '정규';
+    var left = Math.round((dt(on ? e0 : s0) - dt(t)) / 864e5);
+    var state = on ? (left === 0 ? '오늘 종료' : left + '일 뒤 종료') : (left === 1 ? '내일 시작' : left + '일 뒤 시작');
+    var secs = detail ? detail.split(/\n(?=■ )/).map(function (b) {
+      var nl = b.indexOf('\n'), name = /^■ /.test(b) ? b.slice(2, nl < 0 ? b.length : nl) : '', txt = name ? (nl < 0 ? '' : b.slice(nl + 1)) : b;
+      return '<div class="pmsec">' + (name ? '<h4>' + esc(name) + '</h4>' : '') + '<p>' + esc(txt.trim()) + '</p></div>';
+    }).join('') : '<p class="empty" style="margin:4px 0 0">행사 내용이 아직 들어오지 않았어요. 아래 「프로모션 파일 열기」로 확인해 주세요.' + (isAdmin() ? '<br>「불러오기」를 한 번 더 하면 내용이 채워집니다.' : '') + '</p>';
+    var url = promoFileUrl(it);
+    openDlg(it.title.replace(PROMO_RE, ''),
+      '<div class="pmhd"><span class="prk' + (kind === '스팟' ? ' s' : '') + '">' + kind + '</span><b>' + md(s0) + ' ~ ' + md(e0) + '</b><span class="pms ' + (on ? 'b' : 'g') + '">' + state + '</span></div>' + secs,
+      (url ? '<a class="btn pri" href="' + esc(url) + '" target="_blank" rel="noopener">' + ico('ext') + '프로모션 파일 열기</a>' : '') + '<span style="flex:1"></span><button class="btn" data-close>닫기</button>');
   }
   function doItem(id) { var it = find(id); if (!it) return; if (it.type === '양식') fillForm(it); else focusItem(id); }
 

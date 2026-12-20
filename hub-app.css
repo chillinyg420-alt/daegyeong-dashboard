@@ -1227,3 +1227,18 @@ html,body{background:#e6eaf1}
 .mymore{display:block;width:100%;margin-top:8px;padding:9px 12px;border:1px dashed #c7d3ec;border-radius:12px;background:#f7f9fc;color:var(--blu);font-size:14px;font-weight:800;cursor:pointer}
 .mymore:hover{background:#eef3fd}
 #myCard h2 .mch>*{margin-left:0}
+
+/* 프로모션: 줄을 누르면 내용 창 */
+.pml li[data-pmo]{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.pml li[data-pmo]:hover{border-color:#c7d3ec;box-shadow:0 4px 14px rgba(16,24,40,.08)}
+.pml li[data-pmo]:focus-visible{outline:2px solid #b9cdfb;outline-offset:2px}
+.pml b{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pml .pma{align-items:center}
+.pml .pmv{font-size:12px;font-weight:800;color:var(--blu);white-space:nowrap}
+.pmhd{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.pmhd b{font-size:15px;color:var(--ink)}
+.pmhd .pms{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px}
+.pmhd .pms.b{background:#e6eeff;color:#1f4fbf}.pmhd .pms.g{background:#eef1f5;color:#475569}
+.pmsec{border:1px solid var(--line);border-radius:12px;padding:10px 13px;margin:0 0 8px;background:#fbfcfe}
+.pmsec h4{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--blu)}
+.pmsec p{margin:0;font-size:14px;line-height:1.6;color:var(--tx);white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
