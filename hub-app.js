@@ -2212,16 +2212,17 @@
       (it.kind === '일정' ? '<i>일정</i>' : '') + (it.memo ? '<span class="mmo">' + esc(it.memo.split('\n')[0].slice(0, 60)) + '</span>' : '') + '</span></div>' +
       '<button class="mys' + (it.star ? ' on' : '') + '" data-mystar="' + esc(it.id) + '" aria-label="중요">★</button></li>';
   }
+  function myAddKind() { return st.myKind === '일정' ? '일정' : '할일'; }   // 왼쪽 추가 칸은 할 일·일정만 (메모는 오른쪽 칸에서)
   function myAddHtml(compact) {
     return '<div class="myadd' + (compact ? ' cp' : '') + '">' +
-      (compact ? '' : '<div class="myk">' + ['할일', '일정', '메모'].map(function (k) { return '<button data-myk="' + k + '" class="' + ((st.myKind || '할일') === k ? 'on' : '') + '">' + ico(MYK[k][1]) + MYK[k][0] + '</button>'; }).join('') + '</div>') +
+      (compact ? '' : '<div class="myk">' + ['할일', '일정'].map(function (k) { return '<button data-myk="' + k + '" class="' + (myAddKind() === k ? 'on' : '') + '">' + ico(MYK[k][1]) + MYK[k][0] + '</button>'; }).join('') + '</div>') +
       '<div class="myin"><input id="myQ' + (compact ? 'c' : '') + '" maxlength="120" autocomplete="off" placeholder="' + (compact ? '할 일 추가 (예: 내일 3시 재고 정리)' : '적고 Enter (예: 금요일 오후 2시 VMD 점검)') + '"><button class="btn pri sm" data-myaddgo>' + ico('plus') + '추가</button></div>' +
       '<div class="myhint" id="myH' + (compact ? 'c' : '') + '"></div></div>';
   }
   function myBindAdd(root, compact, after) {
     var inp = root.querySelector('#myQ' + (compact ? 'c' : '')), hint = root.querySelector('#myH' + (compact ? 'c' : ''));
     if (!inp) return;
-    var kind = function () { return compact ? '할일' : (st.myKind || '할일'); };
+    var kind = function () { return compact ? '할일' : myAddKind(); };
     var paint = function () {
       var p = myParse(inp.value, st.home.today);
       hint.innerHTML = inp.value.trim() ? '<span>' + MYK[kind()][0] + '</span>' + (p.date ? '<b>' + esc(myWhen({ date: p.date, time: p.time }, st.home.today)) + '</b>' : (p.time ? '<b>오늘 ' + p.time + '</b>' : (kind() === '일정' ? '<b class="r">날짜를 적어 주세요</b>' : '<i>날짜 없음</i>'))) + (kind() !== '메모' && !p.date && !p.time ? '<i class="tip">· 오늘, 내일, 12/20, 금요일, 오후 3시처럼 적으면 날짜가 됩니다</i>' : '') : '';
@@ -2277,11 +2278,19 @@
       '<label class="chk"><input type="checkbox" id="meS"' + (it.star ? ' checked' : '') + '> 중요 (맨 위에)</label>';
     openDlg(MYK[it.kind][0] + ' 고치기', body, '<button class="btn warn" id="meDel">' + ico('trash') + '삭제</button><span style="flex:1"></span><button class="btn" data-close>취소</button><button class="btn pri" id="meSave">' + ico('check') + '저장</button>');
     var kind = it.kind;
-    $$('#dlg [data-ek]').forEach(function (b) { b.onclick = function () { kind = b.dataset.ek; $$('#dlg [data-ek]').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
+    var fit = function () {   // 메모는 날짜 칸을 숨기고 「제목·설명」으로 보이기
+      var m = kind === '메모';
+      $('#dlg .myed2').style.display = m ? 'none' : ''; $('#dlg .mychips').style.display = m ? 'none' : '';
+      $('#meT').parentNode.firstChild.nodeValue = m ? '제목' : '내용';
+      $('#meM').parentNode.firstChild.nodeValue = m ? '설명' : '메모';
+    };
+    $$('#dlg [data-ek]').forEach(function (b) { b.onclick = function () { kind = b.dataset.ek; $$('#dlg [data-ek]').forEach(function (x) { x.classList.toggle('on', x === b); }); fit(); }; });
+    fit();
     $$('#dlg [data-ed]').forEach(function (b) { b.onclick = function () { $('#meD').value = b.dataset.ed === 'null' ? '' : addDays(st.home.today, +b.dataset.ed); if (b.dataset.ed === 'null') $('#meH').value = ''; }; });
     $('#meSave').onclick = function () {
       var o = { id: it.id, kind: kind, title: $('#meT').value, date: $('#meD').value, time: $('#meD').value ? $('#meH').value : '', memo: $('#meM').value, star: $('#meS').checked };
-      if (!o.title.trim()) { toast('내용을 적어 주세요.'); return; }
+      if (o.kind === '메모') { o.date = ''; o.time = ''; }
+      if (!o.title.trim()) { toast(o.kind === '메모' ? '제목을 적어 주세요.' : '내용을 적어 주세요.'); return; }
       if (o.kind === '일정' && !o.date) { toast('일정은 날짜가 필요합니다.'); return; }
       $('#meSave').disabled = true;
       api('mySave', { item: o }).then(function (r) {
@@ -2326,15 +2335,26 @@
     }).join('');
     box.innerHTML = '<div class="mygrid"><section class="card myc1"><h2>' + ico('check') + '할 일·일정 <span class="mut sm" style="font-weight:600">남은 ' + openN + '건</span></h2>' + myAddHtml(false) +
       (secs || done ? secs + done : '<p class="empty">아직 등록한 할 일이 없습니다. 위 칸에 적고 Enter를 누르세요.</p>') + '</section>' +
-      '<section class="card myc2"><h2>' + ico('edit') + '메모 <span class="mut sm" style="font-weight:600">' + (by.memo || []).length + '개</span><button class="link" data-mymemo style="margin-left:auto">+ 새 메모</button></h2>' +
+      '<section class="card myc2"><h2>' + ico('edit') + '메모 <span class="mut sm" style="font-weight:600">' + (by.memo || []).length + '개</span></h2>' +
+      '<div class="mmnew"><input id="mmT" maxlength="120" autocomplete="off" placeholder="제목 (예: 택배 마감 시간)"><textarea id="mmD" rows="3" maxlength="2000" placeholder="설명 (선택) · 예: 평일 오후 4시, 토요일 오후 1시"></textarea><div class="mmbar"><span class="mut sm">메모는 나만 봅니다</span><button class="btn pri sm" id="mmGo">' + ico('plus') + '메모 저장</button></div></div>' +
       (memos ? '<div class="mmg">' + memos + '</div>' : '<p class="empty">자주 보는 업무 메모를 적어 두세요.<br>예: 택배 마감 시간, 거래처 연락 순서</p>') + '</section></div>';
     myBindAdd(box, false, myPaint);
     myBindRows(box, myPaint);
     var dd = box.querySelector('.mydone'); if (dd) dd.ontoggle = function () { st.myDoneOpen = dd.open; };
-    box.querySelector('[data-mymemo]').onclick = function () {
-      st.myKind = '메모'; box.querySelectorAll('[data-myk]').forEach(function (x) { x.classList.toggle('on', x.dataset.myk === '메모'); });
-      var q = $('#myQ'); q.focus(); q.dispatchEvent(new Event('input'));
+    var mT = $('#mmT'), mD = $('#mmD'), mGo = $('#mmGo');
+    var memoSave = function () {
+      var t = mT.value.trim(); if (!t) { toast('메모 제목을 적어 주세요.'); mT.focus(); return; }
+      mGo.disabled = true;
+      api('mySave', { item: { kind: '메모', title: t, memo: mD.value.trim(), date: '', time: '' } }).then(function (r) {
+        mGo.disabled = false;
+        if (!r.ok) { if (r.code !== 'AUTH') toast(r.err); return; }
+        st.my.list.push(r.item); toast('「' + r.item.title + '」 메모를 저장했습니다.'); myPaint();
+        var again = $('#mmT'); if (again) again.focus();
+      });
     };
+    mT.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); mD.focus(); } };
+    mD.onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); memoSave(); } };
+    mGo.onclick = memoSave;
   }
   /* 홈 카드: 지난·오늘·내일 할 일과 빠른 추가 */
   function myCardHtml() { return '<section class="card" id="myCard"><h2>' + ico('check') + '내 할 일 <span class="mut sm" style="font-weight:600">' + (isAdmin() ? '나만 보기' : '우리 매장만 보기') + '</span><button class="link" data-goto="my" style="margin-left:auto">전체 ›</button></h2><p class="hint">불러오는 중…</p></section>'; }
