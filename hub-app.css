@@ -133,8 +133,8 @@ a.tool:hover{border-color:#c8d6f6;background:#f7faff}.tool.off{opacity:.6}
 .item{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px 16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .item.hot{border-color:#f3c3bf;box-shadow:0 0 0 3px rgba(212,52,43,.06)}.item.mine-done{background:#fbfefc}
 .item .ih{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.item .ih .tag{margin-left:auto}
-.item h3{margin:0;font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--ink);word-break:break-all}
-.item .ib{margin:0;font-size:13.5px;color:var(--sub);white-space:pre-wrap;word-break:break-all;max-height:4.6em;overflow:hidden}
+.item h3{margin:0;font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.item .ib{margin:0;font-size:13.5px;color:var(--sub);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;max-height:4.6em;overflow:hidden}
 .item .im{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}.item .im b{color:var(--sub);font-weight:700}
 .item .ia{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
 .item .st{font-size:12.5px;font-weight:700}.st.ok{color:var(--grn)}.st.no{color:var(--red)}
@@ -229,7 +229,7 @@ dialog::backdrop{background:rgba(10,20,45,.45)}
 .car .cc{flex:0 0 250px;scroll-snap-align:start;border:1px solid var(--line);border-radius:16px;padding:14px;background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:8px;border-top:4px solid #2f6bff}
 .car .cc:hover{box-shadow:0 8px 20px rgba(16,24,40,.08)}
 .car .cc.r{border-top-color:#e5484d}.car .cc.y{border-top-color:#f3c74f}.car .cc.ok,.car .cc.g{border-top-color:#b8c0d2}
-.car .cc .cd{font-size:12px;font-weight:800;color:var(--acc)}.car .cc h4{margin:0;font-size:15px;color:var(--ink);line-height:1.35;word-break:break-all}
+.car .cc .cd{font-size:12px;font-weight:800;color:var(--acc)}.car .cc h4{margin:0;font-size:15px;color:var(--ink);line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
 .car .cc .cs{font-size:12px;color:var(--mut);margin-top:auto}
 .car .cn{position:absolute;top:50%;transform:translateY(-60%);width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;box-shadow:0 4px 12px rgba(16,24,40,.12);cursor:pointer;font-size:18px;color:var(--sub);z-index:2}
 .car .cn.pv{left:-10px}.car .cn.nx{right:-10px}
