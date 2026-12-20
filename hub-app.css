@@ -1,5 +1,5 @@
 /* DAEGYEONG TOTAL HUB — 업무 허브 화면 (매출 대시보드 틀과 같은 디자인) */
-:root{--hub:#0f2552;--hub2:#16306b;--acc:#2f5fd0;--bg:#f3f5fa;--ink:#0c1d3e;--tx:#1d2433;--sub:#56607a;--mut:#8a93a8;--line:#e6eaf2;--card:#fff;
+:root{--hub:#0f2552;--hub2:#16306b;--acc:#2f5fd0;--bg:#f3f5fa;--ink:#0c1d3e;--tx:#1d2433;--sub:#56607a;--mut:#667085;--line:#e6eaf2;--card:#fff;
  --red:#d4342b;--redbg:#fdecec;--yel:#a15c00;--yelbg:#fff4d6;--grn:#15803d;--grnbg:#e9f8ef;--blu:#1f56c9;--blubg:#e8f0ff}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--tx);font-family:'Pretendard Variable',Pretendard,'Malgun Gothic','Apple SD Gothic Neo',system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
