@@ -870,7 +870,23 @@
     $$('#page [data-car]').forEach(function (b) { b.onclick = function () { var t = $('#carT'); t.scrollBy({ left: +b.dataset.car * (t.clientWidth * 0.8), behavior: 'smooth' }); }; });
     bindPage(); bindNotices(); loadShiftCard(); loadToolCard(); myLoad().then(myCardPaint);
     $('#qFav').onclick = favDlg;
+    homeFold();
     $$('#page [data-hqall]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); st.sx = 'mine'; ls('dg_sx', 'mine'); go('sched'); }; });
+  }
+  /* 홈 아래쪽 카드(도구 진행 현황·빠른 업무 실행): 휴대폰에서는 접어 두고 제목을 누르면 펼침. 펼침 여부는 이 기기에 기억 (2026-12-21) */
+  function homeFold() {
+    if (!window.matchMedia('(max-width:700px)').matches) return;
+    var qf = $('#qFav');
+    [['tool', $('#toolCard')], ['quick', qf && qf.closest('section')]].forEach(function (x) {
+      var c = x[1]; if (!c) return;
+      var k = 'dg_fold_' + x[0], h2 = c.querySelector('h2');
+      c.classList.add('fold'); c.classList.toggle('shut', ls(k) !== 'open');
+      h2.setAttribute('role', 'button'); h2.setAttribute('aria-expanded', c.classList.contains('shut') ? 'false' : 'true');
+      h2.addEventListener('click', function (e) {
+        if (e.target.closest('button,a')) return;
+        var shut = c.classList.toggle('shut'); ls(k, shut ? null : 'open'); h2.setAttribute('aria-expanded', shut ? 'false' : 'true');
+      });
+    });
   }
   /* 홈 「내 업무」 카드 (지역장만): 본사 보고를 마감 순으로. 누르면 작성 시트가 바로 열림 */
   function hqCardHtml() {

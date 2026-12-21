@@ -1930,3 +1930,20 @@ html.dk .steps li.on{border-color:var(--acc)}html.dk .steps li.done{border-color
 /* ===== 2026-12-21 근무표: 대부분인 '근무'는 흐리게, 휴무·연차 같은 예외만 눈에 띄게 ===== */
 .ms.k-W{background:#eef1f6;color:#667085;font-weight:700}
 html.dk .ms.k-W{background:#28221d;color:#a39484}
+
+/* ===== 2026-12-21 홈 정리(휴대폰): 급한 알림 줄 · 아래쪽 카드 접기 ===== */
+@media(max-width:700px){
+ .hb-alert{flex-wrap:wrap;align-items:flex-start;row-gap:8px;column-gap:8px;padding:11px 13px}
+ .hb-alert>.svi{flex:0 0 auto;margin-top:2px}
+ .hb-alert>b{white-space:nowrap}
+ .hb-alert>span{flex:1 1 calc(100% - 70px);min-width:0;line-height:1.45}
+ .hb-alert>.btn{margin-left:auto}
+ .hb-alert>.ncount{flex:0 0 auto}
+ .card.fold>h2{cursor:pointer;user-select:none}
+ .card.fold>h2::after{content:'▾';margin-left:6px;color:var(--mut);font-size:13px;transition:transform .2s}
+ .card.fold:not(.shut)>h2::after{transform:rotate(180deg)}
+ .card.fold.shut>:not(h2){display:none}
+ .card.fold.shut>h2{margin-bottom:0;padding-bottom:0;border-bottom:0;white-space:nowrap}
+ .card.fold.shut>h2 .mut,.card.fold.shut>h2 .link{display:none}
+ .card.fold.shut>h2::after{margin-left:auto}
+}
