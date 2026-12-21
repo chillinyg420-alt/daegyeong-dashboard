@@ -100,7 +100,8 @@ function vWk(){
  // 요일별
  {const s=dts(i)[2],lab=['월','화','수','목','금','토','일'],cy=[],py=[];for(let j=0;j<7;j++){const d=new Date(s);d.setDate(d.getDate()+j);const k=dayIdx(d);cy.push(dayAmt(G,k));py.push(dayAmt(G,k-364))}
   h+=`<div class="wk2">`+U().card('요일별 매출',`${wname(i)} · 전년 같은 요일과 비교`,barLine(lab.map((l,j)=>{const d=new Date(s);d.setDate(d.getDate()+j);return `${l} ${d.getMonth()+1}/${d.getDate()}`}),cy,py,{h:220}));
-  h+=U().card('많이 움직인 브랜드·분류',`${wname(i)} vs 전년 같은 요일 주 · 판매상세 합계 기준`,movers(G,i))+`</div>`}
+  h+=U().card('많이 움직인 브랜드·분류',`${wname(i)} vs 전년 같은 요일 주 · ${PR()?'매장매출 기준'+(G==='대경지역'?' · 비교 가능 매장끼리':''):'판매상세 합계 기준'}`,movers(G,i))+`</div>`}
+ h+=prodWeek(G,i);
  // 매장 표 / 지역 내 위치
  if(G==='대경지역')h+=storeTable(i);else h+=rankCard(G,i);
  h+=`<div class="note">※ ${W.note}. 재고통합 과거 주차는 월 공식값을 그 달 매장매출 날짜 비중으로 나눈 값(월 합계는 공식값과 같음), 26년 12월부터는 주차 공식값.</div>`;
@@ -129,11 +130,67 @@ function cumCard(G,i){
 
 function movers(G,i){
  const one=(M,lab)=>{if(!M||!pyOK(i))return '<div class="note">전년 비교 자료가 없습니다.</div>';
-  const r=Object.entries(M).filter(([n])=>n!=='기타').map(([n,a])=>[n,a[i]||0,a[i-52]||0]).map(([n,c,p])=>[n,c,p,c-p]).filter(x=>x[1]||x[2]);
+  const kk=lab==='브랜드'?'b':'c',r=Object.entries(M).filter(([n])=>n!=='기타').map(([n,a])=>{const q=prCmp(G,kk,n,i);return q?[n,...q]:[n,a[i]||0,a[i-52]||0]}).map(([n,c,p])=>[n,c,p,c-p]).filter(x=>x[1]||x[2]);
   const up=r.filter(x=>x[3]>0).sort((a,b)=>b[3]-a[3]).slice(0,4),dn=r.filter(x=>x[3]<0).sort((a,b)=>a[3]-b[3]).slice(0,4),mx=Math.max(1,...[...up,...dn].map(x=>Math.abs(x[3])));
   const row=x=>`<div class="mvr"><span class="mvn" title="${x[0]}">${x[0].replace('>',' · ')}</span><span class="mvb"><i style="width:${Math.abs(x[3])/mx*100}%;background:${x[3]>=0?'#5b86e5':'#e0675d'}"></i></span><b class="${x[3]<0?'neg':'pos'}">${x[3]>=0?'+':''}${fEok(x[3])}</b><small>${x[2]?((x[1]/x[2]-1)*100).toFixed(0)+'%':'신규'}</small></div>`;
   return `<div class="mvh">${lab}</div>${up.map(row).join('')||'<div class="note">증가 없음</div>'}${dn.map(row).join('')||'<div class="note">감소 없음</div>'}`};
  return `<div class="mvw"><div>${one(WK().brd[G],'브랜드')}</div><div>${one(WK().cat[G],'분류 (대 · 중)')}</div></div>`}
+
+// ══ 상품·재고 요약 (2026-12-21) — wk.pr(wk_prod.py). 판매는 모두 매장매출, 주차 재고는 그 주 일요일 마감
+const PR=()=>WK().pr;
+const KEY={b:'brd',c:'cat'};
+const nm=n=>hesc(n.replace('>',' · '));
+// 비교용 [금년, 전년]: 지역은 비교 가능 매장끼리, 매장은 비교 가능 주만
+function prCmp(g,k,n,i){const P=PR();if(!P||!pyOK(i))return null;
+ if(g==='대경지역'){const r=P.rc[k][n];return r?[r[0][i-P.f0],r[1][i-P.f0]]:null}
+ const a=(WK()[KEY[k]][g]||{})[n];return a&&WK().cmp[g]&&WK().cmp[g][i]?[a[i],a[i-52]]:null}
+const wks=v=>v&&v[1]>0?v[0]/v[1]:null;
+const fW=w=>w==null?'-':(w>=99.5?'99주+':Math.round(w)+'주');
+// 판정은 월 화면(재고 과부족)과 같은 기준: 52주 초과, 또는 재고 증가율이 판매 증가율보다 40%p 이상 높고 26주 초과 = 과다 · 8주 미만(판매 유지·증가) = 부족
+const stk=(v,yo,sy)=>{if(!v)return '';const q=wks(v);if(q==null)return v[0]>0?'무판매':'';const w=Math.round(q);return w>52||(sy!=null&&yo!=null&&sy-yo>=0.4&&w>26)?'과다':w<8&&(yo==null||yo>=0)?'부족':'적정'};
+const wChip=(v,tag)=>tag?chip(`${tag==='무판매'?'':fW(wks(v))+' '}${tag}`,chipS[tag]):'-';
+const pct=v=>v==null?'-':(v>=0?'+':'')+(v*100).toFixed(0)+'%';
+const cls=v=>v==null?'':v<0?'neg':'pos';
+const segB=()=>`<span class="seg wtm" role="group" aria-label="묶음 기준">${[['b','브랜드'],['c','분류']].map(([k,l])=>`<button data-prk="${k}" class="${(S.prk||'b')===k?'on':''}" aria-pressed="${(S.prk||'b')===k}">${l}</button>`).join('')}</span>`;
+const say3=(t,s,L)=>`<div class="yr-v"><div class="yr-vh"><b>${t}</b><span>${s}</span></div><ol>${L.filter(Boolean).map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
+// 늘어난·줄어든 항목 한 줄 (비교 매장끼리 증감액 큰 순)
+function moveLine(lab,rows){const r=rows.filter(x=>x.cp).map(x=>({n:x.n,d:x.cp[0]-x.cp[1],y:x.cp[1]>0?x.cp[0]/x.cp[1]-1:null})),up=r.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,2),dn=r.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,2);
+ const f=x=>`${nm(x.n)} <b class="${cls(x.d)}">${x.d>=0?'+':'−'}${fE(Math.abs(x.d))}</b>(${x.y==null?'신규':pct(x.y)})`;
+ return up.length||dn.length?`${lab}: ${[dn.length?'줄어든 곳 '+dn.map(f).join(', '):'',up.length?'늘어난 곳 '+up.map(f).join(', '):''].filter(Boolean).join(' · ')}`:''}
+function weekRows(G,i,k){const M=WK()[KEY[k]][G]||{},T=WK().s[G].off[i],sx=PR().st[i],sv=sx&&sx[G][k];
+ return Object.entries(M).filter(([n])=>n!=='기타').map(([n,a])=>{const cp=prCmp(G,k,n,i),yo=cp&&cp[1]>0?cp[0]/cp[1]-1:null,v=sv?sv[n]||[0,0]:null;return {n,v:a[i],sh:T?a[i]/T:null,wo:dv(a[i],a[i-1]),cp,yo,st:v,w:wks(v),tag:stk(v,yo)}}).sort((a,b)=>b.v-a.v)}
+function prodWeek(G,i){
+ if(!PR())return '';const k=S.prk||'b',sx=PR().st[i],sp=PR().st[i-1],B=weekRows(G,i,'b'),C=weekRows(G,i,'c'),best=(PR().best[i]||{})[G];
+ const L=[moveLine('브랜드',B),moveLine('분류',C)];
+ if(sx){const t=sx[G].t,o=sp&&sp[G].t,ov=B.filter(x=>x.tag==='과다'&&(x.sh>=0.01||x.st[0]/t[0]>=0.01)).sort((a,b)=>b.st[0]-a.st[0]).slice(0,3),rk=(best||[]).filter(r=>bestTag(r)!=='안정');
+  L.push(`재고 <b>${fN(t[0])}개</b>${o?` (전주 ${t[0]>=o[0]?'+':'−'}${fN(Math.abs(t[0]-o[0]))}개)`:''} · 재고주수 <b>${fW(wks(t))}</b>${ov.length?` · 과다 브랜드 ${ov.map(x=>`${nm(x.n)} ${fW(x.w)}`).join(', ')}`:' · 과다 브랜드 없음'}${best?(rk.length?` · 많이 팔린 10개 중 <span class="neg">보충 필요 ${rk.length}개</span>`:' · 많이 팔린 10개는 재고 안정'):''}`)}
+ let h=say3('상품·재고 핵심',`${wname(i)} · 매장매출 기준 · 전년 같은 요일 주와 비교`,L);
+ const rows=(k==='b'?B:C).filter(x=>x.sh>=0.01).slice(0,15);
+ h+=U().card(`${k==='b'?'브랜드':'분류'}별 판매와 재고`,`${wname(i)} · 매장매출 비중 1% 이상`,
+  `<div class="tw"><table class="t wkt prt"><thead><tr><th class="stk">${k==='b'?'브랜드':'분류 (대 · 중)'}</th><th>매장매출</th><th class="mh">비중</th><th class="mh">전주비</th><th>전년비</th>${sx?'<th class="mh">재고</th><th>재고주수</th>':''}</tr></thead><tbody>`+
+  rows.map(r=>`<tr><td class="stk"><b>${nm(r.n)}</b></td><td>${fE(r.v)}</td><td class="mh">${fP(r.sh)}</td><td class="mh">${yyA(r.wo)}</td><td>${yyA(r.yo)}</td>${sx?`<td class="mh">${fN(r.st[0])}</td><td>${wChip(r.st,r.tag)}</td>`:''}</tr>`).join('')+`</tbody></table></div>
+  <div class="note">${sx?'재고 = 그 주 일요일 마감 · 재고주수 = 재고 ÷ 최근 4주 주평균 판매수량 · 과다 52주 초과, 부족 8주 미만(판매가 줄지 않은 경우)':'주차 재고는 26년 12월 1주부터 있습니다'}${G==='대경지역'?' · 전년비는 비교 가능 매장끼리':''}</div>`,'',segB());
+ if(best&&best.length){const isR=G==='대경지역';
+  h+=U().card('이번 주 많이 팔린 상품 10',`${wname(i)} · 신발·의류 · 매장 판매수량 순`,
+  `<div class="tw"><table class="t wkt prt prb"><thead><tr><th class="stk">상품</th><th>판매</th><th class="mh">매장매출</th><th class="mh">${isR?'지역 재고':'매장 재고'}</th><th>재고주수</th>${isR?'<th class="mh">재고 있는 매장</th>':''}<th>물류 재고</th></tr></thead><tbody>`+
+  best.map((r,q)=>`<tr><td class="stk"><b>${q+1}. ${hesc(r[1])}</b><small>${hesc(r[2])} · ${hesc(r[0])}</small></td><td>${fN(r[3])}</td><td class="mh">${fE(r[4])}</td><td class="mh">${fN(r[5])}</td><td>${r[5]<=0?chip('재고 없음','bad'):wChip([r[5],r[6]],bestTag(r))}</td>${isR?`<td class="mh">${r[8]} / ${st().length}</td>`:''}<td>${r[7]==null?'-':r[7]>0?fN(r[7]):'<span class="neg">없음</span>'}</td></tr>`).join('')+`</tbody></table></div>
+  <div class="note">품절위험 = 2주 미만, 재고확보 = 4주 미만 · 재고는 스타일 합계라 사이즈 빠짐은 따로 확인 · 물류 재고 = 출하창고(스마트), 전 지역 공용</div>`)}
+ return h}
+const bestTag=r=>{const w=wks([r[5],r[6]]);return r[5]<=0||(w!=null&&w<2)?'품절위험':w!=null&&w<4?'재고확보':'안정'};
+function prodYear(G,wi){
+ if(!PR())return '';const k=S.prk||'b',W=WK(),ys=PR().ys,sm=(a,f)=>a.reduce((x,j)=>x+(f(j)||0),0),T=sm(wi,j=>W.s[G].off[j]);
+ const mk=k=>{const all=Object.entries(W[KEY[k]][G]||{}).filter(([n])=>n!=='기타');
+  let ca=0,cb=0;(G==='대경지역'?st():[G]).forEach(s=>wi.forEach(j=>{if(W.cmp[s]&&W.cmp[s][j]){ca+=W.s[s].off[j];cb+=W.s[s].off[j-52]}}));
+  return all.map(([n,a])=>{let c=0,p=0;wi.forEach(j=>{const q=prCmp(G,k,n,j);if(q){c+=q[0];p+=q[1]}});const v=sm(wi,j=>a[j]),y=(ys[G][k]||{})[n],yo=p>0?c/p-1:null,sy=y&&y[2]>0?y[1]/y[2]-1:null;
+   return {n,v,sh:T?v/T:null,cp:p||c?[c,p]:null,yo,ds:ca&&cb?c/ca-p/cb:null,s:y,sy,gap:sy!=null&&yo!=null?sy-yo:null,tag:y?stk([y[0],y[3]],yo,sy):''}}).sort((a,b)=>b.v-a.v)};
+ const B=mk('b'),C=mk('c'),t=ys[G].t,big=x=>x.sh>=0.01,ov=B.filter(x=>big(x)&&x.gap>=0.4&&x.sy>0).sort((a,b)=>b.s[1]-b.s[2]-(a.s[1]-a.s[2])).slice(0,3);
+ const L=[moveLine('브랜드',B),moveLine('분류',C),`${ys.m} 말 재고 <b>${fN(t[0])}개</b>${t[2]?` · 전년 ${ys.m} 말보다 <b>${t[1]>=t[2]?'+':'−'}${Math.abs((t[1]/t[2]-1)*100).toFixed(1)}%</b>`:''}${ov.length?` · 판매보다 재고가 훨씬 많이 늘어난 브랜드 ${ov.map(x=>`${nm(x.n)}(판매 ${pct(x.yo)}, 재고 ${pct(x.sy)})`).join(', ')}`:''}`];
+ const rows=(k==='b'?B:C).filter(big).slice(0,15);
+ return say3('상품·재고 핵심',`26년 누계 · 매장매출 기준 · 전년 같은 요일 기간과 비교`,L)+
+ U().card(`${k==='b'?'브랜드':'분류'}별 연간 판매와 재고`,`26년 누계 · 매장매출 비중 1% 이상`,
+  `<div class="tw"><table class="t wkt prt"><thead><tr><th class="stk">${k==='b'?'브랜드':'분류 (대 · 중)'}</th><th>26년 누계</th><th class="mh">비중</th><th class="mh">비중 변화</th><th>판매 전년비</th><th class="mh">증감액</th><th class="mh">${ys.m} 말 재고</th><th class="mh">재고 전년비</th><th>재고주수</th></tr></thead><tbody>`+
+  rows.map(r=>`<tr><td class="stk"><b>${nm(r.n)}</b></td><td>${fE(r.v)}</td><td class="mh">${fP(r.sh)}</td><td class="mh">${r.ds==null?'-':U().gp(r.ds)}</td><td>${yyA(r.yo)}</td><td class="mh">${r.cp&&r.yo!=null?`<span class="${cls(r.cp[0]-r.cp[1])}">${r.cp[0]>=r.cp[1]?'+':'−'}${fE(Math.abs(r.cp[0]-r.cp[1]))}</span>`:'-'}</td><td class="mh">${r.s?fN(r.s[0]):'-'}</td><td class="mh">${r.sy==null?'-':`${arrow(r.sy)} ${Math.abs(r.sy*100).toFixed(1)}%`}</td><td>${r.s?wChip([r.s[0],r.s[3]],r.tag):'-'}</td></tr>`).join('')+`</tbody></table></div>
+  <div class="note">과다 = 재고주수 52주 초과, 또는 재고 증가율이 판매 증가율보다 40%p 이상 높고 26주 초과 · 부족 = 8주 미만(판매가 줄지 않은 경우)${G==='대경지역'?` · 전년비는 비교 가능 매장끼리${ys.ex.length?`(${ys.ex.map(sn2).join('·')} 제외)`:''}`:''} · 재고는 ${ys.m} 말끼리 비교</div>`,'',segB())}
 
 function storeTable(i){
  const cm=S.wtm==='c',M=WK().weeks[i].m;
@@ -234,6 +291,7 @@ function vYr(){
   h+=`<div class="wk2">`+U().card('누적 매출 곡선',`주차 누적 · 26년 vs 25년 같은 요일 주`,barLine(wi.map(i=>W.weeks[i].n===1?W.weeks[i].m+'월':''),cy,py,{cyName:'26년 누적',pyName:'25년 누적',h:220,maxLab:99,L:64}));
   // 월별 전년비 띠
   h+=U().card('월별 전년비',`${b} · 월 마감 공식값(1~${LASTM()}월) · 신규·리뉴얼 제외 기준`,`<div class="mstrip">${MONTHS().map(m=>{const k=S.D.kpi[m+'월'][G],f=BK[b],y=k?dv(yc(k,f),k['py_'+f]):null;return `<div><span style="${heat(y)}">${y==null?'-':(y>=0?'+':'')+(y*100).toFixed(1)+'%'}</span><small>${m}월</small></div>`}).join('')}</div><div class="note">월 화면(① 결과)의 전년비와 같은 숫자입니다.</div>`)+`</div>`}
+ h+=prodYear(G,wi);
  // 매장별 연간 표
  if(G==='대경지역'){
   h+=yrGap();
@@ -286,6 +344,7 @@ document.addEventListener('click',e=>{
  const st_=t.closest('[data-wstep]');if(st_){S.wk=Math.min(last(),Math.max(0,curW()+(+st_.dataset.wstep)));render();return}
  const wj=t.closest('[data-wj]');if(wj){S.wk=+wj.dataset.wj;render();return}
  const ysr=t.closest('[data-ysort]');if(ysr){S.ysort=ysr.dataset.ysort;render();return}
+ const pk=t.closest('[data-prk]');if(pk){S.prk=pk.dataset.prk;render();return}
  const wt=t.closest('[data-wtm]');if(wt){S.wtm=wt.dataset.wtm;render();return}
  const wr=t.closest('[data-wr]');if(wr){S.wkRange=+wr.dataset.wr;render();return}
  const ws=t.closest('[data-ws]');if(ws){const k=ws.dataset.ws,o=S.wsort||{k:'yo',d:1};S.wsort={k,d:o.k===k?-o.d:(k==='g'?1:-1)};render();return}
@@ -357,11 +416,13 @@ table.cumt td small{display:block;font-size:11.5px;color:#667085;font-weight:500
 .yr-gb .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.yr-gb .n small{color:#8a93a8;font-weight:500}
 .yr-gb .t{position:relative;height:16px;background:#f1f3f8;border-radius:4px}.yr-gb .t::after{content:'';position:absolute;left:75%;top:-3px;bottom:-3px;border-left:1px solid #8a93a8}.yr-gb .t i{position:absolute;top:0;bottom:0;border-radius:4px}
 .yr-gb b{text-align:right;font-variant-numeric:tabular-nums}
+table.prb td.stk b{display:block;white-space:normal;max-width:260px;min-width:120px}
 table.wkt th small{font-size:10.5px;color:#8a93a8;font-weight:600}table.wkt td small{display:block;font-size:11.5px;font-weight:500}
 .seg.wtm{display:inline-flex;background:#eef1f7;border-radius:10px;padding:3px;gap:2px}.seg.wtm button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:800;color:#56607a;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;min-height:32px}.seg.wtm button.on{background:#0f2552;color:#fff}
 @media(max-width:1000px){.yr-q{grid-template-columns:repeat(2,minmax(0,1fr))}.yr-q .h{grid-column:span 1}.yr-gb{grid-template-columns:96px minmax(0,1fr) 64px;font-size:12px}.yr-ma{gap:3px}.yr-ml{gap:3px;font-size:10.5px}.yr-ma em{font-size:10px}.yr-ml b{font-size:10px}.yr-v li{font-size:14px}.cum3{gap:6px}.cum3 div{padding:8px}.cum3 b{font-size:16px}.cpg i{width:40px}.wk2,.mvw{grid-template-columns:1fr}.wk2{gap:0}#modeBox{width:100%}.seg.mode{margin:0 0 4px;width:100%}.seg.mode button{flex:1;padding:7px 0}
  table.wkt .mh{display:none}.wkp .pill:not(.nav):not(.on){display:none}.wsel{max-width:170px}.wk-say{font-size:14px;padding:11px 13px}}
 @media(max-width:700px){
+ table.prt th,table.prt td{padding-left:5px;padding-right:5px}table.prt .chip{margin:0;padding:2px 6px}table.prt td.stk{white-space:normal;max-width:128px;overflow-wrap:break-word}table.prb td.stk b{min-width:0}table.prt td{font-size:12.5px}
  .ctrl.cmp>.row:nth-child(1),.ctrl.cmp>.row:nth-child(3){display:none}
  .ctrl .mini-sum{display:inline-block;order:1;margin-left:auto;max-width:46%;overflow:hidden;text-overflow:ellipsis;padding:6px 11px}
  .ctrl>.row:nth-child(2){flex-wrap:wrap;row-gap:6px}.ctrl>.row:nth-child(2)>.lbl{display:none}
