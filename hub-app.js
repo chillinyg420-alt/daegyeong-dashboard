@@ -2039,8 +2039,8 @@
     var inner = '<span class="ki ' + (feat ? 't-b' : 't-t') + '">' + ico(u ? toolIco(m.name, u) : 'file') + '</span><div><b>' + esc(m.name) + (m.admin ? ' <span class="badge bd-adm">관리자</span>' : '') + (u ? '' : ' <span class="badge bd-off">준비 중</span>') + '</b><span>' + esc(m.desc) + '</span></div>';
     if (!u) return '<div class="tool off">' + inner + '</div>';
     var card = '<a class="tool' + (feat ? ' feat' : '') + '" href="' + esc(u) + '"' + (u === SALES_URL ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + inner + '</a>';
-    var qu = u === SALES_URL ? '' : qrUrl(u), sv = qu && qrSvg(qu);
-    return sv ? '<div class="toolw">' + card + '<button type="button" class="qrb" data-qr="' + esc(qu) + '" data-qn="' + esc(m.name) + '" title="휴대폰으로 열기 (QR 크게 보기)" aria-label="' + esc(m.name) + ' QR 코드 크게 보기">' + sv + '</button></div>' : card;
+    var qu = u === SALES_URL || !QR_ON ? '' : qrUrl(u), sv = qu ? qrSvg(qu) : '';
+    return qu ? '<div class="toolw">' + card + '<button type="button" class="qrb" data-qr="' + esc(qu) + '" data-qn="' + esc(m.name) + '" title="휴대폰으로 열기 (QR 크게 보기)" aria-label="' + esc(m.name) + ' QR 코드 크게 보기">' + sv + '</button></div>' : card;
   }
 
   /* 도구 카드 아래 「사용법·안내」: 허브 시트 「메뉴」 G열 → 없으면 기본 안내 */
@@ -2141,9 +2141,17 @@
 
   /* 휴대폰으로 바로 여는 QR (브라우저 안에서만 만듦, 바깥으로 주소를 보내지 않음) */
   var qrCache = {};
+  // QR은 PC(마우스 있는 넓은 화면)에서만 보임 → QR 만드는 파일(57KB)도 PC에서 도구 카드가 처음 나올 때만 받음 (2026-12-21)
+  var QR_ON = !!(window.matchMedia && window.matchMedia('(min-width:761px) and (hover:hover)').matches), qrLoad = null;
+  function needQr() {
+    if (window.qrcode || qrLoad || !QR_ON) return;
+    qrLoad = new Promise(function (ok) { var sc = document.createElement('script'); sc.src = 'qrcode.js?v=20261217k'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); })
+      .then(function () { $$('.qrb').forEach(function (b) { if (!b.querySelector('svg')) b.innerHTML = qrSvg(b.getAttribute('data-qr')); }); });
+  }
   function qrUrl(u) { try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
   function qrSvg(text) {
-    if (!window.qrcode || !text) return '';
+    if (!window.qrcode) { needQr(); return ''; }
+    if (!text) return '';
     if (qrCache[text]) return qrCache[text];
     try {
       var q = qrcode(0, 'M'); q.addData(text, 'Byte'); q.make();
