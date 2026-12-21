@@ -430,7 +430,7 @@
     Promise.all([api('home'), api('dataKey')]).then(function (rs) {
       var h = rs[0], k = rs[1];
       if (!h.ok) { if (h.code !== 'AUTH') { show('#v-login'); step(1); alertBox(h.err); initGoogle(); } return; }
-      h.items = h.items || []; splitPromo(h); h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; st.me = st.me || { account: h.account, role: h.role }; loadAttAll();
+      h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); st.home = h; st.me = st.me || { account: h.account, role: h.role }; loadAttAll();
       if (k.ok) {   // 매출 대시보드가 따로 로그인 없이 열리도록 이 기기에만 보관 (허브 로그인과 같은 기간만 유효)
         save(K_KEY, k.key); save(K_EXP, String(Date.now() + (remembered() ? 30 * 864e5 : 12 * 36e5)));
       } else if (k.code !== 'AUTH') note = '매출 대시보드 열쇠를 받지 못했습니다. ' + (k.err || '') + ' 지역장에게 알려 주세요.';
@@ -440,7 +440,7 @@
     });
   }
   function reload() {
-    return api('home').then(function (h) { if (!h.ok) { if (h.code !== 'AUTH') toast(h.err); return; } h.items = h.items || []; splitPromo(h); h.notices = h.notices || []; h.menus = cleanMenus(h.menus); st.home = h; drawChrome(); go(st.page, true); loadAttAll(); });
+    return api('home').then(function (h) { if (!h.ok) { if (h.code !== 'AUTH') toast(h.err); return; } h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); st.home = h; drawChrome(); go(st.page, true); loadAttAll(); });
   }
   function fromHash() {
     var want = location.hash.slice(1) || 'home';
@@ -999,6 +999,12 @@
   }
 
   /* ---------- 공지사항: 홈 카드, 누르면 펼침 ---------- */
+  /* 공지 기한(2026-12-21): 기한이 지난 공지는 h.noticesPast 로 따로 (새 글·알림 숫자에서 빠짐) */
+  function splitNotices(h) {
+    var all = h.notices || [], t = h.today || '';
+    h.noticesPast = all.filter(function (n) { return n.until && n.until < t; });
+    h.notices = all.filter(function (n) { return !(n.until && n.until < t); });
+  }
   function drawNoticeCard() {
     var h = st.home, A = isAdmin(), list = h.notices, open = st.nOpen !== false;   // 기본은 펼침, 접기는 선택
     var unread = A ? 0 : list.filter(function (n) { return n.id && !n.read; }).length;
@@ -1006,7 +1012,7 @@
       '<span style="flex:1"></span>' + (A ? '<button class="btn sm pri" data-nnew>' + ico('plus') + '쓰기</button>' : '') +
       (list.length ? '<button class="link" data-ntoggle style="margin-left:8px">' + (open ? '접기 ▲' : '펼치기 ▼') + '</button>' : '') + '</h2>';
     var meta = function (n) {
-      return '<span class="mut sm">' + esc(n.date) + (A && n.target && n.target !== '전체' ? ' · ' + esc(n.targets && n.targets.length ? n.targets.length + '곳' : n.target) : '') + (A && n.pub === false ? ' · 비공개' : '') + '</span>' +
+      return '<span class="mut sm">' + esc(n.date) + (n.until ? ' · ' + md(n.until) + '까지' : '') + (A && n.target && n.target !== '전체' ? ' · ' + esc(n.targets && n.targets.length ? n.targets.length + '곳' : n.target) : '') + (A && n.pub === false ? ' · 비공개' : '') + '</span>' +
         (A && n.id ? '<span class="nrd">읽음 ' + n.readN + '/' + n.total + '</span>' : '') + (!A && n.id && !n.read ? '<i class="ndot" title="안 읽음"></i>' : '');
     };
     if (!open) {   // 접힌 상태: 급한 알림 아래 한 줄 띠
@@ -1018,10 +1024,7 @@
         (A ? '<button class="btn sm pri" data-nnew>' + ico('plus') + '쓰기</button>' : '') +
         (list.length ? '<button class="btn sm" data-ntoggle>펼치기 ▼</button>' : '') + '</section>';
     }
-    var body;
-    if (!list.length) body = '<p class="empty">새 공지가 없습니다.' + (A ? '<br><br><button class="btn pri" data-nnew>' + ico('plus') + '첫 공지 쓰기</button>' : '') + '</p>';
-    else {
-      body = '<div class="nacc">' + list.map(function (n) {
+    var nItem = function (n) {
         var on = st.nItem === n.id;
         return '<div class="nit' + (on ? ' on' : '') + (!A && n.id && !n.read ? ' unread' : '') + '" data-nid="' + esc(n.id || '') + '">' +
           '<button class="nh" data-nopen="' + esc(n.id || '') + '">' + (n.important ? '<span class="tag r">중요</span>' : '') + '<b>' + esc(n.title) + '</b>' + (n.files && n.files.length ? '<span class="nclip" title="첨부 ' + n.files.length + '개">' + ico('clip') + n.files.length + '</span>' : '') + meta(n) + '<span class="nar">' + (on ? '▲' : '▼') + '</span></button>' +
@@ -1029,13 +1032,20 @@
           (safeUrl(n.link) ? linkBox(n.link) : '') + '<div class="ia">' +
           (A && n.id ? '<button class="btn sm" data-nreads="' + esc(n.id) + '">' + ico('list') + '읽음 현황 ' + n.readN + '/' + n.total + '</button><button class="btn sm" data-nedit="' + esc(n.id) + '">' + ico('edit') + '수정</button><button class="btn sm warn" data-ndel="' + esc(n.id) + '">' + ico('trash') + '삭제</button>' : '') +
           '</div></div></div>';
-      }).join('') + '</div>';
+      };
+    var past = h.noticesPast || [];
+    var pastHtml = past.length ? '<details class="npast"' + (st.nPast ? ' open' : '') + '><summary>지난 공지 ' + past.length + '건 <span class="mut sm">기한이 지난 공지</span></summary><div class="nacc">' + past.map(nItem).join('') + '</div></details>' : '';
+    var body;
+    if (!list.length) body = '<p class="empty">새 공지가 없습니다.' + (A ? '<br><br><button class="btn pri" data-nnew>' + ico('plus') + '첫 공지 쓰기</button>' : '') + '</p>';
+    else {
+      body = '<div class="nacc">' + list.map(nItem).join('') + '</div>';
     }
-    return '<section class="card ncard nopen" id="noticeCard">' + head + body + '</section>';
+    return '<section class="card ncard nopen" id="noticeCard">' + head + body + pastHtml + '</section>';
   }
-  function findN(id) { return st.home.notices.filter(function (x) { return x.id === id; })[0]; }
+  function findN(id) { return st.home.notices.concat(st.home.noticesPast || []).filter(function (x) { return x.id === id; })[0]; }
   function bindNotices() {
     var C = $('#noticeCard'); if (!C) return;
+    var dp = C.querySelector('.npast'); if (dp) dp.addEventListener('toggle', function () { st.nPast = dp.open; });
     C.querySelectorAll('[data-ntoggle]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); st.nOpen = st.nOpen === false; if (!st.nOpen) st.nItem = null; drawHome(); if (st.nOpen) { var c = $('#noticeCard'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }; });
     C.querySelectorAll('[data-nnew]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); editNotice(null); }; });
     C.querySelectorAll('[data-nopen]').forEach(function (b) {
@@ -1191,6 +1201,7 @@
       '<label class="fld">제목<input id="nTitle" maxlength="100" value="' + esc(n.title) + '" placeholder="예) 연말 재고조사 일정 안내"></label>' +
       fxField('내용', 'nBody', n.body, 6, 3000, '매장에 알릴 내용') +
       '<label class="fld">링크 <span class="mut">(선택)</span><input id="nLink" type="url" inputmode="url" placeholder="https://" value="' + esc(n.link || '') + '"></label>' +
+      '<label class="fld">공지 기한 <span class="mut">(선택 · 이 날까지 보이고, 다음 날부터 「지난 공지」로 내려갑니다)</span><input id="nUntil" type="date" value="' + esc(n.until || '') + '"></label>' +
       '<div class="fld">대상 매장<div class="seg">' + [['all', '전체 매장'], ['pick', '매장 고르기']].map(function (x) {
         return '<label><input type="radio" name="ntm" value="' + x[0] + '"' + ((pick ? 'pick' : 'all') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>';
       }).join('') + '</div><div id="nPickW"' + (pick ? '' : ' hidden') + '><span class="mut sm" id="nCnt"></span><div class="stores">' +
@@ -1240,7 +1251,8 @@
       if (mode === 'pick' && !targets.length) return err('매장을 한 곳 이상 골라 주세요.');
       if (busy) return err('파일을 올리는 중입니다. 끝난 뒤 다시 눌러 주세요.');
       if (files.some(function (x) { return x.err; })) return err('올리지 못한 파일이 있습니다. 「빼기」를 누른 뒤 저장해 주세요.');
-      var payload = { title: title, body: fxVal('#nBody'), link: link, important: $('#nImp').checked, pub: $('#nPub').checked, targets: mode === 'pick' && targets.length < stores.length ? targets : [], files: files.map(function (x) { return { id: x.id }; }) };
+      var payload = { title: title, body: fxVal('#nBody'), link: link, important: $('#nImp').checked, pub: $('#nPub').checked, targets: mode === 'pick' && targets.length < stores.length ? targets : [], files: files.map(function (x) { return { id: x.id }; }), until: $('#nUntil').value || '' };
+      if (payload.until && payload.until < st.home.today) return err('공지 기한은 오늘이나 그 뒤 날짜로 골라 주세요.');
       payload.chat = payload.pub && $('#nChat').checked;
       if (!isNew) payload.id = n.id;
       var b = $('#nSave'); b.disabled = true; b.textContent = '저장 중…'; err('');
