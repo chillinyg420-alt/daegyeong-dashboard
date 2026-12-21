@@ -1761,3 +1761,40 @@ html.dk .apvtabs button.on{background:#3a66d6;border-color:#3a66d6}
 .stt.na{color:var(--sub);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
 .sum .sumna{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-top:2px}
 html.dk .btn.na{border-style:dashed;color:var(--sub)}
+
+/* ===== 공용 보관함 ===== */
+.vtup{min-height:44px}
+.vtcard .vtop{flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.vtcard .vq{width:auto;flex:1 1 220px;max-width:320px;margin-left:auto;padding:9px 12px;font-size:14px}
+.vtchips{flex-wrap:wrap}.vtchips button i{font-style:normal;font-weight:700;opacity:.7;font-size:12px}
+.vtcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;align-items:start}
+.vtgrp,.vtlist{display:flex;flex-direction:column;gap:5px}
+.vtlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 22px}
+.vtcat{font-size:13px;font-weight:800;padding:2px 4px}.vtcat i{font-style:normal;color:var(--sub);font-weight:700;margin-left:2px}
+.vtr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 12px;min-height:56px;cursor:pointer;font:inherit;color:inherit}
+.vtr:hover{border-color:#c9d8fb;background:#f7f9fd}.vtr:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.vti{flex:0 0 34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center}.vti .svi{width:18px;height:18px}
+.vtt{flex:1;min-width:0}.vtt b{display:block;font-size:14.5px;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}.vtt small{font-size:12.5px;color:var(--sub)}
+.vtb{flex:none;font-size:12px;font-weight:700;color:#3d4660;background:#eef1f6;border-radius:6px;padding:2px 7px}
+.vtg{color:var(--sub);flex:none}
+.vti.vc1{background:#e8f0ff;color:#1f56c9}.vtcat.vc1{color:#1f56c9}
+.vti.vc2{background:#e3f6f3;color:#0f766e}.vtcat.vc2{color:#0f766e}
+.vti.vc3{background:#e9f8ef;color:#15803d}.vtcat.vc3{color:#15803d}
+.vti.vc4{background:#f1ebfd;color:#6d28d9}.vtcat.vc4{color:#6d28d9}
+.vti.vc5{background:#eef1f6;color:#475467}.vtcat.vc5{color:#475467}
+.vtempty{display:flex;flex-direction:column;align-items:center;gap:4px;padding:34px 10px;color:var(--sub);text-align:center}.vtempty .svi{width:30px;height:30px;color:var(--acc)}.vtempty b{color:var(--ink);font-size:15px}
+.vth{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--sub);margin-bottom:12px}.vth b{color:var(--ink)}
+.vtpick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:6px}
+.vtpick button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #d5dbe7;background:var(--card);border-radius:10px;padding:9px 4px;min-height:44px;font-weight:700;font-size:14px;cursor:pointer;color:var(--tx)}
+.vtpick button .svi{width:16px;height:16px}.vtpick button.on{border:2px solid var(--acc);background:var(--blubg);color:#1f45a8;font-weight:800}
+.vtwarn{display:flex;gap:8px;align-items:flex-start;background:#fff4d6;color:#6b3d00;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.55;margin:12px 0 0}.vtwarn .svi{width:18px;height:18px;flex:none;margin-top:1px}
+@media (max-width:700px){.vtcols,.vtlist{grid-template-columns:1fr}.ph .vtup{width:100%}.vtcard .vq{max-width:none;margin-left:0;flex-basis:100%}.vtchips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.vtpick{grid-template-columns:repeat(3,minmax(0,1fr))}}
+html.dk .vtr:hover{background:#221d19;border-color:#3a4f86}
+html.dk .vtb{background:#2a241f;color:#e2d8cd}
+html.dk .vti.vc1{background:#1e2a44;color:#9db8ff}html.dk .vtcat.vc1{color:#9db8ff}
+html.dk .vti.vc2{background:#12302c;color:#6fd3c3}html.dk .vtcat.vc2{color:#6fd3c3}
+html.dk .vti.vc3{background:#16301f;color:#7fd49a}html.dk .vtcat.vc3{color:#7fd49a}
+html.dk .vti.vc4{background:#2a2140;color:#c4a8ff}html.dk .vtcat.vc4{color:#c4a8ff}
+html.dk .vti.vc5{background:#2a241f;color:#c2b4a6}html.dk .vtcat.vc5{color:#c2b4a6}
+html.dk .vtpick button{border-color:#3a322b}html.dk .vtpick button.on{background:#1e2a44;color:#c9d8ff}
+html.dk .vtwarn{background:#3a2c12;color:#f3d9a4}

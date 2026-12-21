@@ -71,7 +71,10 @@
     grid: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M3 14h18M9 9v12M15 9v12"/>',
     more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
     left: '<path d="M15 5l-7 7 7 7"/>',
-    right: '<path d="M9 5l7 7-7 7"/>'
+    right: '<path d="M9 5l7 7-7 7"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12v4H6a2 2 0 0 1-2-2M8 7h6"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
   };
   function ico(k, cls) { return '<svg class="svi ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (IC[k] || '') + '</svg>'; }
 
@@ -86,6 +89,7 @@
     ['stock', '재고·상품', 'box', 0, 'g4', '재고와 상품 업무'],
     ['ops', '매장 운영', 'store', 0, 'g5', '인테리어·VMD·POP 등 매장 운영'],
     ['vmd', '연출·VMD 가이드', 'img', 0, 'g9', '채널별 진열·연출 가이드 모아 보기'],
+    ['vault', '공용 보관함', 'folder', 0, 'g8', '매장끼리 함께 쓰는 가이드·매뉴얼·연락처·사이트'],
     ['acct', '계정 관리', 'key', 1, 'g6', '매장 계정 발급·초기화']
   ];
   /* 왼쪽 메뉴 색 (네이비 바탕에서 보이도록 밝은 톤, 칩 바탕은 옅게) */
@@ -492,7 +496,7 @@
     st.page = p; if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else if (p === 'vault') drawVault(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -712,6 +716,7 @@
     gb('my', 'my', 't-g', 'clist', '할 일·메모', '나만 보는 할 일·메모');
     gb('shift', 'shift', 't-b', 'calu', '근무현황', A ? '주간표·확인' : '이번 주 근무 적기');
     gb('vmd', 'vmd', 't-p', 'img', '연출·VMD 가이드', '채널별 진열 가이드');
+    gb('vault', 'vault', 't-y', 'folder', '공용 보관함', '매장끼리 함께 쓰는 자료');
     gb('p:hr', 'hr', 't-t', 'badge', '인사·근태', '인사 도구 모아 보기');
     gb('p:stock', 'stock', 't-y', 'box', '재고·상품', '재고 도구 모아 보기');
     gb('p:ops', 'ops', 't-r', 'store', '매장 운영', '운영 도구 모아 보기');
@@ -1497,6 +1502,7 @@
   function attList(key) {
     var p = String(key || '').split(':');
     if (p[0] === 'n') { var n = st.home && findN(p.slice(1).join(':')); return (n && n.files) || []; }
+    if (p[0] === 'v') { var v = vaultFind(p.slice(1).join(':')); return (v && v.files) || []; }
     return (st.att || {})[key] || [];
   }
   function attCount(key) { return attList(key).length; }
@@ -1521,7 +1527,7 @@
   var attCache = {}, jsP = {};
   function attGet(key, f) {
     var p = String(key).split(':'), k = key + '|' + f.id;
-    if (!attCache[k]) attCache[k] = (p[0] === 'n' ? api('noticeFile', { id: p.slice(1).join(':'), file: f.id }) : api('attFile', { key: key, file: f.id }))
+    if (!attCache[k]) attCache[k] = (p[0] === 'n' ? api('noticeFile', { id: p.slice(1).join(':'), file: f.id }) : p[0] === 'v' ? api('vaultFile', { id: p.slice(1).join(':'), file: f.id }) : api('attFile', { key: key, file: f.id }))
       .then(function (r) { if (!r.ok) delete attCache[k]; return r; });
     return attCache[k];
   }
@@ -2844,6 +2850,116 @@
     if (!g || !vmdWide()) { box.innerHTML = '<div class="vempty">' + ico('img') + '<b>왼쪽에서 가이드를 고르세요</b><span>고른 가이드를 여기에서 바로 봅니다.</span></div>'; return; }
     box.innerHTML = vmdPane(g, st.vmdPart || 0);
     $$('#vview [data-vp]').forEach(function (b) { b.onclick = function () { st.vmdPart = +b.dataset.vp; vmdView(); }; });
+  }
+
+  /* ---------- 공용 보관함: 매장끼리 함께 쓰는 가이드·매뉴얼·연락처·사이트·기타정보 ----------
+   * 모든 매장·지역장이 보고 올림. 고치기·지우기는 서버가 정해 준 mine(올린 계정·지역장)일 때만 보임.
+   * 첨부는 첨부 미리보기와 같은 칸(attEd)·같은 창(attView)을 씀 — 키는 v:자료ID */
+  var VAULT_CATS = [['가이드', 'book', 'vc1'], ['매뉴얼', 'file', 'vc2'], ['연락처', 'phone', 'vc3'], ['사이트', 'globe', 'vc4'], ['기타정보', 'info', 'vc5']];
+  function vaultCat(c) { return VAULT_CATS.filter(function (x) { return x[0] === c; })[0] || VAULT_CATS[4]; }
+  function vaultFind(id) { return ((st.vault && st.vault.list) || []).filter(function (x) { return x.id === id; })[0]; }
+  function vaultWho(acc) { return acc === '지역장' ? '지역장' : acc || ''; }
+  function vaultHead() {
+    return '<div class="ph"><div><div class="crumb">홈<span>›</span>공용 보관함</div><h1>공용 보관함' + phs('매장끼리 자주 쓰는 가이드·매뉴얼·연락처·사이트를 올리고 함께 봐요') + '</h1></div>' +
+      '<button class="btn pri vtup" data-vtnew>' + ico('plus') + '자료 올리기</button></div>';
+  }
+  function drawVault() {
+    if (st.vault) return vaultRender();
+    $('#page').innerHTML = vaultHead() + '<section class="card"><p class="empty">자료를 불러오는 중…</p></section>';
+    $$('[data-vtnew]').forEach(function (b) { b.onclick = function () { vaultEdit(null); }; });
+    api('vaultList').then(function (r) {
+      if (st.page !== 'vault') return;
+      if (!r.ok) {
+        if (r.code === 'AUTH') return;
+        var msg = /알 수 없는 요청/.test(r.err || '') ? '서버 업데이트가 아직 반영되지 않았습니다. 지역장에게 알려 주세요.' : r.err;
+        $('#page').innerHTML = vaultHead() + '<section class="card"><p class="hb-alert r">' + esc(msg) + '</p></section>';
+        $$('[data-vtnew]').forEach(function (b) { b.disabled = true; }); return;
+      }
+      st.vault = r; vaultRender();
+    });
+  }
+  function vaultRender() {
+    var L = st.vault.list || [], cat = st.vtCat || 'all', q = String(st.vtQ || '').trim().toLowerCase();
+    var match = function (x) { return !q || (x.title + ' ' + x.body + ' ' + vaultWho(x.by)).toLowerCase().indexOf(q) >= 0; };
+    var cnt = function (c) { return L.filter(function (x) { return c === 'all' || x.cat === c; }).length; };
+    var chips = [['all', '전체']].concat(VAULT_CATS.map(function (c) { return [c[0], c[0]]; })).map(function (c) {
+      return '<button type="button" data-vtc="' + esc(c[0]) + '" class="' + (c[0] === cat ? 'on' : '') + '" aria-pressed="' + (c[0] === cat) + '">' + esc(c[1]) + ' <i>' + cnt(c[0]) + '</i></button>';
+    }).join('');
+    var row = function (x) {
+      var k = vaultCat(x.cat), n = (x.files || []).length, tags = '';
+      if (safeUrl(x.link)) tags += '<span class="vtb">링크</span>';
+      if (n) tags += '<span class="vtb">첨부 ' + n + '</span>';
+      return '<button type="button" class="vtr" data-vtv="' + esc(x.id) + '"><span class="vti ' + k[2] + '">' + ico(k[1]) + '</span>' +
+        '<span class="vtt"><b>' + esc(x.title) + '</b><small>' + (cat === 'all' ? '' : esc(x.cat) + ' · ') + esc(vaultWho(x.by)) + ' · ' + esc(String(x.at || '').slice(5, 10).replace('-', '/')) + '</small></span>' + tags + '<span class="vtg" aria-hidden="true">›</span></button>';
+    };
+    var body;
+    var shown = L.filter(function (x) { return (cat === 'all' || x.cat === cat) && match(x); });
+    if (!L.length) body = '<div class="vtempty">' + ico('folder') + '<b>아직 올린 자료가 없어요</b><span>위 「자료 올리기」로 첫 자료를 올려 보세요.</span></div>';
+    else if (!shown.length) body = '<p class="empty">찾는 자료가 없습니다.</p>';
+    else if (cat !== 'all') body = '<div class="vtlist">' + shown.map(row).join('') + '</div>';
+    else body = '<div class="vtcols">' + VAULT_CATS.map(function (c) {
+      var g = shown.filter(function (x) { return x.cat === c[0]; });
+      return g.length ? '<div class="vtgrp"><div class="vtcat ' + c[2] + '">' + esc(c[0]) + ' <i>' + g.length + '</i></div>' + g.map(row).join('') + '</div>' : '';
+    }).join('') + '</div>';
+    $('#page').innerHTML = vaultHead() + '<section class="card vtcard">' +
+      '<div class="vtop"><div class="seg2 vtchips">' + chips + '</div><input class="vq" id="vtq" type="search" placeholder="제목·내용으로 찾기" aria-label="자료 찾기" value="' + esc(st.vtQ || '') + '"></div>' +
+      body + '<p class="hint">줄을 누르면 자세히 보기 창이 열려요. 암호·비밀번호는 올리지 마세요.</p></section>';
+    $$('[data-vtnew]').forEach(function (b) { b.onclick = function () { vaultEdit(null); }; });
+    $$('[data-vtc]').forEach(function (b) { b.onclick = function () { st.vtCat = b.dataset.vtc; vaultRender(); }; });
+    $$('[data-vtv]').forEach(function (b) { b.onclick = function () { vaultView(b.dataset.vtv); }; });
+    var qi = $('#vtq');
+    qi.oninput = function () { st.vtQ = qi.value; var pos = qi.selectionStart; vaultRender(); var n = $('#vtq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+  }
+  function vaultView(id) {
+    var x = vaultFind(id); if (!x) return;
+    var k = vaultCat(x.cat), link = safeUrl(x.link), key = 'v:' + x.id;
+    var body = '<div class="vth"><span class="vti ' + k[2] + '">' + ico(k[1]) + '</span><span>' + esc(x.cat) + ' · 올린 곳 <b>' + esc(vaultWho(x.by)) + '</b> · ' + esc(x.at) + '</span></div>' +
+      (x.body ? '<div class="ivs"><h4>내용</h4><p class="ivb">' + esc(x.body) + '</p></div>' : '') +
+      (link ? linkBox(link) : '') +
+      '<div>' + attBlock(key) + '</div>' +
+      (!x.body && !link && !attCount(key) ? '<p class="empty">적힌 내용이 없어요.</p>' : '') +
+      (x.mine ? '' : '<p class="hint">고치기·지우기는 올린 매장과 지역장만 할 수 있어요.</p>');
+    openDlg(x.title, body, (x.mine ? '<button class="btn warn" id="vtDel">' + ico('trash') + '지우기</button><button class="btn" id="vtEd">' + ico('edit') + '고치기</button>' : '') + '<span style="flex:1"></span><button class="btn pri" data-close>닫기</button>');
+    if (!x.mine) return;
+    $('#vtEd').onclick = function () { vaultEdit(x); };
+    $('#vtDel').onclick = function () {
+      if (!confirm('「' + x.title + '」을 지울까요? 첨부 파일도 함께 지워지고, 모든 매장에서 사라져요.')) return;
+      $('#vtDel').disabled = true;
+      api('vaultDel', { id: x.id }).then(function (r) {
+        if (!r.ok) { $('#vtDel').disabled = false; if (r.code !== 'AUTH') toast(r.err); return; }
+        st.vault = r; closeDlg(); toast('지웠습니다.'); if (st.page === 'vault') vaultRender();
+      });
+    };
+  }
+  function vaultEdit(x) {
+    var isNew = !x, cat = x ? x.cat : (st.vtCat && st.vtCat !== 'all' ? st.vtCat : ''), key = 'v:' + (x ? x.id : '');
+    var body = '<div class="fld">분류 <span class="req">*</span><div class="vtpick">' + VAULT_CATS.map(function (c) {
+        return '<button type="button" data-vtk="' + c[0] + '" class="' + (c[0] === cat ? 'on' : '') + '" aria-pressed="' + (c[0] === cat) + '">' + ico(c[1]) + c[0] + '</button>';
+      }).join('') + '</div></div>' +
+      '<label class="fld">제목 <span class="req">*</span><input id="vtT" maxlength="120" autocomplete="off" value="' + esc(x ? x.title : '') + '" placeholder="예: 택배 접수·반품 회수 순서"></label>' +
+      '<label class="fld">내용 <span class="mut">(선택)</span><textarea id="vtB" rows="5" maxlength="3000" placeholder="예: 연락처라면 이름·전화번호·연락 가능한 시간">' + esc(x ? x.body : '') + '</textarea></label>' +
+      '<label class="fld">링크 <span class="mut">(선택 · 구글 시트·드라이브·사이트 주소)</span><input id="vtL" type="url" inputmode="url" maxlength="500" placeholder="https://" value="' + esc(x ? x.link : '') + '"></label>' +
+      '<div class="fld">첨부 <span class="mut">(선택 · 사진·PDF·엑셀 등 ' + ATT_N + '개까지)</span><div id="vtA"></div></div>' +
+      '<div class="vtwarn">' + ico('alert') + '<span><b>암호·비밀번호는 올리지 마세요.</b> 모든 매장이 함께 보는 곳이라, 한 번 퍼지면 되돌리기 어려워요.</span></div>' +
+      '<p class="hint">' + (isNew ? '올리면 모든 매장과 지역장이 바로 봐요. ' : '') + (st.vault && st.vault.editAll ? '어느 매장이든 고치고 지울 수 있어요.' : '고치기·지우기는 올린 매장과 지역장만 할 수 있어요.') + '</p>';
+    openDlg(isNew ? '자료 올리기' : '자료 고치기', body, '<span style="flex:1"></span><button class="btn" data-close>취소</button><button class="btn pri" id="vtSave">' + ico('check') + (isNew ? '올리기' : '저장') + '</button>');
+    var ed = attEd($('#vtA'), key);
+    $$('#dlg [data-vtk]').forEach(function (b) { b.onclick = function () { cat = b.dataset.vtk; $$('#dlg [data-vtk]').forEach(function (y) { var on = y === b; y.classList.toggle('on', on); y.setAttribute('aria-pressed', on); }); }; });
+    $('#vtSave').onclick = function () {
+      var o = { id: x ? x.id : '', cat: cat, title: $('#vtT').value.trim(), body: $('#vtB').value, link: $('#vtL').value.trim() };
+      if (!o.cat) { toast('분류를 골라 주세요.'); return; }
+      if (!o.title) { toast('제목을 적어 주세요.'); $('#vtT').focus(); return; }
+      if (o.link && !safeUrl(o.link)) { toast('링크는 https:// 로 시작하는 주소만 넣을 수 있습니다.'); return; }
+      if (ed.busy()) { toast('첨부를 올리는 중입니다. 끝나면 다시 눌러 주세요.'); return; }
+      o.files = ed.files();
+      $('#vtSave').disabled = true;
+      api('vaultSave', o).then(function (r) {
+        if (!r.ok) { $('#vtSave').disabled = false; if (r.code !== 'AUTH') toast(r.err); return; }
+        st.vault = r; closeDlg(); toast(isNew ? '「' + o.title + '」 올렸습니다.' : '저장했습니다.');
+        if (st.page === 'vault') vaultRender();
+      });
+    };
+    if (isNew) setTimeout(function () { var t = $('#vtT'); if (t) t.focus(); }, 30);
   }
 
   function drawMenu(p) {
