@@ -1953,3 +1953,45 @@ html.dk .ms.k-W{background:#28221d;color:#a39484}
 .npast>summary::-webkit-details-marker{display:none}
 .npast>summary::before{content:'▸ ';color:var(--mut)}.npast[open]>summary::before{content:'▾ '}
 .npast .nit{opacity:.78}
+
+/* 일정·취합 카드 개편 (2026-12-21): 칩 한 줄 · 색은 날짜 칩에만 · 얇은 막대 · 자세히 접기 · 본사 보고 제출 완료 · 단계 체크 · 하위 취합 */
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chp{display:inline-flex;align-items:center;gap:4px;border-radius:8px;padding:3px 8px;font-size:12.5px;font-weight:700;line-height:1.35;white-space:nowrap;background:#f1f3f8;color:var(--sub);border:1px solid transparent}
+.chp .svi{width:13px;height:13px}.chp i{font-style:normal;font-weight:600;opacity:.85;margin-left:3px}
+.chp.c-r{background:#fdecec;color:#b42318;border-color:#f5c9c4}.chp.c-y{background:#fff4d6;color:#8a5a00;border-color:#efdca6}
+.chp.c-gn{background:#eef7e8;color:#3b7a1c}.chp.c-s{background:#e8f0ff;color:#1f56c9}.chp.c-ok{background:#e7f6ec;color:#15803d}
+.chp.c-hq{background:#e8f0ff;color:#1f3f99}.chp.c-when{background:#eef0f6;color:#2b3550}
+.item .ihd .chp{font-size:13px}
+.item.u-r,.item.u-y,.item.u-gn{background:var(--card);border-color:var(--line)}
+.todo li.u-r,.todo li.u-y,.todo li.u-gn{background:transparent}.todo li.u-r:hover,.todo li.u-y:hover,.todo li.u-gn:hover{background:#fafbfe}
+.tbar{display:flex;align-items:center;gap:8px;font-size:12.5px}.tbar .tb{flex:1;height:5px;border-radius:99px;background:#e9edf4;overflow:hidden}
+.tbar .tb i{display:block;height:100%;border-radius:99px;background:var(--acc)}.tbar .tb i.full{background:#22a35a}
+.tbar b{font-weight:800;color:var(--tx);font-variant-numeric:tabular-nums}.tbar em{font-style:normal;color:var(--mut);font-weight:600;min-width:52px}
+.tbar.kid .tb i{background:#7c6ad8}.tbar.kid .tb i.full{background:#22a35a}
+.item.rg2{gap:9px;padding:13px 15px}
+.rgtop{display:flex;align-items:flex-start;gap:10px}.rgtop h3{flex:1;min-width:0;font-size:16px;margin-top:1px}.rgtop .myc{margin-top:2px}
+.rggo{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;color:var(--acc);text-decoration:none;border:1px solid #cfdaf3;border-radius:10px;padding:5px 9px;min-height:32px}.rggo .svi{width:14px;height:14px}.rggo:hover{background:#f1f5ff}
+.rgmore summary{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:13px;font-weight:800;color:var(--sub);padding:3px 0;list-style:none}
+.rgmore summary::-webkit-details-marker{display:none}.rgmore summary .svi{width:15px;height:15px;transition:transform .15s}.rgmore[open] summary .svi{transform:rotate(180deg)}.rgmore summary .mut{font-weight:600}
+.rgmore[open]>summary{margin-bottom:6px}.rgmore>*+*{margin-top:10px}
+.rgsec h4{display:flex;align-items:center;gap:5px;margin:0 0 6px;font-size:13px;font-weight:800;color:var(--tx)}.rgsec h4 .svi{width:15px;height:15px}.rgsec h4 .mut{font-weight:600;font-size:12px}
+.rgsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px}.rgsteps li{display:flex;gap:9px;align-items:flex-start}
+.rgsteps li.on span{color:var(--mut);text-decoration:line-through}
+.sqk{flex:none;width:20px;height:20px;border-radius:6px;border:2px solid #b7c0d3;background:#fff;display:grid;place-items:center;padding:0;cursor:pointer;color:transparent;margin-top:1px}
+.sqk .svi{width:13px;height:13px}.sqk:hover{border-color:#22a35a}.sqk.on{background:#22a35a;border-color:#22a35a;color:#fff}
+.rgkids{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
+.rgkids li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:13.5px}.rgkids li:hover{background:#fafbfe}
+.rgkids .kt{flex:1;min-width:120px;font-weight:700}.rgkids .ks{font-size:12px;color:var(--mut);font-weight:700}.rgkids li.dn .kt{color:var(--mut);text-decoration:line-through}
+.rgkids .tag{min-width:0;padding:1px 6px;font-size:11.5px}
+.klate{display:inline-flex;align-items:center;gap:3px;width:100%;font-size:12px;font-weight:800;color:#b42318}.klate .svi{width:13px;height:13px}
+.badge.bd-par{border:0;cursor:pointer;background:#f0edfc;color:#4b3aa8;font-family:inherit}.badge.bd-par .svi{width:12px;height:12px}
+.item.rg.dn h3{color:var(--mut);text-decoration:line-through;text-decoration-thickness:2px}
+.todo li .rgck{width:22px;height:22px;margin:0}.todo li .tag.ok{background:#e7f6ec;color:#15803d}
+html.dk .chp{background:#2a241f;color:#c2b4a6}html.dk .chp.c-r{background:rgba(229,72,77,.16);color:#f19b97;border-color:#6b3430}html.dk .chp.c-y{background:rgba(224,164,0,.15);color:#f2c96b;border-color:#5e4a1c}
+html.dk .chp.c-gn{background:rgba(120,190,80,.14);color:#a6d98a}html.dk .chp.c-s,html.dk .chp.c-hq{background:rgba(134,168,255,.15);color:#a9c0ff}html.dk .chp.c-ok{background:rgba(52,194,122,.16);color:#7ee2a8}html.dk .chp.c-when{background:#2a241f;color:#ebe3da}
+html.dk .tbar .tb{background:#2f2822}html.dk .sqk{background:#1d1915;border-color:#5a5047}html.dk .rgkids li:hover,html.dk .todo li.u-r:hover,html.dk .todo li.u-y:hover,html.dk .todo li.u-gn:hover{background:#221d19}
+html.dk .rggo{border-color:#3a4f86}html.dk .rggo:hover{background:#221d19}html.dk .badge.bd-par{background:rgba(124,106,216,.18);color:#c3b8ff}
+html.dk .todo li .tag.ok{background:rgba(52,194,122,.16);color:#7ee2a8}
+@media (max-width:700px){.rggo{padding:5px 8px}.tbar em{min-width:0}}
+html.dk .todo li.u-r,html.dk .todo li.u-y,html.dk .todo li.u-gn{background:transparent}
+html.dk .sqk.on{background:#22a35a;border-color:#22a35a;color:#fff}
