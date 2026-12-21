@@ -73,6 +73,7 @@
     left: '<path d="M15 5l-7 7 7 7"/>',
     right: '<path d="M9 5l7 7-7 7"/>',
     book: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12v4H6a2 2 0 0 1-2-2M8 7h6"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
   };
@@ -1172,6 +1173,7 @@
     var h = st.home, A = isAdmin();
     if (schedSx() === 'reg') return drawReg();
     if (schedSx() === 'mine') return drawMine();
+    if (schedSx() === 'easy') return drawEasy();
     var tools = h.menus.filter(function (m) { return m.menu === 'sched' && !/프로모션\s*일정|단독\s*행사/.test(String(m.name || '')); });   // 프로모션은 홈 요약으로, 단독행사 MASTER는 바로가기 불필요
     var all = h.items.filter(function (it) { return st.kind === 'all' || (st.kind === 'cal' ? !isColl(it) : isColl(it)); });
     var cnt = { now: 0, soon: 0, past: 0, all: all.length };
@@ -1233,7 +1235,7 @@
   var REG_HQ = '본사', REG_WEEKLY = '매주 월';
   function regIsHq(r) { return !!r && r.when === REG_HQ; }
   function regGo(r) { var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
-  function schedSx() { var v = st.sx || ls('dg_sx'); return v === 'reg' ? 'reg' : v === 'mine' && isAdmin() ? 'mine' : 'items'; }   // mine = 지역장 「내 업무」(본사 보고)
+  function schedSx() { var v = st.sx || ls('dg_sx'); return v === 'reg' ? 'reg' : v === 'easy' ? 'easy' : v === 'mine' && isAdmin() ? 'mine' : 'items'; }   // mine = 지역장 「내 업무」(본사 보고)
   function regList() { return Array.isArray(st.home.reg) ? st.home.reg : null; }
   function regTag(r) { return regIsHq(r) ? '<span class="tag rg hq">본사</span>' : '<span class="tag rg">정기</span>'; }
   function regD(r) { return r.due && r.dday !== null && r.dday !== undefined ? r.dday : null; }
@@ -1243,10 +1245,11 @@
     var h = st.home, R = regList(), sx = schedSx(), A = isAdmin();
     var RS = R ? R.filter(function (r) { return !regIsHq(r); }) : null, RM = R ? R.filter(regIsHq) : null;
     var hot = RS ? RS.filter(regHot).length : 0, hotM = RM ? RM.filter(regHot).length : 0;
-    return '<div class="sxw' + (A ? ' sx3' : '') + '" role="tablist" aria-label="일정·취합 나누어 보기">' +
+    return '<div class="sxw' + (A ? ' sx4' : ' sx3') + '" role="tablist" aria-label="일정·취합 나누어 보기">' +
       '<button role="tab" data-sx="reg" aria-selected="' + (sx === 'reg') + '" class="' + (sx === 'reg' ? 'on' : '') + '">' + ico('swap') + '정기 업무<em>' + (RS ? RS.length : '–') + '</em>' + (hot ? '<span class="sxh">임박 ' + hot + '</span>' : '') + '</button>' +
       (A ? '<button role="tab" data-sx="mine" aria-selected="' + (sx === 'mine') + '" class="' + (sx === 'mine' ? 'on' : '') + '">' + ico('send') + '내 업무<em>' + (RM ? RM.length : '–') + '</em>' + (hotM ? '<span class="sxh">임박 ' + hotM + '</span>' : '') + '</button>' : '') +
-      '<button role="tab" data-sx="items" aria-selected="' + (sx === 'items') + '" class="' + (sx === 'items' ? 'on' : '') + '">' + ico('cal') + '이번 달 일정·취합<em>' + h.items.length + '</em></button></div>';
+      '<button role="tab" data-sx="items" aria-selected="' + (sx === 'items') + '" class="' + (sx === 'items' ? 'on' : '') + '">' + ico('cal') + '이번 달 일정·취합<em>' + h.items.length + '</em></button>' +
+      '<button role="tab" data-sx="easy" aria-selected="' + (sx === 'easy') + '" class="' + (sx === 'easy' ? 'on' : '') + '">' + ico('chat') + '간편보고<em>' + EZ.length + '</em></button></div>';
   }
   function sxBind() { $$('#page [data-sx]').forEach(function (b) { b.onclick = function () { st.sx = b.dataset.sx; ls('dg_sx', st.sx); drawSched(); }; }); }
   function regFlowSteps(f) { return String(f || '').split(/\s*(?:\n|>)\s*/).map(function (x) { return x.trim(); }).filter(Boolean); }
@@ -1311,6 +1314,38 @@
     $$('#page [data-mynew]').forEach(function (b) { b.onclick = function () { regEdit(null, REG_HQ); }; });
     bindPage();
     if (st.rgFocus) { var id = st.rgFocus; st.rgFocus = null; var el = document.getElementById('rg-' + id); if (el) { el.classList.add('flash'); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { el.classList.remove('flash'); }, 2400); } }
+  }
+  /* ---------- 간편보고 가이드 (일정·취합 안 「간편보고」 칸, 2026-12-21) ----------
+   * 보고서 대신 문자·카톡·전화로 알리는 보고. 내용은 드라이브 「🔗[링크] 내비게이션」 시트 링크 탭
+   * (비정기적 업무 4줄 + 주간 업무 주요 일정 줄의 비고)를 옮긴 것. 시트가 바뀌면 여기 EZ도 같이 고침. */
+  var EZ = [
+    { t: '단체판매 발생', ch: ['msg', 'tel'], f: ['일자', '구매자 정보', '구매 희망 상품', '수량', '추가 할인 희망'] },
+    { t: '공실 보고', ch: ['msg'], f: ['주소', '층', '예상 면적', '권리금', '보증금', '이전 업종·매장', '임대 문의 연락처·대상'], op: ['공실 상태', ['공실 유지', '입점 협의·공사 중', '입점 완료', '확인 필요']], ph: '현장 사진 · 지도 위치' },
+    { t: '상권 이슈', ch: ['msg'], f: ['일자', '동향·특이사항', '이벤트', '대응 전략'], ph: '사진 첨부' },
+    { t: '동업계 오픈·폐점', ch: ['msg'], f: ['브랜드 정보', '일자', '위치 정보'], add: '오픈이면 행사 정보, 폐점이면 들어올 매장 정보도 함께', ph: '현장 사진' },
+    { t: '근무 특이사항', sub: '지각 · 일정 변경 · 조퇴 등', ch: ['note', 'tel'], how: [['note', '「근무현황」 그날 칸 <b>비고</b>에 적어요'], ['tel', '급한 내용은 <b>전화</b>로 바로 알려요']] }
+  ];
+  var EZCH = { msg: ['chat', '문자·카톡', 'm'], tel: ['phone', '전화', 't'], note: ['edit', '비고', 'n'] };
+  function ezChip(k) { var c = EZCH[k]; return '<span class="ezc ' + c[2] + '">' + ico(c[0]) + c[1] + '</span>'; }
+  function ezCard(e, i) {
+    return '<article class="ezk">' +
+      '<div class="ezh"><span class="ezn">' + (i + 1) + '</span><div class="ezt"><h3>' + esc(e.t) + '</h3>' + (e.sub ? '<small>' + esc(e.sub) + '</small>' : '') + '</div><div class="ezch">' + e.ch.map(ezChip).join('') + '</div></div>' +
+      (e.f ? '<div class="ezl">이 순서로 적어요</div><ol class="ezf">' + e.f.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '') +
+      (e.op ? '<div class="ezo"><b>' + esc(e.op[0]) + '</b>' + e.op[1].map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+      (e.add ? '<p class="eza">' + ico('plus') + esc(e.add) + '</p>' : '') +
+      (e.how ? '<ul class="ezw">' + e.how.map(function (x) { return '<li>' + ico(EZCH[x[0]][0]) + '<span>' + x[1] + '</span></li>'; }).join('') + '</ul>' : '') +
+      (e.ph ? '<p class="ezp">' + ico('img') + '<b>사진</b>' + esc(e.ph) + '</p>' : '') +
+      '</article>';
+  }
+  function drawEasy() {
+    var A = isAdmin();
+    $('#page').innerHTML =
+      '<div class="ph"><div><div class="crumb">홈<span>›</span>일정·취합<span>›</span>간편보고</div><h1>일정·취합' + phs('보고서 대신 문자·카톡이나 전화로 바로 알리는 보고예요.') + '</h1></div><div class="pha"></div></div>' + sxHtml() +
+      '<div class="ezb"><p>' + ico('info') + '<span>따로 양식 없이 <b>아래 순서대로 적어서</b> 보내면 돼요.</span></p><div class="ezlg">' + ezChip('msg') + ezChip('tel') + ezChip('note') + '</div></div>' +
+      '<div class="ezg">' + EZ.map(ezCard).join('') + '</div>' +
+      (A ? '<p class="ezsrc">' + ico('lock') + '지역장님만 보여요 · 내용은 드라이브 「링크 내비게이션」 시트 기준이에요. 바뀌면 말씀해 주세요.</p>' : '');
+    sxBind();
+    bindPage();
   }
   function regFind(id) { return (regList() || []).filter(function (r) { return r.id === id; })[0] || null; }
   function regFocus(id) { var sx = regIsHq(regFind(id)) && isAdmin() ? 'mine' : 'reg'; st.sx = sx; ls('dg_sx', sx); st.rgFocus = id; if (st.page === 'sched') drawSched(); else go('sched'); }

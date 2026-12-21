@@ -1798,3 +1798,33 @@ html.dk .vti.vc4{background:#2a2140;color:#c4a8ff}html.dk .vtcat.vc4{color:#c4a8
 html.dk .vti.vc5{background:#2a241f;color:#c2b4a6}html.dk .vtcat.vc5{color:#c2b4a6}
 html.dk .vtpick button{border-color:#3a322b}html.dk .vtpick button.on{background:#1e2a44;color:#c9d8ff}
 html.dk .vtwarn{background:#3a2c12;color:#f3d9a4}
+
+/* ---------- 간편보고 가이드 (2026-12-21) ---------- */
+.sxw.sx4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:700px){.sxw.sx4{grid-template-columns:1fr 1fr}.sxw.sx4 button{font-size:13.5px;padding:8px 4px;min-height:42px}}
+.ezb{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid #d3dae6;border-radius:14px;padding:11px 14px;margin:0 0 12px}
+.ezb p{display:flex;align-items:center;gap:7px;margin:0;font-size:14px;color:var(--tx)}.ezb p .svi{width:18px;height:18px;color:var(--acc);flex:none}
+.ezlg{display:flex;gap:6px;flex-wrap:wrap}
+.ezc{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:800;white-space:nowrap}.ezc .svi{width:14px;height:14px}
+.ezc.m{background:#e8eefc;color:#1f3f99}.ezc.t{background:#fff4cc;color:#7a5200}.ezc.n{background:#eef1f6;color:#34383f}
+.ezg{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.ezk{background:var(--card);border:1px solid #d3dae6;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:9px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.06);min-width:0}
+.ezh{display:flex;align-items:flex-start;gap:10px}
+.ezn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--hub);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.ezt{flex:1;min-width:0}.ezt h3{margin:0;font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.02em;word-break:keep-all}.ezt small{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
+.ezch{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:52%}
+.ezl{font-size:12.5px;font-weight:800;color:var(--sub)}
+.ezf{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;counter-reset:ez}
+.ezf li{counter-increment:ez;display:inline-flex;align-items:center;gap:5px;background:#f6f8fc;border:1px solid #e1e6ef;border-radius:9px;padding:5px 9px;font-size:14px;font-weight:700;color:var(--tx);word-break:keep-all}
+.ezf li::before{content:counter(ez);font-size:11.5px;font-weight:800;color:var(--acc);min-width:10px;text-align:center}
+.ezo{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:13px;background:#fffaeb;border:1px solid #f4e3a6;border-radius:10px;padding:7px 9px}.ezo b{color:#7a5200;margin-right:3px}.ezo span{background:#fff;border:1px solid #f0dc9a;border-radius:999px;padding:1px 8px;color:#5c4300;font-weight:700}
+.eza{display:flex;align-items:flex-start;gap:5px;margin:0;font-size:13.5px;color:var(--tx)}.eza .svi{width:15px;height:15px;color:var(--acc);flex:none;margin-top:2px}
+.ezw{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}.ezw li{display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--tx);background:#f6f8fc;border-radius:10px;padding:8px 10px}.ezw li .svi{width:17px;height:17px;color:var(--acc);flex:none}
+.ezp{display:flex;align-items:center;gap:6px;margin:auto 0 0;padding-top:8px;border-top:1px dashed #e1e6ef;font-size:13.5px;color:var(--tx)}.ezp .svi{width:16px;height:16px;color:var(--acc)}.ezp b{color:var(--ink)}
+.ezsrc{display:flex;align-items:center;gap:6px;margin:12px 0 0;font-size:12.5px;color:var(--sub)}.ezsrc .svi{width:14px;height:14px}
+@media(max-width:700px){.ezg{grid-template-columns:1fr}.ezk{padding:13px 14px}.ezb{padding:10px 12px}}
+html.dk .ezb,html.dk .ezk{border-color:#3a332c}
+html.dk .ezc.m{background:#1f2a44;color:#a9c1ff}html.dk .ezc.t{background:#3a3115;color:#f1d27a}html.dk .ezc.n{background:#28221d;color:#efe7de}
+html.dk .ezf li,html.dk .ezw li{background:#262019;border-color:#3a332c}
+html.dk .ezo{background:#2a2414;border-color:#5a4a1c}html.dk .ezo b{color:#f1d27a}html.dk .ezo span{background:#1d1915;border-color:#5a4a1c;color:#f1d27a}
+html.dk .ezp{border-color:#3a332c}html.dk .ezn{background:#3a66d6}
