@@ -1926,3 +1926,7 @@ html.dk .lbrand{color:var(--acc)}
 html.dk .lcard .hint[style]{border-top-color:var(--line)!important}
 html.dk .erow.today .e-h{background:#342d14;color:#f3c46b}
 html.dk .steps li.on{border-color:var(--acc)}html.dk .steps li.done{border-color:#3f8f5f}
+
+/* ===== 2026-12-21 근무표: 대부분인 '근무'는 흐리게, 휴무·연차 같은 예외만 눈에 띄게 ===== */
+.ms.k-W{background:#eef1f6;color:#667085;font-weight:700}
+html.dk .ms.k-W{background:#28221d;color:#a39484}
