@@ -86,11 +86,11 @@ function vWk(){
  else t+=`<div class="b-4">${T('입점객 · 구매전환율','—','<small>주차 기간별 매출분석을 받은 주만 표시</small>')}</div>`;
  if(K&&K.cy_cnt){const at=K.cy_tot/K.cy_cnt,pa=K.py_cnt?K.py_tot/K.py_cnt:null;t+=`<div class="b-4">${T('객단가',fN(at)+'<small style="font-size:14px;color:#8a93a8">원</small>',`전년 ${yyA(dv(at,pa))} · 객수 ${fN(K.cy_cnt)}명 (${yyA(dv(K.cy_cnt,K.py_cnt))})`)}</div>`}
  if(K&&K.h){const ip=K.cy_off/K.h,pi=Kp&&Kp.h?Kp.cy_off/Kp.h:null;t+=`<div class="b-4">${T('인시생산성',fN(ip)+'<small style="font-size:14px;color:#8a93a8">원</small>',`근무 ${fN(K.h)}시간 · 전주 ${yyA(dv(ip,pi))}<br><small>매장매출 ÷ 근무시간</small>`)}</div>`}
- // 이번 달 누계(선택 주 끝까지)
- {const e=dts(i)[3],ms=new Date(e.getFullYear(),e.getMonth(),1),asof=new Date(W.asof+'T00:00:00'),end=e<asof?e:asof;let a=0,p=0,pOK=true;
-  for(let d=new Date(Math.max(ms,new Date(W.d0+'T00:00:00')));d<=end;d.setDate(d.getDate()+1)){const k=dayIdx(d);a+=dayAmt(G,k)||0;const q=dayAmt(G,k-364);if(q==null)pOK=false;else p+=q}
-  t+=`<div class="b-4">${T(`${e.getMonth()+1}월 누계 (${e.getMonth()+1}/1~${end.getMonth()+1}/${end.getDate()})`,fE(a),`전년 같은 요일 기간 ${pOK?yyA(dv(a,p)):'-'}<br><small>월 마감 전 진행 상황 · 일별 합</small>`)}</div>`}
+ // 이번 달 누계(주차 합: 그 달 1주~선택 주) — 아래 「N월 주차 누계」 표와 같은 기준
+ {const c=cumW(G,i),M=W.weeks[i].m;
+  t+=`<div class="b-4">${T(`${M}월 누계 (${W.weeks[i].n>1?'1~':''}${W.weeks[i].n}주)`,fE(c.v),`목표 달성 ${c.ach==null?'-':`<b class="${c.ach>=1?'pos':'neg'}">${fP(c.ach,0)}</b>`} · 전년 ${yyA(c.yo)}<br><small>주차 합 · 아래 「${M}월 주차 누계」와 같은 기준</small>`,c.yo==null?'':c.yo>=0?'up':'dn')}</div>`}
  t+='</div>';h+=t;
+ h+=cumCard(G,i);
  // 주차 추이
  const rng=S.wkRange||26,from=Math.max(0,i-rng+1),idx=[];for(let j=from;j<=i;j++)idx.push(j);
  const tools=[13,26,52].map(n=>`<button class="pill sm ${rng===n?'on':''}" data-wr="${n}">${n}주</button>`).join('');
@@ -106,6 +106,27 @@ function vWk(){
  h+=`<div class="note">※ ${W.note}. 재고통합 과거 주차는 월 공식값을 그 달 매장매출 날짜 비중으로 나눈 값(월 합계는 공식값과 같음), 26년 12월부터는 주차 공식값.</div>`;
  return h}
 
+// ── 월 누계(주차 합): 그 달(목요일 기준 같은 달) 1주 ~ i주
+const W_n=i=>WK().weeks[i].n;
+const mStart=i=>{const W=WK();let j=i;while(j>0&&W.weeks[j-1].y===W.weeks[i].y&&W.weeks[j-1].m===W.weeks[i].m)j--;return j};
+function cumW(g,i,k=K3()){const W=WK(),j0=mStart(i),C=W.cmp;let v=0,a=0,b=0,tg=0,act=0,tOK=true;
+ for(let j=j0;j<=i;j++){v+=amt(g,j,k)||0;
+  if(pyOK(j))(g==='대경지역'?st():[g]).forEach(s=>{if(C[s]&&C[s][j]){a+=amt(s,j,k);b+=amt(s,j-52,k)}});
+  const K=kpW(g,j);if(K&&K.target){tg+=K.target;act+=K.cy_tot}else tOK=false}
+ return {v,yo:b?a/b-1:null,ach:tOK&&tg?act/tg:null,n:i-j0+1}}
+function cumCard(G,i){
+ const W=WK(),j0=mStart(i),M=W.weeks[i].m,Y=W.weeks[i].y,c=cumW(G,i);
+ // 그 달 남은 주(목요일이 같은 달인 주)도 회색 줄로 보여 줌
+ const more=[];{const d=new Date(W.weeks[i].s+'T00:00:00');for(;;){d.setDate(d.getDate()+7);const th=new Date(d);th.setDate(th.getDate()+3);if(th.getMonth()+1!==M)break;more.push(new Date(d))}}
+ const f=d=>`${d.getMonth()+1}/${String(d.getDate()).padStart(2,'0')}`;
+ const bar=v=>v==null?'<span style="color:#9aa3b5">-</span>':`<span class="cpg"><i><span style="width:${Math.min(v,1)*100}%;background:${v>=1?'#9db8f0':'#f0b4ae'}"></span></i><b class="${v>=1?'pos':'neg'}">${fP(v,0)}</b></span>`;
+ let rows='';for(let j=j0;j<=i;j++){const [a,b]=dts(j),cj=cumW(G,j);rows+=`<tr class="${j===i?'cur':''} clk" data-wj="${j}"><td class="stk"><b>${W.weeks[j].l}</b><small>${a}~${b}</small></td><td>${fE(amt(G,j))}</td><td class="mh">${yyA(yoyW(G,j))}</td><td><b>${fE(cj.v)}</b></td><td>${bar(cj.ach)}</td><td>${yyA(cj.yo)}</td></tr>`}
+ more.forEach((d,q)=>{const e=new Date(d);e.setDate(e.getDate()+6);rows+=`<tr class="fut"><td class="stk">${M}월 ${W.weeks[i].n+q+1}주<small>${f(d)}~${f(e)}</small></td><td>-</td><td class="mh">-</td><td>-</td><td>-</td><td>-</td></tr>`});
+ return U().card(`${M}월 주차 누계`,`${S.basis} · ${Y%100}년 ${M}월 1주${W.weeks[i].n>1?' ~ '+W.weeks[i].n+'주':''} · 주차 합(1주 월요일부터) · 줄을 누르면 그 주로 이동`,
+  `<div class="cum3"><div><small>누계 매출</small><b>${fE(c.v)}</b></div><div><small>누계 목표 달성</small><b class="${c.ach==null?'':c.ach>=1?'pos':'neg'}">${c.ach==null?'-':fP(c.ach,0)}</b></div><div><small>누계 전년비</small><b>${yyA(c.yo)}</b></div></div>
+  <div class="tw"><table class="t wkt cumt"><thead><tr><th class="stk">주차</th><th>주간 매출</th><th class="mh">주간 전년비</th><th>누계 매출</th><th>누계 목표 달성</th><th>누계 전년비</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="note">누계 목표 달성 = 지난 주들의 주간 목표 합 대비(합계 기준, 주차 기간별 매출분석을 받은 주가 모두 있을 때만) · 100% 이상 파랑, 미만 빨강 · 누계 전년비 = 전년 같은 요일 주, 비교 가능 매장·주만 · 회색 줄 = 아직 자료가 없거나 고른 주 뒤의 주</div>`)}
+
 function movers(G,i){
  const one=(M,lab)=>{if(!M||!pyOK(i))return '<div class="note">전년 비교 자료가 없습니다.</div>';
   const r=Object.entries(M).filter(([n])=>n!=='기타').map(([n,a])=>[n,a[i]||0,a[i-52]||0]).map(([n,c,p])=>[n,c,p,c-p]).filter(x=>x[1]||x[2]);
@@ -115,17 +136,27 @@ function movers(G,i){
  return `<div class="mvw"><div>${one(WK().brd[G],'브랜드')}</div><div>${one(WK().cat[G],'분류 (대 · 중)')}</div></div>`}
 
 function storeTable(i){
- const rows=st().map(g=>{const K=kpW(g,i);return {g,v:amt(g,i),wo:wowW(g,i),yo:yoyW(g,i),sk:streak(g,i),ach:K&&K.target?K.cy_tot/K.target:null,cv:K&&K.cy_vis?K.cy_buy/K.cy_vis:null,ip:K&&K.h?K.cy_off/K.h:null}});
+ const cm=S.wtm==='c',M=WK().weeks[i].m;
+ const rows=st().map(g=>{const K=kpW(g,i);if(cm){const c=cumW(g,i);return {g,v:c.v,yo:c.yo,ach:c.ach}}
+  return {g,v:amt(g,i),wo:wowW(g,i),yo:yoyW(g,i),sk:streak(g,i),ach:K&&K.target?K.cy_tot/K.target:null,cv:K&&K.cy_vis?K.cy_buy/K.cy_vis:null,ip:K&&K.h?K.cy_off/K.h:null}});
  const tot=rows.reduce((a,r)=>a+(r.v||0),0);rows.forEach(r=>r.sh=tot?r.v/tot:null);
- const so=S.wsort||{k:'yo',d:1};rows.sort((a,b)=>{const x=a[so.k],y=b[so.k];if(x==null)return 1;if(y==null)return -1;return so.k==='g'?so.d*x.localeCompare(y):so.d*(x-y)});
+ let so=S.wsort||{k:'yo',d:1};if(cm&&!['g','v','sh','yo','ach'].includes(so.k))so={k:'yo',d:1};
+ rows.sort((a,b)=>{const x=a[so.k],y=b[so.k];if(x==null)return 1;if(y==null)return -1;return so.k==='g'?so.d*x.localeCompare(y):so.d*(x-y)});
  const th=(k,t,c='')=>`<th class="srt ${c} ${so.k===k?'on':''}" data-ws="${k}">${t}${so.k===k?(so.d>0?' ▲':' ▼'):''}</th>`;
+ const sw=`<span class="seg wtm" role="group" aria-label="매장 표 기간"><button data-wtm="w" class="${cm?'':'on'}" aria-pressed="${!cm}">이번 주</button><button data-wtm="c" class="${cm?'on':''}" aria-pressed="${cm}">${M}월 누계</button></span>`;
+ if(cm){const R=cumW('대경지역',i);
+  return U().card(`매장별 ${M}월 누계`,`${M}월 1주${W_n(i)>1?'~'+wname(i):''} · ${S.basis} · 주차 합 · 머리글을 누르면 정렬 · 줄을 누르면 매장 화면`,
+  `<div class="tw"><table class="t wkt"><thead><tr>${th('g','매장','stk')}${th('v',M+'월 누계')}${th('sh','비중','mh')}${th('yo','누계 전년비')}${th('ach','누계 목표 달성')}</tr></thead><tbody>`+
+  rows.map(r=>`<tr class="clk" data-g="${r.g}"><td class="stk"><b>${r.g}</b></td><td>${fE(r.v)}</td><td class="mh">${fP(r.sh)}</td><td>${yyA(r.yo)}</td><td>${r.ach==null?'-':`<span class="${r.ach>=1?'pos':'neg'}">${fP(r.ach,0)}</span>`}</td></tr>`).join('')+
+  `<tr class="sum"><td class="stk"><b>지역 전체</b></td><td><b>${fE(R.v)}</b></td><td class="mh">100%</td><td>${yyA(R.yo)}</td><td>${R.ach==null?'-':fP(R.ach,0)}</td></tr></tbody></table></div>
+  <div class="note">누계 전년비 = 전년 같은 요일 주 · 비교 가능 매장·주만 · 누계 목표 달성은 그 달 주차 기간별 매출분석을 모두 받은 경우만 · 전주비·연속 미달·전환율·인시생산성은 「이번 주」에서 봅니다</div>`,'',sw)}
  const warn=rows.filter(r=>r.sk>=2).sort((a,b)=>b.sk-a.sk);
  let h=warn.length?`<div class="wk-alert"><b>연속 전년 미달</b>${warn.map(r=>`<span class="clk" data-g="${r.g}">${r.g} <em>${r.sk}주</em></span>`).join('')}</div>`:'';
  h+=U().card('매장별 이번 주',`${wname(i)} · ${S.basis} · 머리글을 누르면 정렬 · 줄을 누르면 매장 화면`,
   `<div class="tw"><table class="t wkt"><thead><tr>${th('g','매장','stk')}${th('v','매출')}${th('sh','비중','mh')}${th('wo','전주비')}${th('yo','전년비')}<th class="mh">최근 8주 전년비(%)</th>${th('sk','연속 미달','mh')}${th('ach','목표 달성')}${th('cv','전환율','mh')}${th('ip','인시생산성','mh')}</tr></thead><tbody>`+
   rows.map(r=>`<tr class="clk" data-g="${r.g}"><td class="stk"><b>${r.g}</b></td><td>${fE(r.v)}</td><td class="mh">${fP(r.sh)}</td><td>${yyA(r.wo)}</td><td>${yyA(r.yo)}</td><td class="mh">${strip(r.g,i)}</td><td class="mh">${r.sk?`<span class="sgl dn">${r.sk}주</span>`:''}</td><td>${r.ach==null?'-':`<span class="${r.ach>=1?'pos':'neg'}">${fP(r.ach,0)}</span>`}</td><td class="mh">${fP(r.cv)}</td><td class="mh">${r.ip==null?'-':fN(r.ip)}</td></tr>`).join('')+
   `<tr class="sum"><td class="stk"><b>지역 전체</b></td><td><b>${fE(amt('대경지역',i))}</b></td><td class="mh">100%</td><td>${yyA(wowW('대경지역',i))}</td><td>${yyA(yoyW('대경지역',i))}</td><td class="mh">${strip('대경지역',i)}</td><td class="mh"></td><td>${(()=>{const K=kpW('대경지역',i);return K&&K.target?fP(K.cy_tot/K.target,0):'-'})()}</td><td class="mh">${(()=>{const K=kpW('대경지역',i);return K&&K.cy_vis?fP(K.cy_buy/K.cy_vis):'-'})()}</td><td class="mh">${(()=>{const K=kpW('대경지역',i);return K&&K.h?fN(K.cy_off/K.h):'-'})()}</td></tr></tbody></table></div>
-  <div class="note">전년비 = 364일 전 같은 요일 주 · 신규 오픈·리뉴얼 달은 '-' · 목표 달성·전환율·인시생산성은 주차 기간별 매출분석·근태를 받은 주만</div>`);
+  <div class="note">전년비 = 364일 전 같은 요일 주 · 신규 오픈·리뉴얼 달은 '-' · 목표 달성·전환율·인시생산성은 주차 기간별 매출분석·근태를 받은 주만</div>`,'',sw);
  return h}
 
 function rankCard(G,i){
@@ -210,6 +241,7 @@ document.addEventListener('click',e=>{
  const w=t.closest('[data-w]');if(w){S.wk=+w.dataset.w;render();return}
  const st_=t.closest('[data-wstep]');if(st_){S.wk=Math.min(last(),Math.max(0,curW()+(+st_.dataset.wstep)));render();return}
  const wj=t.closest('[data-wj]');if(wj){S.wk=+wj.dataset.wj;render();return}
+ const wt=t.closest('[data-wtm]');if(wt){S.wtm=wt.dataset.wtm;render();return}
  const wr=t.closest('[data-wr]');if(wr){S.wkRange=+wr.dataset.wr;render();return}
  const ws=t.closest('[data-ws]');if(ws){const k=ws.dataset.ws,o=S.wsort||{k:'yo',d:1};S.wsort={k,d:o.k===k?-o.d:(k==='g'?1:-1)};render();return}
  const bar=t.closest('.wkc rect');if(bar&&S.tab==='wk'){const c=bar.closest('.wkc'),rs=[...c.querySelectorAll('svg rect:not(pattern rect)')].filter(r=>r.parentNode.tagName==='svg');const k=rs.indexOf(bar);if(k>=0){S.wk=+c.dataset.from+k;render()}return}
@@ -255,7 +287,11 @@ const css=`
 table.wkt th.srt{cursor:pointer;user-select:none}table.wkt th.srt.on{color:#1f3f99}table.wkt tr.sum td{background:#f6f8fc;border-top:2px solid #dfe5f0}
 table.wkt td.stk,table.wkt th.stk{position:sticky;left:0;background:#fff;z-index:1}table.wkt tr.sum td.stk{background:#f6f8fc}
 .mstrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.mstrip div{text-align:center}.mstrip span{display:block;border-radius:8px;padding:8px 2px;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}.mstrip small{color:#8a93a8;font-size:11px}
-@media(max-width:1000px){.wk2,.mvw{grid-template-columns:1fr}.wk2{gap:0}#modeBox{width:100%}.seg.mode{margin:0 0 4px;width:100%}.seg.mode button{flex:1;padding:7px 0}
+.cum3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}.cum3 div{background:#f6f8fc;border-radius:12px;padding:10px 12px}.cum3 small{display:block;font-size:12px;font-weight:700;color:#56607a}.cum3 b{font-size:21px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+table.cumt td small{display:block;font-size:11.5px;color:#667085;font-weight:500}table.cumt tr.cur td{background:#eef3ff}table.cumt tr.cur td.stk{background:#eef3ff}table.cumt tr.fut td{color:#9aa3b5}
+.cpg{display:inline-flex;align-items:center;gap:7px}.cpg i{display:block;width:80px;height:8px;border-radius:4px;background:#f1f3f8;overflow:hidden;position:relative}.cpg i span{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.seg.wtm{display:inline-flex;background:#eef1f7;border-radius:10px;padding:3px;gap:2px}.seg.wtm button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:800;color:#56607a;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;min-height:32px}.seg.wtm button.on{background:#0f2552;color:#fff}
+@media(max-width:1000px){.cum3{gap:6px}.cum3 div{padding:8px}.cum3 b{font-size:16px}.cpg i{width:40px}.wk2,.mvw{grid-template-columns:1fr}.wk2{gap:0}#modeBox{width:100%}.seg.mode{margin:0 0 4px;width:100%}.seg.mode button{flex:1;padding:7px 0}
  table.wkt .mh{display:none}.wkp .pill:not(.nav):not(.on){display:none}.wsel{max-width:170px}.wk-say{font-size:14px;padding:11px 13px}}
 `;
 document.head.insertAdjacentHTML('beforeend','<style>'+css+'</style>');
