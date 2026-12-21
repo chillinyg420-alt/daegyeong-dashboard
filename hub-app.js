@@ -3179,11 +3179,229 @@
     if (isNew) setTimeout(function () { var t = $('#vtT'); if (t) t.focus(); }, 30);
   }
 
+  /* ---------- 인사이동 기안 작성기 (인사·근태, 지역장님만) ----------
+   * 쓴 내용은 이 화면에만 있고 서버·시트·브라우저 어디에도 저장하지 않습니다 (새로고침하면 지워짐).
+   * 「기안 복사」 한 번으로 전자결재 본문에 표 모양 그대로 붙여 넣습니다. */
+  var HD_POS = ['정규직0', '정규직1', '단시간'];
+  function hdNew() {
+    var t = new Date(), y = t.getFullYear(), m = t.getMonth() + 2; if (m > 12) { m = 1; y++; }
+    var mv = function () { return { n: '', id: '', pos: '', from: '', to: '', note: '' }; }, hc = function () { return { s: '', r: '', p: '', note: '' }; };
+    return { open: false, date: y + '-' + (m < 10 ? '0' : '') + m + '-01', title: '', tAuto: true, purpose: '인원 운영 효율 개선', kMove: true, kPos: false, withTitle: true,
+      mv: [mv(), mv(), mv()], hc: [hc(), hc(), hc()] };
+  }
+  function hdS() { if (!st.hd) st.hd = hdNew(); return st.hd; }
+  function hdDate(v) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; }
+  function hdAutoTitle(s) { var d = hdDate(s.date); return '[인사발령] 대경지역 ' + (d ? d.y + '년 ' + d.m + '월' : 'YYYY년 M월') + ' 인사이동 진행의 件'; }
+  function hdTitle(s) { return s.tAuto ? hdAutoTitle(s) : s.title; }
+  function hdNorm(v) { return String(v || '').replace(/\s+/g, '').toLowerCase(); }
+  /* 직책 읽기: 정규… → 정규직, 단시간·시간제·파트타임 비슷한 말 → 단시간, 그 밖은 못 읽음('?') */
+  function hdKind(p) { var v = hdNorm(p); if (!v) return ''; if (/정규/.test(v)) return 'r'; if (/단시간|단시|시간제|파트/.test(v)) return 'p'; return '?'; }
+  function hdBlankMv(r) { return !(r.n || r.id || r.pos || r.from || r.to || r.note); }
+  function hdBlankHc(r) { return !(r.s || r.r !== '' || r.p !== '' || r.note); }
+  function hdNum(v) { return v === '' || v == null || isNaN(+v) ? null : +v; }
+  /* 계산: 이동현황 → 매장별 증감 → 발령 후 인원, 그리고 알릴 것 */
+  function hdCalc(s) {
+    var idx = {}, dup = {}, W = [], badRow = {}, delta = {};
+    s.hc.forEach(function (h, i) { var k = hdNorm(h.s); if (!k) return; if (k in idx) dup[k] = 1; else idx[k] = i; });
+    var miss = [];
+    s.mv.forEach(function (r, i) {
+      if (hdBlankMv(r)) return;
+      var no = (i + 1) + '번 줄', k = hdKind(r.pos), f = hdNorm(r.from), t = hdNorm(r.to);
+      if (!k) { W.push({ t: no + ' 직책이 비어 있어 인원 계산에서 뺐어요.' }); badRow[i] = 1; return; }
+      if (k === '?') { W.push({ t: no + ' 직책(' + r.pos.trim() + ')을 정규직·단시간 중 어느 쪽으로 셀지 몰라 인원 계산에서 뺐어요. 「정규직…」이나 「단시간」으로 적어 주세요.' }); badRow[i] = 1; return; }
+      if (!f || !t) { W.push({ t: no + ' ' + (!f ? '소속매장' : '이동매장') + '이 비어 있어 인원 계산에서 뺐어요.' }); badRow[i] = 1; return; }
+      if (f === t) return;
+      [[r.from, f, -1], [r.to, t, 1]].forEach(function (x) {
+        if (!(x[1] in idx)) { if (!miss.some(function (m) { return hdNorm(m) === x[1]; })) miss.push(x[0].trim()); return; }
+        var j = idx[x[1]]; delta[j] = delta[j] || { r: 0, p: 0 }; delta[j][k] += x[2];
+      });
+    });
+    var after = s.hc.map(function (h, i) {
+      var d = delta[i] || { r: 0, p: 0 }, br = hdNum(h.r), bp = hdNum(h.p);
+      return { dr: d.r, dp: d.p, r: br === null ? null : br + d.r, p: bp === null ? null : bp + d.p, needR: br === null && d.r !== 0, needP: bp === null && d.p !== 0 };
+    });
+    after.forEach(function (a, i) {
+      var nm = s.hc[i].s.trim() || (i + 1) + '번 매장';
+      if (a.needR || a.needP) W.push({ t: '「' + nm + '」 발령 전 ' + (a.needR && a.needP ? '정규직·단시간' : a.needR ? '정규직' : '단시간') + ' 인원을 넣어 주세요.' });
+      if ((a.r !== null && a.r < 0) || (a.p !== null && a.p < 0)) W.push({ t: '「' + nm + '」 발령 후 인원이 0보다 적어요. 발령 전 인원을 확인해 주세요.' });
+    });
+    Object.keys(dup).forEach(function (k) { var nm = s.hc[idx[k]].s.trim(); W.push({ t: '「' + nm + '」이 점 인원 현황에 두 줄 있어요. 첫 줄에만 계산했어요.' }); });
+    if (miss.length) W.unshift({ t: '이동현황의 ' + miss.map(function (m) { return '「' + m + '」'; }).join(', ') + '이 점 인원 현황 표에 없어요.', add: miss });
+    return { after: after, W: W, badRow: badRow };
+  }
+  /* 화면 */
+  function hdCardHtml() {
+    var s = hdS();
+    return '<section class="card hdc" id="hdCard"><h2>' + ico('file') + '인사이동 기안 작성 <span class="mut sm" style="font-weight:600">지역장님만</span>' +
+      '<button class="btn sm' + (s.open ? '' : ' pri') + '" id="hdTog">' + (s.open ? '접기' : ico('edit') + '작성하기') + '</button></h2>' +
+      (s.open ? '<div id="hdBody">' + hdBodyHtml(s) + '</div>' : '<p class="muted sm" style="margin:0">발령 내용과 점 인원을 적으면 발령 후 인원이 자동으로 채워지고, 「기안 복사」 한 번으로 전자결재 화면에 표 그대로 붙여 넣을 수 있어요. 쓴 내용은 저장되지 않아요.</p>');
+  }
+  function hdBodyHtml(s) {
+    var dl = '<datalist id="hdStores">' + (st.home.stores || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
+      '<datalist id="hdPos">' + HD_POS.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>';
+    return dl + '<p class="hd-note">' + ico('lock') + '쓴 내용은 저장되지 않아요. 새로고침하거나 허브를 닫으면 지워지니, 다 쓰면 바로 복사해 주세요.</p>' +
+      '<div class="hd-sec"><div class="hd-h"><b>1</b>기본 정보</div>' +
+      '<div class="hd-g">' +
+      '<label class="fld">발령 일자<input type="date" class="inp" data-hd="date" value="' + esc(s.date) + '"></label>' +
+      '<label class="fld">발령 목적<input class="inp" data-hd="purpose" value="' + esc(s.purpose) + '" placeholder="예) 인원 운영 효율 개선"></label>' +
+      '<div class="fld hd-wide">제목 <span class="mut" id="hdTAuto">' + (s.tAuto ? '(발령 일자로 자동)' : '(직접 고침 · <button type="button" class="link sm" data-hdact="tauto">자동으로 되돌리기</button>)') + '</span>' +
+      '<div class="hd-trow"><input class="inp" data-hd="title" value="' + esc(hdTitle(s)) + '"><button type="button" class="btn sm" data-hdact="ctitle">' + ico('copy') + '제목만 복사</button></div></div>' +
+      '<div class="fld hd-wide">발령내용<div class="hd-chks"><label class="chk"><input type="checkbox" data-hd="kMove"' + (s.kMove ? ' checked' : '') + '> 이동발령</label><label class="chk"><input type="checkbox" data-hd="kPos"' + (s.kPos ? ' checked' : '') + '> 직책변경</label></div></div>' +
+      '</div></div>' +
+      '<div class="hd-sec"><div class="hd-h"><b>2</b>이동현황 <span class="mut sm">직원 한 명당 한 줄</span></div><div id="hdMv">' + hdMvHtml(s) + '</div></div>' +
+      '<div class="hd-sec"><div class="hd-h"><b>3</b>점 인원 현황 <span class="mut sm">매장명·발령 전 인원만 적으면 발령 후 인원은 자동</span></div><div id="hdHc">' + hdHcHtml(s) + '</div><div id="hdW"></div></div>' +
+      '<div class="hd-bar"><button type="button" class="btn pri" data-hdact="copy">' + ico('copy') + '기안 복사</button>' +
+      '<label class="chk sm"><input type="checkbox" data-hd="withTitle"' + (s.withTitle ? ' checked' : '') + '> 제목 줄도 함께</label>' +
+      '<span class="hd-sp"></span><button type="button" class="btn sm" data-hdact="prev">' + ico('expand') + '<span>붙여 넣을 모양 보기</span></button><button type="button" class="btn sm warn" data-hdact="reset">' + ico('undo') + '새로 쓰기</button></div>' +
+      '<div class="hd-pv" id="hdPv" hidden><div class="hd-pvh">전자결재에 붙여 넣으면 이렇게 보여요</div><div class="hd-paper" id="hdPaper"></div></div>';
+  }
+  function hdIn(f, i, k, v, ph, cls, list) { return '<input class="hd-i' + (cls ? ' ' + cls : '') + '" data-hdt="' + f + '" data-i="' + i + '" data-k="' + k + '" value="' + esc(v) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (list ? ' list="' + list + '"' : '') + (cls === 'num' ? ' inputmode="numeric"' : '') + ' aria-label="' + esc(ph || k) + '">'; }
+  function hdDel(f, i, n) { return '<td class="hd-x"><button type="button" class="hd-del" data-hddel="' + f + '" data-i="' + i + '" title="이 줄 지우기" aria-label="' + (i + 1) + '번 줄 지우기"' + (n <= 1 ? ' disabled' : '') + '>' + ico('trash') + '</button></td>'; }
+  function hdMvHtml(s) {
+    return '<div class="hd-tw"><table class="hdt hd-mv"><thead><tr><th rowspan="2" class="hd-no">#</th><th rowspan="2">성명</th><th rowspan="2">사번</th><th rowspan="2">직책</th><th colspan="2">이동현황</th><th rowspan="2">비고</th><th rowspan="2" class="hd-x"></th></tr><tr><th>소속매장</th><th>이동매장</th></tr></thead><tbody>' +
+      s.mv.map(function (r, i) {
+        return '<tr data-mvr="' + i + '"><td class="hd-no">' + (i + 1) + '</td><td>' + hdIn('mv', i, 'n', r.n, '성명') + '</td><td>' + hdIn('mv', i, 'id', r.id, '사번', 'num') + '</td><td>' + hdIn('mv', i, 'pos', r.pos, '직책', '', 'hdPos') + '<span class="hd-kind" data-kind="' + i + '"></span></td>' +
+          '<td>' + hdIn('mv', i, 'from', r.from, '소속매장', 'st', 'hdStores') + '</td><td>' + hdIn('mv', i, 'to', r.to, '이동매장', 'st', 'hdStores') + '</td><td>' + hdIn('mv', i, 'note', r.note, '비고', 'nt') + '</td>' + hdDel('mv', i, s.mv.length) + '</tr>';
+      }).join('') + '</tbody></table></div><button type="button" class="btn sm hd-add" data-hdact="addmv">' + ico('plus') + '직원 줄 추가</button>';
+  }
+  function hdHcHtml(s) {
+    return '<div class="hd-tw"><table class="hdt hd-hc"><thead><tr><th rowspan="2" class="hd-no">#</th><th rowspan="2">매장명</th><th colspan="2">발령 전 인원</th><th colspan="2" class="hd-auto">발령 후 인원 <small>자동</small></th><th rowspan="2">비고</th><th rowspan="2" class="hd-x"></th></tr><tr><th>정규직</th><th>단시간</th><th class="hd-auto">정규직</th><th class="hd-auto">단시간</th></tr></thead><tbody>' +
+      s.hc.map(function (r, i) {
+        return '<tr><td class="hd-no">' + (i + 1) + '</td><td>' + hdIn('hc', i, 's', r.s, '매장명', 'st', 'hdStores') + '</td><td>' + hdIn('hc', i, 'r', r.r, '0', 'num') + '</td><td>' + hdIn('hc', i, 'p', r.p, '0', 'num') + '</td>' +
+          '<td class="hd-out" data-out="r' + i + '"></td><td class="hd-out" data-out="p' + i + '"></td><td>' + hdIn('hc', i, 'note', r.note, '비고', 'nt') + '</td>' + hdDel('hc', i, s.hc.length) + '</tr>';
+      }).join('') + '</tbody></table></div><button type="button" class="btn sm hd-add" data-hdact="addhc">' + ico('plus') + '매장 줄 추가</button>';
+  }
+  /* 입력할 때마다: 직책 읽기 표시 · 발령 후 인원 · 알림 · 미리보기만 다시 그림 (입력 칸은 그대로 두어 커서 유지) */
+  function hdPaint() {
+    var s = hdS(), c = hdCalc(s), body = $('#hdBody'); if (!body) return;
+    s.mv.forEach(function (r, i) {
+      var k = hdKind(r.pos), el = body.querySelector('[data-kind="' + i + '"]'), tr = body.querySelector('[data-mvr="' + i + '"]');
+      if (el) { el.className = 'hd-kind' + (k === 'r' ? ' r' : k === 'p' ? ' p' : k === '?' ? ' q' : ''); el.textContent = k === 'r' ? '정규직으로 셈' : k === 'p' ? '단시간으로 셈' : k === '?' ? '못 읽음' : ''; }
+      if (tr) tr.classList.toggle('hd-bad', !!c.badRow[i]);
+    });
+    c.after.forEach(function (a, i) {
+      [['r', a.r, a.dr, a.needR], ['p', a.p, a.dp, a.needP]].forEach(function (x) {
+        var td = body.querySelector('[data-out="' + x[0] + i + '"]'); if (!td) return;
+        var chg = x[2] ? '<small class="hd-d ' + (x[2] > 0 ? 'up' : 'dn') + '">' + (x[2] > 0 ? '▲' : '▼') + Math.abs(x[2]) + '</small>' : '';
+        td.innerHTML = x[3] ? '<span class="hd-need">?</span>' + chg : x[1] === null ? '<span class="mut">–</span>' : '<b' + (x[1] < 0 ? ' class="hd-neg"' : '') + '>' + x[1] + '</b>' + chg;
+      });
+    });
+    var w = $('#hdW');
+    if (w) w.innerHTML = c.W.length ? '<div class="hd-warn" role="status"><div class="hd-wt">' + ico('alert') + '확인할 것 ' + c.W.length + '개</div><ul>' + c.W.map(function (x) {
+      return '<li>' + esc(x.t) + (x.add ? ' <button type="button" class="btn sm" data-hdact="addmiss">' + ico('plus') + '표에 넣기</button>' : '') + '</li>';
+    }).join('') + '</ul></div>' : '<div class="hd-ok">' + ico('check') + (s.mv.some(function (r) { return !hdBlankMv(r); }) ? '이동현황과 점 인원 현황이 맞아요.' : '이동현황을 적으면 발령 후 인원이 채워져요.') + '</div>';
+    var pv = $('#hdPv'); if (pv && !pv.hidden) $('#hdPaper').innerHTML = hdDoc(s, c, true);
+    var ta = $('#hdTAuto'); if (ta) ta.innerHTML = s.tAuto ? '(발령 일자로 자동)' : '(직접 고침 · <button type="button" class="link sm" data-hdact="tauto">자동으로 되돌리기</button>)';
+  }
+  /* 전자결재에 붙일 HTML (모든 서식을 칸에 직접 넣어 붙여 넣어도 모양이 유지되게) */
+  function hdDoc(s, c, withTitle) {
+    var B = 'border:1px solid #000;padding:6px 8px;text-align:center;vertical-align:middle;', H = B + 'background:#f2f2f2;font-weight:normal;';
+    var T = 'border-collapse:collapse;margin:6px 0 14px;font-size:13px;', P = 'margin:0 0 12px;';
+    var d = hdDate(s.date), v = function (x) { return esc(x == null ? '' : String(x).trim()); }, br = function (x) { return v(x).replace(/\n/g, '<br>'); };
+    var mv = s.mv.filter(function (r) { return !hdBlankMv(r); }), hcI = [];
+    s.hc.forEach(function (r, i) { if (!hdBlankHc(r)) hcI.push(i); });
+    var h = '<div style="font-family:\'맑은 고딕\',\'Malgun Gothic\',sans-serif;font-size:14px;color:#000;line-height:1.5">';
+    if (withTitle) h += '<table style="' + T + 'width:100%"><tr><td style="' + H + 'width:90px">제&nbsp;&nbsp;&nbsp;&nbsp;목</td><td style="' + B + 'text-align:left">' + v(hdTitle(s)) + '</td></tr></table>';
+    h += '<p style="' + P + '">1. 발령 목적 : ' + v(s.purpose) + '</p>';
+    h += '<p style="' + P + '">2. 발령 일자 : ' + (d ? d.y + '년 ' + d.m + '월 ' + d.d + '일' : '') + '</p>';
+    h += '<p style="' + P + '">3. 발령내용 :&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;이동발령 ' + (s.kMove ? '☑' : '☐') + '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;직책변경 ' + (s.kPos ? '☑' : '☐') + '</p>';
+    h += '<table style="' + T + '"><tr><th rowspan="2" style="' + H + 'width:80px">성명</th><th rowspan="2" style="' + H + 'width:80px">사번</th><th rowspan="2" style="' + H + 'width:80px">직책</th><th colspan="2" style="' + H + '">이동현황</th><th rowspan="2" style="' + H + 'width:180px">비고</th></tr>' +
+      '<tr><th style="' + H + 'width:150px">소속매장</th><th style="' + H + 'width:150px">이동매장</th></tr>' +
+      (mv.length ? mv.map(function (r) { return '<tr><td style="' + B + '">' + v(r.n) + '</td><td style="' + B + '">' + v(r.id) + '</td><td style="' + B + '">' + v(r.pos) + '</td><td style="' + B + '">' + v(r.from) + '</td><td style="' + B + '">' + v(r.to) + '</td><td style="' + B + '">' + br(r.note) + '</td></tr>'; }).join('')
+        : '<tr>' + '<td style="' + B + '">&nbsp;</td>'.repeat(6) + '</tr>') + '</table>';
+    h += '<p style="' + P + 'margin-bottom:0">4. 점 인원 현황</p>';
+    h += '<table style="' + T + '"><tr><th rowspan="2" style="' + H + 'width:160px">매장명</th><th colspan="2" style="' + H + '">발령 전 인원</th><th colspan="2" style="' + H + '">발령 후 인원</th><th rowspan="2" style="' + H + 'width:210px">비고</th></tr>' +
+      '<tr><th style="' + H + 'width:85px">정규직</th><th style="' + H + 'width:85px">단시간</th><th style="' + H + 'width:85px">정규직</th><th style="' + H + 'width:85px">단시간</th></tr>' +
+      (hcI.length ? hcI.map(function (i) { var r = s.hc[i], a = c.after[i]; return '<tr><td style="' + B + '">' + v(r.s) + '</td><td style="' + B + '">' + v(r.r) + '</td><td style="' + B + '">' + v(r.p) + '</td><td style="' + B + '">' + v(a.r) + '</td><td style="' + B + '">' + v(a.p) + '</td><td style="' + B + '">' + br(r.note) + '</td></tr>'; }).join('')
+        : '<tr>' + '<td style="' + B + '">&nbsp;</td>'.repeat(6) + '</tr>') + '</table>';
+    return h + '</div>';
+  }
+  function hdText(s, c, withTitle) {
+    var d = hdDate(s.date), L = [], t = function (x) { return String(x == null ? '' : x).replace(/[\t\n]+/g, ' ').trim(); };
+    if (withTitle) L.push('제목\t' + hdTitle(s));
+    L.push('1. 발령 목적 : ' + s.purpose, '2. 발령 일자 : ' + (d ? d.y + '년 ' + d.m + '월 ' + d.d + '일' : ''), '3. 발령내용 : 이동발령 ' + (s.kMove ? '☑' : '☐') + '  직책변경 ' + (s.kPos ? '☑' : '☐'), '');
+    L.push(['성명', '사번', '직책', '소속매장', '이동매장', '비고'].join('\t'));
+    s.mv.filter(function (r) { return !hdBlankMv(r); }).forEach(function (r) { L.push([r.n, r.id, r.pos, r.from, r.to, r.note].map(t).join('\t')); });
+    L.push('', '4. 점 인원 현황', ['매장명', '발령 전 정규직', '발령 전 단시간', '발령 후 정규직', '발령 후 단시간', '비고'].join('\t'));
+    s.hc.forEach(function (r, i) { if (hdBlankHc(r)) return; var a = c.after[i]; L.push([r.s, r.r, r.p, a.r, a.p, r.note].map(t).join('\t')); });
+    return L.join('\n');
+  }
+  function hdClip(html, text, done) {
+    var fb = function () {
+      var box = document.createElement('div'); box.contentEditable = 'true'; box.style.cssText = 'position:fixed;left:-9999px;top:0;background:#fff;color:#000';
+      box.innerHTML = html; document.body.appendChild(box);
+      var r = document.createRange(), sel = window.getSelection(); r.selectNodeContents(box); sel.removeAllRanges(); sel.addRange(r);
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      sel.removeAllRanges(); box.remove(); done(ok);
+    };
+    if (navigator.clipboard && window.ClipboardItem && window.isSecureContext) {
+      navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]).then(function () { done(true); }, fb);
+    } else fb();
+  }
+  function hdRedraw(part) {
+    var s = hdS();
+    if (part === 'mv') $('#hdMv').innerHTML = hdMvHtml(s);
+    else if (part === 'hc') $('#hdHc').innerHTML = hdHcHtml(s);
+    else { var c = $('#hdCard'); if (c) c.outerHTML = hdCardHtml(); }
+    hdPaint();
+  }
+  function hdBind() {
+    var card = $('#hdCard'); if (!card || card.dataset.b) return; card.dataset.b = 1;
+    card.addEventListener('input', function (e) {
+      var el = e.target, s = hdS();
+      if (el.dataset.hd) {
+        var k = el.dataset.hd;
+        if (el.type === 'checkbox') s[k] = el.checked;
+        else if (k === 'title') { s.title = el.value; s.tAuto = el.value === hdAutoTitle(s); }
+        else s[k] = el.value;
+        if (k === 'date' && s.tAuto) { var ti = card.querySelector('[data-hd="title"]'); if (ti) ti.value = hdAutoTitle(s); }
+      } else if (el.dataset.hdt) {
+        var v = el.value;
+        if (el.classList.contains('num') && el.dataset.hdt === 'hc') { v = v.replace(/[^\d]/g, ''); if (v !== el.value) el.value = v; }
+        s[el.dataset.hdt][+el.dataset.i][el.dataset.k] = v;
+      } else return;
+      hdPaint();
+    });
+    card.addEventListener('change', function (e) { if (e.target.type === 'checkbox' && e.target.dataset.hd) { hdS()[e.target.dataset.hd] = e.target.checked; hdPaint(); } });
+    card.addEventListener('click', function (e) {
+      var s = hdS(), b = e.target.closest('button'); if (!b || !card.contains(b)) return;
+      if (b.id === 'hdTog') { s.open = !s.open; card.dataset.b = ''; hdRedraw(); hdBind(); return; }
+      if (b.dataset.hddel) {
+        var f = b.dataset.hddel, i = +b.dataset.i, r = s[f][i];
+        if (!(f === 'mv' ? hdBlankMv(r) : hdBlankHc(r)) && !confirm((i + 1) + '번 줄을 지울까요?')) return;
+        s[f].splice(i, 1); hdRedraw(f); return;
+      }
+      var a = b.dataset.hdact; if (!a) return;
+      if (a === 'addmv') { s.mv.push({ n: '', id: '', pos: '', from: '', to: '', note: '' }); hdRedraw('mv'); var L = card.querySelectorAll('[data-hdt="mv"][data-k="n"]'); L[L.length - 1].focus(); }
+      else if (a === 'addhc') { s.hc.push({ s: '', r: '', p: '', note: '' }); hdRedraw('hc'); var M = card.querySelectorAll('[data-hdt="hc"][data-k="s"]'); M[M.length - 1].focus(); }
+      else if (a === 'addmiss') {
+        var miss = (hdCalc(s).W.filter(function (x) { return x.add; })[0] || {}).add || [];
+        miss.forEach(function (nm) {
+          var j = -1; s.hc.some(function (h, k) { if (hdBlankHc(h)) { j = k; return true; } });
+          if (j >= 0) s.hc[j].s = nm; else s.hc.push({ s: nm, r: '', p: '', note: '' });
+        });
+        hdRedraw('hc'); toast('매장 ' + miss.length + '곳을 넣었어요. 발령 전 인원을 적어 주세요.');
+      }
+      else if (a === 'tauto') { s.tAuto = true; s.title = ''; var ti = card.querySelector('[data-hd="title"]'); if (ti) ti.value = hdAutoTitle(s); hdPaint(); }
+      else if (a === 'ctitle') { var tt = hdTitle(s); hdClip(esc(tt), tt, function (ok) { toast(ok ? '제목을 복사했어요.' : '복사가 막혔어요. 제목 칸을 직접 복사해 주세요.'); }); }
+      else if (a === 'prev') { var pv = $('#hdPv'); pv.hidden = !pv.hidden; b.querySelector('span').textContent = pv.hidden ? '붙여 넣을 모양 보기' : '모양 보기 닫기'; hdPaint(); if (!pv.hidden && pv.scrollIntoView) pv.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      else if (a === 'reset') { if (!confirm('쓴 내용을 모두 지우고 새로 쓸까요?')) return; st.hd = hdNew(); st.hd.open = true; card.dataset.b = ''; hdRedraw(); hdBind(); }
+      else if (a === 'copy') {
+        var c = hdCalc(s), n = c.W.length;
+        hdClip(hdDoc(s, c, s.withTitle), hdText(s, c, s.withTitle), function (ok) {
+          if (!ok) { toast('복사가 막혔어요. 「붙여 넣을 모양 보기」를 열고 직접 끌어 선택해 복사해 주세요.'); return; }
+          toast(n ? '복사했어요. 확인할 것 ' + n + '개가 남아 있으니 붙여 넣기 전에 봐 주세요.' : '복사했어요. 전자결재 본문에 붙여 넣으세요 (Ctrl+V).');
+        });
+      }
+    });
+    hdPaint();
+  }
   function drawMenu(p) {
     var m = menuOf(p), items = st.home.menus.filter(function (x) { return x.menu === p; });
     $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>' + m[1] + '</div><h1>' + m[1] + phs(m[5] || '') + '</h1></div></div>' +
       '<section class="card"><h2>' + ico(m[2]) + '도구와 바로가기</h2>' + (items.length ? '<div class="tools">' + items.map(function (x) { return toolCard(x, false); }).join('') + '</div>' : '<p class="empty">아직 연결된 도구가 없습니다.</p>') + '</section>' +
-      (TOOL_KEYS[p] ? toolCardHtml(p) : '') + (p === 'ops' ? masterCardHtml() : '');
+      (p === 'hr' && isAdmin() ? hdCardHtml() : '') + (TOOL_KEYS[p] ? toolCardHtml(p) : '') + (p === 'ops' ? masterCardHtml() : '');
+    if (p === 'hr' && isAdmin()) hdBind();
     if (p === 'ops') masterLoad();
     if (TOOL_KEYS[p]) loadToolCard();
   }
