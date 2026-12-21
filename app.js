@@ -252,7 +252,11 @@ function render(){
  $('#tabs').innerHTML=navHTML();
  $('#gnote').textContent=S.group==='대경지역'?'22개 점 합산':'';
  const miss=(NEED[S.tab]||[]).filter(k=>!S.D[k]);S.waiting=miss.length>0;
- try{ $('#main').innerHTML=miss.length?LOADING(miss):VIEWS[S.tab]() }catch(e){console.error(e);$('#main').innerHTML=S.pending?LOADING([]):`<div class="banner">⚠️ 이 화면을 표시하지 못했습니다(${e.message}). 새로고침해 주세요. 계속되면 관리자에게 알려 주세요.</div>`}
+ if(miss.length){const tb=S.tab;needParts(miss).then(()=>{if(S.tab===tb&&S.waiting)render()}).catch(()=>{if(S.tab===tb)$('#main').innerHTML=PARTFAIL()})}
+ try{ $('#main').innerHTML=miss.length?LOADING(miss):VIEWS[S.tab]() }catch(e){console.error(e);
+  if(S.man&&partsLeft().length&&!S.fallback){S.fallback=1;$('#main').innerHTML=LOADING([]);needAll().then(()=>{S.fallback=0;render()}).catch(()=>{S.fallback=0;$('#main').innerHTML=PARTFAIL()})}   // 화면이 쓰는 자료가 아직 없으면: 남은 자료를 모두 받고 다시 그림(예전처럼)
+  else $('#main').innerHTML=`<div class="banner">⚠️ 이 화면을 표시하지 못했습니다(${e.message}). 새로고침해 주세요. 계속되면 관리자에게 알려 주세요.</div>`}
+ S.shown=1;
  if(typeof syncHome==='function')syncHome();
  location.hash=`#b=${encodeURIComponent(S.basis)}&p=${encodeURIComponent(S.period)}&g=${encodeURIComponent(S.group)}&t=${S.tab}`;
 }
@@ -280,6 +284,12 @@ function loadLib(src){return new Promise((ok,no)=>{const s=document.createElemen
 async function gunzip(u8){
  if(typeof DecompressionStream!=='undefined'){const st=new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));return new Uint8Array(await new Response(st).arrayBuffer())}
  if(!window.fflate)await loadLib('fflate.min.js');return window.fflate.gunzipSync(u8)}
+const PARTP={};   // 받는 중이거나 받은 자료 조각 → 같은 조각을 두 번 받지 않음
+function partsLeft(){return S.man?Object.keys(S.man.parts).filter(k=>k!=='core'&&!S.D[k]):[]}
+function needParts(ks){if(!S.man)return Promise.resolve();
+ return Promise.all(ks.filter(k=>!S.D[k]&&S.man.parts[k]).map(k=>PARTP[k]||(PARTP[k]=loadPart(k).then(v=>{S.D[k]=v}).catch(e=>{console.error(k,e);delete PARTP[k];throw e}).finally(()=>{S.pending=partsLeft().length}))))}
+function needAll(){return needParts(partsLeft())}
+const PARTFAIL=()=>`<div class="banner">⚠️ 이 화면 자료를 받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. <button class="pill" onclick="render()">다시 시도</button></div>`;
 async function loadPart(name){const r=await fetch(S.man.parts[name].f);if(!r.ok)throw new Error('자료 파일을 받지 못했습니다');
  const b=new Uint8Array(await r.arrayBuffer());const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},S.key,b.slice(12));
  return JSON.parse(new TextDecoder().decode(await gunzip(new Uint8Array(pt))))}
@@ -294,8 +304,10 @@ async function unlock(pass){
   const km=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
   S.key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(S.man.salt),iterations:S.man.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
   S.D=await loadPart('core');
-  const rest=Object.keys(S.man.parts).filter(k=>k!=='core');S.pending=rest.length;
-  S.ready=Promise.all(rest.map(k=>loadPart(k).then(v=>{S.D[k]=v}).catch(e=>{console.error(k,e)}).finally(()=>{S.pending--;if(S.waiting&&!(NEED[S.tab]||[]).some(x=>!S.D[x]))render();else if(S.waiting&&!S.pending)render()})));
+  // 나머지 자료는 필요한 탭을 열 때 받음(2026-12-21). 브리핑·할 일 자료(adv)는 여러 화면이 쓰므로 바로 이어서 받고, 와이파이면 나머지도 잠시 뒤 미리 받음
+  S.pending=partsLeft().length;
+  needParts(['adv']).then(()=>{if(S.shown&&S.tab==='cock')render()}).catch(()=>{});
+  try{const c=navigator.connection;if(c&&!c.saveData&&c.type==='wifi')setTimeout(()=>needAll().catch(()=>{}),4000)}catch(e){}
  }else{
   const enc=await (await fetch('data.enc.json?v='+Date.now(),{cache:'no-store'})).json();
   S.D=await decrypt(enc,pass);S.ready=Promise.resolve();S.pending=0;
@@ -400,7 +412,7 @@ if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
      pdf.addImage(c2.toDataURL('image/jpeg',0.9),'JPEG',MG,y,W,hp*ratio);y+=hp*ratio+3;off+=hp;
      if(off<cv.height-1){pdf.addPage();y=MG}}}
    pdf.save(fname('pdf'))}finally{box.remove()}}
- const run=(btn,f,label)=>{const t=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';Promise.resolve(S.ready).then(()=>f()).catch(e=>alert(e.message)).finally(()=>{btn.disabled=false;btn.textContent=t})};
+ const run=(btn,f,label)=>{const t=btn.textContent;btn.disabled=true;btn.textContent='만드는 중…';needAll().then(()=>f()).catch(e=>alert(e.message)).finally(()=>{btn.disabled=false;btn.textContent=t})};
  const _r=render;render=function(){_r();const m=$('#main');if(!m||!S.D)return;
   m.insertAdjacentHTML('afterbegin','<div class="dlbar"><button class="dlbtn main" id="dlpdf" title="지금 화면을 색·표·그래프 그대로 PDF로 저장 (보기·보고용)">📄 PDF 받기</button></div>');
   $('#dlpdf').onclick=e=>{e.stopPropagation();run(e.currentTarget,pdfAll)};
