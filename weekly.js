@@ -269,7 +269,8 @@ render=function(){
  let mb=document.getElementById('modeBox');if(!mb){mb=document.createElement('div');mb.id='modeBox';P.parentNode.insertBefore(mb,P)}
  mb.innerHTML=modeBar();
  let ms=document.getElementById('miniSum');if(!ms){ms=document.createElement('button');ms.id='miniSum';ms.className='mini-sum';ms.title='필터 펼치기';P.parentNode.appendChild(ms)}
- ms.textContent=`${S.basis} · ${gname(S.group).replace(/^\S+\s/,S.group==='대경지역'?'':'')} ▾`;
+ {const c=document.querySelector('.hc .ctrl');if(c&&!c.dataset.cmp0){c.dataset.cmp0=1;if(MOB.matches)c.classList.add('cmp')}}   // 휴대폰: 처음엔 필터를 접어 둠
+ syncMini();
  if(S.tab==='wk'&&S.D.wk)P.innerHTML=`<span class="wkp">${weekPicker()}</span>`;
  else if(S.tab==='yr')P.innerHTML=`<span class="note" style="margin:0">26년 1/1부터 기준일까지 · 25년 같은 기간과 비교</span>`;
 };
@@ -299,9 +300,17 @@ document.documentElement.style.overflowAnchor='none';
 let miniOn=false,miniTick=false;
 window.addEventListener('scroll',()=>{if(miniTick)return;miniTick=true;requestAnimationFrame(()=>{miniTick=false;
  const c=document.querySelector('.hc .ctrl');if(!c)return;const y=window.scrollY;
- if(y<100){miniOff=false;if(miniOn){miniOn=false;c.classList.remove('mini')}}
- else if(y>260&&!miniOn&&!miniOff){miniOn=true;c.classList.add('mini')}})},{passive:true});
-document.addEventListener('click',e=>{if(e.target.id==='miniSum'){miniOff=true;miniOn=false;const c=document.querySelector('.hc .ctrl');if(c)c.classList.remove('mini')}});
+ if(y<100){miniOff=false;if(miniOn){miniOn=false;c.classList.remove('mini');syncMini()}}
+ else if(y>260&&!miniOn&&!miniOff){miniOn=true;c.classList.add('mini');syncMini()}})},{passive:true});
+// 휴대폰(700px 이하): 필터를 한 줄 요약으로 접어 두고, 요약 단추로 펼치고 접음 (2026-12-21)
+const MOB=window.matchMedia('(max-width:700px)');
+function syncMini(){const ms=document.getElementById('miniSum'),c=document.querySelector('.hc .ctrl');if(!ms||!c||!S.D)return;
+ const shut=c.classList.contains('mini')||c.classList.contains('cmp');
+ ms.textContent=shut?`${S.basis} · ${S.group==='대경지역'?'지역 전체':gname(S.group).replace(/^\S+\s/,'')} ▾`:'접기 ▴';ms.title=shut?'기준·대상 바꾸기':'필터 접기';ms.setAttribute('aria-expanded',shut?'false':'true')}
+document.addEventListener('click',e=>{if(e.target.id!=='miniSum')return;const c=document.querySelector('.hc .ctrl');if(!c)return;
+ if(c.classList.contains('mini')){miniOff=true;miniOn=false;c.classList.remove('mini');c.classList.remove('cmp')}
+ else if(MOB.matches)c.classList.toggle('cmp');
+ syncMini()});
 document.addEventListener('change',e=>{if(e.target.id==='wsel'){S.wk=+e.target.value;render()}});
 document.addEventListener('keydown',e=>{if(S.tab!=='wk'||!S.D||/input|select|textarea/i.test((e.target.tagName||'')))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){S.wk=Math.min(last(),Math.max(0,curW()+(e.key==='ArrowLeft'?-1:1)));render()}});
@@ -352,6 +361,15 @@ table.wkt th small{font-size:10.5px;color:#8a93a8;font-weight:600}table.wkt td s
 .seg.wtm{display:inline-flex;background:#eef1f7;border-radius:10px;padding:3px;gap:2px}.seg.wtm button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:800;color:#56607a;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;min-height:32px}.seg.wtm button.on{background:#0f2552;color:#fff}
 @media(max-width:1000px){.yr-q{grid-template-columns:repeat(2,minmax(0,1fr))}.yr-q .h{grid-column:span 1}.yr-gb{grid-template-columns:96px minmax(0,1fr) 64px;font-size:12px}.yr-ma{gap:3px}.yr-ml{gap:3px;font-size:10.5px}.yr-ma em{font-size:10px}.yr-ml b{font-size:10px}.yr-v li{font-size:14px}.cum3{gap:6px}.cum3 div{padding:8px}.cum3 b{font-size:16px}.cpg i{width:40px}.wk2,.mvw{grid-template-columns:1fr}.wk2{gap:0}#modeBox{width:100%}.seg.mode{margin:0 0 4px;width:100%}.seg.mode button{flex:1;padding:7px 0}
  table.wkt .mh{display:none}.wkp .pill:not(.nav):not(.on){display:none}.wsel{max-width:170px}.wk-say{font-size:14px;padding:11px 13px}}
+@media(max-width:700px){
+ .ctrl.cmp>.row:nth-child(1),.ctrl.cmp>.row:nth-child(3){display:none}
+ .ctrl .mini-sum{display:inline-block;order:1;margin-left:auto;max-width:46%;overflow:hidden;text-overflow:ellipsis;padding:6px 11px}
+ .ctrl>.row:nth-child(2){flex-wrap:wrap;row-gap:6px}.ctrl>.row:nth-child(2)>.lbl{display:none}
+ #modeBox{width:auto;flex:0 1 auto;order:0}.seg.mode{width:auto;margin:0}.seg.mode button{flex:0 0 auto;padding:6px 10px}
+ .ctrl>.row:nth-child(2)>#periods{order:2;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ .ctrl>.row:nth-child(2)>#periods::-webkit-scrollbar{display:none}
+ #tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
+}
 `;
 document.head.insertAdjacentHTML('beforeend','<style>'+css+'</style>');
 })();

@@ -20,6 +20,7 @@ var css=
 'html.emb .ph{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}html.emb .ph .tb-live{margin-left:auto;margin-bottom:2px}'+
 'html.emb .ph .hbtn.qa{border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;border:1px solid #cfe9d8;background:#effaf3;color:#15803d;cursor:pointer;margin-bottom:2px}'+
 'html.emb #totop{bottom:16px}'+
+'@media(max-width:700px){html.emb .ph{flex-wrap:nowrap;align-items:center;gap:6px;margin:0 0 8px}html.emb .ph .crumb,html.emb .ph h1{display:none}html.emb .ph .tb-live{display:block;flex:1 1 auto;min-width:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;padding:5px 10px}html.emb .ph .tb-live i{display:inline-block;vertical-align:1px;margin-right:6px}html.emb .ph .hbtn.qa{flex:0 0 auto;margin:0;padding:5px 10px;font-size:11.5px}html.emb .hc{padding-top:8px}}'+
 '@media(max-width:1000px){html.emb .mbar{padding:8px 12px}html.emb .mb-i{font-size:13px;padding:7px 12px}html.emb .hc{padding-left:12px;padding-right:12px}}';
 var st=document.createElement('style');st.textContent=css;(document.head||document.documentElement).appendChild(st);
 function setup(){
