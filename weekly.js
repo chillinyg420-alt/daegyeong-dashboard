@@ -168,6 +168,42 @@ function rankCard(G,i){
   U().tile('지역 대비',my!=null&&ry!=null?U().gp(my-ry):'-','전년비 차이 (+면 지역보다 좋음)',my!=null&&ry!=null?(my>=ry?'up':'dn'):'')+
   U().tile('연속 전년 미달',streak(G,i)?streak(G,i)+'주':'없음','이번 주까지 연속으로 전년보다 낮은 주 수',streak(G,i)>=2?'dn':'')+`</div><div style="margin-top:10px">${strip(G,i,12)}</div><div class="note">띠 = 최근 12주 전년비(%)</div>`)}
 
+// ── 연도별 보강(2026-12-21): 월 마감(1~N월) 기준 판정·월별 달성률·미달액 출처·매장 표 열
+const KM=(m,g)=>(S.D.kpi[m+'월']||{})[g];
+function ksum(g,ms){let t=0,tg=0,c=0,p=0,pr=0,pt=0,pp=0;ms.forEach(m=>{const k=KM(m,g);if(!k)return;t+=k.cy_tot||0;tg+=k.target||0;pr+=k.cy_prof||0;
+ if(k.py_tot){c+=yc(k,'tot')||0;p+=k.py_tot;pp+=k.py_prof||0;pt+=k.py_tot}});return {t,tg,ach:tg?t/tg:null,yoy:p?c/p-1:null,gap:t-tg,pr:t?pr/t:null,ppr:pt?pp/pt:null}}
+const achCol=a=>a==null?'#e8ecf3':a>=1?'#1f56c9':a>=0.95?'#9db8f0':a>=0.9?'#f2c96b':'#d4342b';
+const mR=ms=>ms.length===1?ms[0]+'월':ms[0]+'~'+ms[ms.length-1]+'월';
+const sn2=s=>s.replace(/대구|점$/g,'').replace(/\s+/g,' ').trim();
+function yrMonths(){return MONTHS().filter(m=>m>=1&&m<=12)}
+function yrVerdict(G){const ms=yrMonths();if(!ms.length)return '';const N=ms[ms.length-1],A=ksum(G,ms),isR=G==='대경지역';
+ const mk=ms.map(m=>({m,a:ksum(G,[m]).ach})).filter(x=>x.a!=null);const hit=mk.filter(x=>x.a>=1),low=[...mk].sort((a,b)=>a.a-b.a)[0];
+ const L=[];
+ L.push(`${mR(ms)} <b>${fE(A.t)}</b> · 목표 ${A.ach==null?'없음':`<b class="${A.ach>=1?'pos':'neg'}">${fP(A.ach)}</b> (${fE(Math.abs(A.gap))} ${A.gap>=0?'초과':'미달'})`} · 전년비 ${yyA(A.yoy)}`);
+ if(N>=7){const h1=ksum(G,ms.filter(m=>m<=6)),h2s=ms.filter(m=>m>=7),h2=ksum(G,h2s),l2=ms.slice(-2);
+  L.push(`상반기 ${yyA(h1.yoy)} → 하반기(${mR(h2s)}) ${yyA(h2.yoy)}${h2s.length>=4?` · 최근 2개월(${mR(l2)}) ${yyA(ksum(G,l2).yoy)}`:''}`)}
+ let l3=mk.length?`${mk.length}개월 중 목표를 넘긴 달 <b>${hit.length}개월</b>${hit.length&&hit.length<=3?`(${hit.map(x=>x.m+'월').join('·')})`:''}${low&&low.a<1?` · 가장 낮은 달 ${low.m}월 <span class="neg">${fP(low.a,0)}</span>`:''}`:'';
+ if(isR&&A.gap<0){const gs=st().map(s=>({s,g:ksum(s,ms)})).filter(x=>x.g.tg&&x.g.gap<0).sort((a,b)=>a.g.gap-b.g.gap).slice(0,4);const t4=gs.reduce((a,x)=>a+x.g.gap,0);
+  if(gs.length)l3+=` · 미달액의 ${Math.round(t4/A.gap*100)}%는 ${gs.map(x=>sn2(x.s)).join('·')} ${gs.length}개점`}
+ if(l3)L.push(l3);
+ return `<div class="yr-v"><div class="yr-vh"><b>연간 판정</b><span>${mR(ms)} 월 마감 · 합계 기준</span></div><ol>${L.map(x=>`<li>${x}</li>`).join('')}</ol></div>`}
+function yrMonthAch(G){const ms=yrMonths();if(!ms.length)return '';const M=ms.map(m=>({m,...ksum(G,[m])}));const v=M.map(x=>x.ach).filter(x=>x!=null);if(!v.length)return '';
+ const lo=Math.min(0.75,Math.min(...v)-0.05),hi=Math.max(1.1,Math.max(...v)+0.03),H=a=>Math.max(3,(Math.min(a,hi)-lo)/(hi-lo)*100);let ct=0,ctg=0;
+ const cols=M.map(x=>x.ach==null?`<div class="c"><em>-</em></div>`:`<div class="c"><em${x.ach<0.9?' class="neg"':''}>${Math.round(x.ach*100)}</em><i style="height:${H(x.ach)}%;background:${achCol(x.ach)}" title="${x.m}월 달성 ${fP(x.ach)} · 실적 ${fE(x.t)} · 목표 ${fE(x.tg)}"></i></div>`).join('');
+ const labs=M.map(x=>{ct+=x.t;ctg+=x.tg;return `<span>${x.m}월<b>${ctg?Math.round(ct/ctg*100):'-'}</b></span>`}).join('');
+ const Q=[[1,2,3],[4,5,6],[7,8,9],[10,11,12]].map((q,i)=>{const qm=q.filter(m=>ms.includes(m));if(!qm.length)return '';const k=ksum(G,qm);return `<div><small>${i+1}분기${qm.length<3?`(${mR(qm)})`:''}</small><b>${fP(k.ach)}</b> ${yyA(k.yoy)}</div>`}).join('');
+ const hs=[ms.filter(m=>m<=6),ms.filter(m=>m>=7)].map((hm,i)=>{if(!hm.length)return '';const k=ksum(G,hm);return `<div class="h"><small>${i?`하반기(${mR(hm)})`:'상반기'}</small><b>${fP(k.ach)}</b> ${yyA(k.yoy)}</div>`}).join('');
+ const n=M.length;
+ return U().card('월별 목표 달성률',`${mR(ms)} 월 마감 · 막대 = 그달 달성률(%) · 월 아래 작은 숫자 = 1월부터 누계 달성률`,
+  `<div class="yr-ma" style="grid-template-columns:repeat(${n},minmax(0,1fr))"><div class="ln" style="bottom:${(1-lo)/(hi-lo)*100}%"><span>목표 100%</span></div>${cols}</div><div class="yr-ml" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${labs}</div>
+  <div class="yr-q">${Q}${hs}</div><div class="note">색: 파랑 100% 이상 · 연파랑 95~100 · 노랑 90~95 · 빨강 90 미만 · 분기·반기 칸 = 달성률 · 전년비(신규·리뉴얼 달 제외)</div>`)}
+function yrGap(){const ms=yrMonths();if(!ms.length)return '';const R=ksum('대경지역',ms);
+ const gs=st().map(s=>({s,...ksum(s,ms)})).filter(x=>x.tg).sort((a,b)=>a.gap-b.gap);if(!gs.length)return '';
+ const mx=Math.max(...gs.map(x=>Math.abs(x.gap)))||1,neg=gs.filter(x=>x.gap<0),t4=neg.slice(0,4).reduce((a,x)=>a+x.gap,0);
+ const part=s=>{const n=ms.filter(m=>{const k=KM(m,s);return k&&k.target}).length;return n<ms.length?` <small>(목표 ${n}개월)</small>`:''};
+ const row=x=>{const w=Math.abs(x.gap)/mx*75;return `<div class="yr-gb clk" data-g="${x.s}"><span class="n" title="${x.s}">${sn2(x.s)}${part(x.s)}</span><span class="t"><i style="${x.gap<0?`right:25%;width:${w}%;background:#d4342b`:`left:75%;width:${Math.min(25,w/3)}%;background:#1f56c9`}"></i></span><b class="${x.gap<0?'neg':'pos'}">${x.gap>=0?'+':'−'}${fE(Math.abs(x.gap))}</b></div>`};
+ return U().card('목표 미달액은 어디서 나왔나',`${mR(ms)} 월 마감 · 실적 − 목표 · 미달 큰 순 · 줄을 누르면 매장`,
+  `<div class="yr-gs"><div><small>지역 ${R.gap<0?'미달액':'초과액'}</small><b class="${R.gap<0?'neg':'pos'}">${fE(Math.abs(R.gap))}</b></div><div><small>목표 넘긴 매장</small><b>${gs.filter(x=>x.gap>=0).length}개점</b></div>${R.gap<0&&neg.length?`<div><small>상위 4개점 몫</small><b>${Math.round(t4/R.gap*100)}%</b></div>`:''}</div>${gs.map(row).join('')}`)}
 // ══════════ 연도별 ══════════
 function vYr(){
  const G=S.group,W=WK(),asof=new Date(W.asof+'T00:00:00'),d0=new Date(W.d0+'T00:00:00'),b=S.basis;
@@ -191,6 +227,7 @@ function vYr(){
   U().tile(`1/1~${asof.getMonth()+1}/${asof.getDate()} 전년비`,yyA(yo),'같은 요일 주 기준 · 비교 가능 매장·주만<br><small>월 마감 1~'+LASTM()+'월 전년비는 ① 결과</small>',yo==null?'':yo>=0?'up':'dn')+
   U().tile('1~'+LASTM()+'월 목표 달성률',tgt?fP(act/tgt,1):'-',`합계 기준 · 목표 ${fE(tgt)} · 월 마감 실적`,tgt?(act>=tgt?'up':'dn'):'')+
   U().tile('26년 연간 전망',fE(fc),`25년 연간 ${fE(y25)} → ${fc&&y25?yyA(fc/y25-1):'-'}<br><small>남은 기간 = 25년 같은 요일 기간 × (1+누계 전년비) · 추정</small>`)+`</div>`;
+ h+=yrVerdict(G)+yrMonthAch(G);
  h+=U().card('월별 매출',`${b} · 막대 = 26년, 선 = 25년${partial?` · ${am+1}월은 ${asof.getDate()}일까지(빗금)`:''}`,barLine([...Array(12)].map((_,m)=>m+1+'월'),M[2026].map((v,m)=>m>am?null:v),M[2025],{cyName:'26년',pyName:'25년',part:partial?[am]:null}));
  // 누적 곡선(주차)
  {const cy=[],py=[];let a=0,p=0;wi.forEach(i=>{a+=amt(G,i)||0;p+=amt(G,i-52)||0;cy.push(a);py.push(p)});
@@ -199,11 +236,17 @@ function vYr(){
   h+=U().card('월별 전년비',`${b} · 월 마감 공식값(1~${LASTM()}월) · 신규·리뉴얼 제외 기준`,`<div class="mstrip">${MONTHS().map(m=>{const k=S.D.kpi[m+'월'][G],f=BK[b],y=k?dv(yc(k,f),k['py_'+f]):null;return `<div><span style="${heat(y)}">${y==null?'-':(y>=0?'+':'')+(y*100).toFixed(1)+'%'}</span><small>${m}월</small></div>`}).join('')}</div><div class="note">월 화면(① 결과)의 전년비와 같은 숫자입니다.</div>`)+`</div>`}
  // 매장별 연간 표
  if(G==='대경지역'){
+  h+=yrGap();
+  const YM=yrMonths();
   const rows=st().map(g=>{let a=0,p=0;for(let k=k1;k<=k2;k++){a+=dayAmt(g,k)||0;p+=dayAmt(g,k-364)||0}const y=cyoy(g);let r=0;for(let d=new Date(asof);d.getFullYear()===2026;d.setDate(d.getDate()+1)){if(+d===+asof)continue;r+=dayAmt(g,dayIdx(d)-364)||0}
-   let p25=0;for(let k=dayIdx(new Date(2025,0,1));k<=dayIdx(new Date(2025,11,31));k++)p25+=dayAmt(g,k)||0;return {g,a,p,y,p25,fc:y!=null?a+r*(1+y):null}}).sort((x,z)=>(z.y??-9)-(x.y??-9));
-  h+=U().card('매장별 연간',`${b} · 누계 전년비 높은 순 · 줄을 누르면 매장`,`<div class="tw"><table class="t wkt"><thead><tr><th class="stk">매장</th><th>26년 누계</th><th class="mh">25년 같은 기간</th><th>누계 전년비</th><th class="mh">25년 연간</th><th>26년 전망</th><th class="mh">전망 증감</th></tr></thead><tbody>`+
-   rows.map(r=>`<tr class="clk" data-g="${r.g}"><td class="stk"><b>${r.g}</b></td><td>${fE(r.a)}</td><td class="mh">${fE(r.p)}</td><td>${yyA(r.y)}</td><td class="mh">${fE(r.p25)}</td><td>${fE(r.fc)}</td><td class="mh">${r.fc&&r.p25?yyA(r.fc/r.p25-1):'-'}</td></tr>`).join('')+`</tbody></table></div>
-   <div class="note">누계 전년비는 비교 가능 매장·주만(신규 오픈·리뉴얼 달 제외). 전망은 추정치이며 월 마감 실적이 들어오면 다시 계산됩니다.</div>`)}
+   let p25=0;for(let k=dayIdx(new Date(2025,0,1));k<=dayIdx(new Date(2025,11,31));k++)p25+=dayAmt(g,k)||0;const K=ksum(g,YM),hit=YM.filter(m=>{const k=KM(m,g);return k&&k.target&&k.cy_tot>=k.target}).length,hn=YM.filter(m=>{const k=KM(m,g);return k&&k.target}).length;return {g,a,p,y,p25,fc:y!=null?a+r*(1+y):null,ach:K.ach,pr:K.pr,ppr:K.ppr,hit,hn}});
+  const YS=S.ysort||'ach';rows.sort(YS==='ach'?(x,z)=>(x.ach??9)-(z.ach??9):YS==='yoy'?(x,z)=>(x.y??9)-(z.y??9):(x,z)=>z.a-x.a);
+  const ysb=`<span class="seg wtm">${[['ach','달성률 낮은 순'],['yoy','전년비 낮은 순'],['amt','매출 큰 순']].map(([k,t])=>`<button data-ysort="${k}" class="${YS===k?'on':''}">${t}</button>`).join('')}</span>`;
+  const pg=a=>a==null?'-':`<span class="cpg"><i><span style="width:${Math.min(100,a*100)}%;background:${achCol(a)}"></span></i><b class="${a>=1?'pos':a<0.9?'neg':''}">${fP(a)}</b></span>`;
+  const ML=YM.length?mR(YM):'';
+  h+=U().card('매장별 연간',`${b} · 줄을 누르면 매장`,`<div class="tw"><table class="t wkt"><thead><tr><th class="stk">매장</th><th>26년 누계</th><th class="mh">25년 같은 기간</th><th>누계 전년비</th><th>목표 달성<br><small>${ML} 마감</small></th><th>넘긴 달</th><th class="mh">이익률<br><small>${ML} 마감</small></th><th class="mh">25년 연간</th><th>26년 전망</th><th class="mh">전망 증감</th></tr></thead><tbody>`+
+   rows.map(r=>`<tr class="clk" data-g="${r.g}"><td class="stk"><b>${r.g}</b></td><td>${fE(r.a)}</td><td class="mh">${fE(r.p)}</td><td>${yyA(r.y)}</td><td>${pg(r.ach)}</td><td>${r.hn?r.hit+'/'+r.hn:'-'}</td><td class="mh">${fP(r.pr)}<small>${r.pr!=null&&r.ppr!=null?`<span class="${r.pr>=r.ppr?'pos':'neg'}">${fPP(r.pr-r.ppr)}</span>`:'-'}</small></td><td class="mh">${fE(r.p25)}</td><td>${fE(r.fc)}</td><td class="mh">${r.fc&&r.p25?yyA(r.fc/r.p25-1):'-'}</td></tr>`).join('')+`</tbody></table></div>
+   <div class="note">누계 전년비는 비교 가능 매장·주만(신규 오픈·리뉴얼 달 제외). 목표 달성·넘긴 달·이익률은 ${ML} 월 마감 공식값(합계 기준) · 넘긴 달 = 목표를 넘긴 달 수 / 목표가 있던 달 수 · 이익률 아래 = 전년 대비. 전망은 추정치이며 월 마감 실적이 들어오면 다시 계산됩니다.</div>`,'',ysb)}
  return h}
 
 VIEWS.wk=vWk;VIEWS.yr=vYr;
@@ -241,6 +284,7 @@ document.addEventListener('click',e=>{
  const w=t.closest('[data-w]');if(w){S.wk=+w.dataset.w;render();return}
  const st_=t.closest('[data-wstep]');if(st_){S.wk=Math.min(last(),Math.max(0,curW()+(+st_.dataset.wstep)));render();return}
  const wj=t.closest('[data-wj]');if(wj){S.wk=+wj.dataset.wj;render();return}
+ const ysr=t.closest('[data-ysort]');if(ysr){S.ysort=ysr.dataset.ysort;render();return}
  const wt=t.closest('[data-wtm]');if(wt){S.wtm=wt.dataset.wtm;render();return}
  const wr=t.closest('[data-wr]');if(wr){S.wkRange=+wr.dataset.wr;render();return}
  const ws=t.closest('[data-ws]');if(ws){const k=ws.dataset.ws,o=S.wsort||{k:'yo',d:1};S.wsort={k,d:o.k===k?-o.d:(k==='g'?1:-1)};render();return}
@@ -290,8 +334,23 @@ table.wkt td.stk,table.wkt th.stk{position:sticky;left:0;background:#fff;z-index
 .cum3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}.cum3 div{background:#f6f8fc;border-radius:12px;padding:10px 12px}.cum3 small{display:block;font-size:12px;font-weight:700;color:#56607a}.cum3 b{font-size:21px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 table.cumt td small{display:block;font-size:11.5px;color:#667085;font-weight:500}table.cumt tr.cur td{background:#eef3ff}table.cumt tr.cur td.stk{background:#eef3ff}table.cumt tr.fut td{color:#9aa3b5}
 .cpg{display:inline-flex;align-items:center;gap:7px}.cpg i{display:block;width:80px;height:8px;border-radius:4px;background:#f1f3f8;overflow:hidden;position:relative}.cpg i span{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.yr-v{background:#fff;border:1px solid #dfe5f0;border-left:5px solid #0f2552;border-radius:16px;padding:12px 16px;margin:0 0 14px}
+.yr-vh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:4px}.yr-vh b{font-size:15px;color:#0c1d3e}.yr-vh span{font-size:12.5px;color:#667085}
+.yr-v ol{margin:0;padding-left:20px}.yr-v li{margin:3px 0;font-size:14.5px;line-height:1.6;color:#2b3550}
+.yr-ma{display:grid;gap:6px;align-items:end;height:170px;position:relative;padding-top:18px;border-bottom:1px solid #dfe5f0}
+.yr-ma .ln{position:absolute;left:0;right:0;border-top:2px dashed #8a93a8;opacity:.7}.yr-ma .ln span{position:absolute;right:0;top:-18px;font-size:11.5px;color:#56607a;font-weight:700}
+.yr-ma .c{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.yr-ma i{display:block;width:72%;border-radius:5px 5px 0 0}
+.yr-ma em{font-style:normal;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;margin-bottom:2px;color:#2b3550}.yr-ma em.neg{color:#c4281c}
+.yr-ml{display:grid;gap:6px;text-align:center;font-size:12px;color:#56607a;margin-top:4px}.yr-ml b{display:block;font-size:11.5px;color:#8a93a8;font-weight:600}
+.yr-q{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.yr-q div{background:#f6f8fc;border-radius:12px;padding:9px 11px}.yr-q small{display:block;font-size:12px;color:#56607a;font-weight:700}.yr-q b{font-size:17px;font-variant-numeric:tabular-nums}.yr-q .h{grid-column:span 2}
+.yr-gs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.yr-gs div{background:#f6f8fc;border-radius:12px;padding:8px 12px}.yr-gs small{display:block;font-size:12px;color:#56607a;font-weight:700}.yr-gs b{font-size:18px;font-variant-numeric:tabular-nums}
+.yr-gb{display:grid;grid-template-columns:170px minmax(0,1fr) 80px;gap:8px;align-items:center;padding:4px 0;font-size:13px;cursor:pointer;border-radius:6px}.yr-gb:hover{background:#f6f8fc}
+.yr-gb .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.yr-gb .n small{color:#8a93a8;font-weight:500}
+.yr-gb .t{position:relative;height:16px;background:#f1f3f8;border-radius:4px}.yr-gb .t::after{content:'';position:absolute;left:75%;top:-3px;bottom:-3px;border-left:1px solid #8a93a8}.yr-gb .t i{position:absolute;top:0;bottom:0;border-radius:4px}
+.yr-gb b{text-align:right;font-variant-numeric:tabular-nums}
+table.wkt th small{font-size:10.5px;color:#8a93a8;font-weight:600}table.wkt td small{display:block;font-size:11.5px;font-weight:500}
 .seg.wtm{display:inline-flex;background:#eef1f7;border-radius:10px;padding:3px;gap:2px}.seg.wtm button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:800;color:#56607a;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;min-height:32px}.seg.wtm button.on{background:#0f2552;color:#fff}
-@media(max-width:1000px){.cum3{gap:6px}.cum3 div{padding:8px}.cum3 b{font-size:16px}.cpg i{width:40px}.wk2,.mvw{grid-template-columns:1fr}.wk2{gap:0}#modeBox{width:100%}.seg.mode{margin:0 0 4px;width:100%}.seg.mode button{flex:1;padding:7px 0}
+@media(max-width:1000px){.yr-q{grid-template-columns:repeat(2,minmax(0,1fr))}.yr-q .h{grid-column:span 1}.yr-gb{grid-template-columns:96px minmax(0,1fr) 64px;font-size:12px}.yr-ma{gap:3px}.yr-ml{gap:3px;font-size:10.5px}.yr-ma em{font-size:10px}.yr-ml b{font-size:10px}.yr-v li{font-size:14px}.cum3{gap:6px}.cum3 div{padding:8px}.cum3 b{font-size:16px}.cpg i{width:40px}.wk2,.mvw{grid-template-columns:1fr}.wk2{gap:0}#modeBox{width:100%}.seg.mode{margin:0 0 4px;width:100%}.seg.mode button{flex:1;padding:7px 0}
  table.wkt .mh{display:none}.wkp .pill:not(.nav):not(.on){display:none}.wsel{max-width:170px}.wk-say{font-size:14px;padding:11px 13px}}
 `;
 document.head.insertAdjacentHTML('beforeend','<style>'+css+'</style>');
