@@ -1917,3 +1917,12 @@ html.dk .hd-i:focus{outline:2px solid #2d4376}
 html.dk .hd-warn{border-color:#5a4a1c}
 html.dk .hd-h>b{background:#3a4f86}
 @media(max-width:700px){.hd-g{grid-template-columns:1fr}.hd-trow{flex-wrap:wrap}.hd-trow .btn{width:100%}.hd-bar{bottom:calc(62px + env(safe-area-inset-bottom))}.hd-bar .btn.pri{flex:1}}
+
+/* ===== 2026-12-21 다크 모드 보완: 로그인 화면 · 근무 입력 줄 오늘 칸 · 바깥 배경 ===== */
+html.dk{background:var(--bg)}
+html.dk .login{background:radial-gradient(1200px 600px at 10% -10%,#2b3a63 0,transparent 60%),linear-gradient(160deg,#1a1612,#0e0b09)}
+html.dk .lcard{background:var(--card);border:1px solid #3a322b;box-shadow:0 30px 60px rgba(0,0,0,.55)}
+html.dk .lbrand{color:var(--acc)}
+html.dk .lcard .hint[style]{border-top-color:var(--line)!important}
+html.dk .erow.today .e-h{background:#342d14;color:#f3c46b}
+html.dk .steps li.on{border-color:var(--acc)}html.dk .steps li.done{border-color:#3f8f5f}
