@@ -1756,3 +1756,8 @@ html.dk .apvb{background:#120f0c}
 html.dk .apvtb th{background:#28221d}
 html.dk .apvtb tr:nth-child(even) td{background:#221d19}
 html.dk .apvtabs button.on{background:#3a66d6;border-color:#3a66d6}
+/* 취합 해당없음 */
+.btn.na{background:var(--card);border-style:dashed;color:var(--sub)}.btn.na:hover{color:var(--tx);border-color:var(--sub)}
+.stt.na{color:var(--sub);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.sum .sumna{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-top:2px}
+html.dk .btn.na{border-style:dashed;color:var(--sub)}

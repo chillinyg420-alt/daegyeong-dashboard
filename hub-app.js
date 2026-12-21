@@ -277,6 +277,8 @@
   }
   function isColl(it) { return it.type !== '일정'; }
   function myDone(it) { return !!(it.mine && it.mine.done); }
+  function myNone(it) { return !!(it.mine && it.mine.none); }   // 해당없음으로 제출 (제출로 셈)
+  function noneOk(it) { return !!it.noneOk && !isOpen(it) && !it.closed; }   // 해당없음 버튼: 새 서버 + 대상 지정한 취합만
   function isOpen(it) { return !!it.open; }   // 대상 지정 안 함: 낸 매장만 집계, 미제출 없음
   function missing(it) { return isOpen(it) ? 0 : Math.max(0, (it.total || 0) - (it.done || 0)); }
   /* 지역장이 아직 챙길 것: 일정, 대상 지정 안 한 취합(완료하기 전까지), 미제출 매장이 남은 취합 */
@@ -311,7 +313,7 @@
 
   function tagOf(it) {   // [색, D-day 글자]
     if (it.closed) return ['ok', '✓ 완료'];
-    if (!isAdmin() && isColl(it) && myDone(it)) return ['ok', '✓ 제출'];
+    if (!isAdmin() && isColl(it) && myDone(it)) return ['ok', myNone(it) ? '✓ 해당없음' : '✓ 제출'];
     if (isAdmin() && isColl(it) && !isOpen(it) && it.total && missing(it) === 0) return ['ok', '✓ 모두 제출'];
     var n = dOf(it);
     if (n === null) return ['g', '상시'];
@@ -1102,6 +1104,7 @@
     P.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editItem(find(b.dataset.edit)); }; });
     P.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { delItem(find(b.dataset.del)); }; });
     P.querySelectorAll('[data-mark]').forEach(function (b) { b.onclick = function () { markLink(find(b.dataset.mark), b.dataset.v === '1', b); }; });
+    P.querySelectorAll('[data-none]').forEach(function (b) { b.onclick = function () { markNone(find(b.dataset.none), b.dataset.v === '1', b); }; });
     P.querySelectorAll('[data-fin]').forEach(function (b) { b.onclick = function () { finItem(find(b.dataset.fin), b.dataset.v === '1', b); }; });
     P.querySelectorAll('[data-fill]').forEach(function (b) { b.onclick = function () { fillForm(find(b.dataset.fill)); }; });
     bindActs(P);
@@ -1728,8 +1731,8 @@
       (link ? linkBox(link, !!myL, !A && it.type === '링크' && !myDone(it) && !it.closed) : '') +
       '<div data-attb="i:' + esc(it.id) + '">' + attBlock('i:' + it.id) + '</div>' +
       (meta ? '<div class="im">' + meta.innerHTML + '</div>' : '') + (prog ? prog.outerHTML : '');
-    var acts = ia ? Array.prototype.filter.call(ia.querySelectorAll('button[data-fill],button[data-mark],button[data-res],button[data-fin],button[data-edit],button[data-del]'), function (b) { return !b.closest('summary'); }) : [];
-    openDlg(it.title, body, acts.map(function (b, i) { var c = b.cloneNode(true); c.removeAttribute('data-fill'); c.removeAttribute('data-mark'); c.removeAttribute('data-res'); c.removeAttribute('data-fin'); c.removeAttribute('data-edit'); c.removeAttribute('data-del'); c.setAttribute('data-ivact', i); return c.outerHTML; }).join('') + '<span style="flex:1"></span><button class="btn" data-close>닫기</button>');
+    var acts = ia ? Array.prototype.filter.call(ia.querySelectorAll('button[data-fill],button[data-mark],button[data-none],button[data-res],button[data-fin],button[data-edit],button[data-del]'), function (b) { return !b.closest('summary'); }) : [];
+    openDlg(it.title, body, acts.map(function (b, i) { var c = b.cloneNode(true); c.removeAttribute('data-fill'); c.removeAttribute('data-mark'); c.removeAttribute('data-none'); c.removeAttribute('data-res'); c.removeAttribute('data-fin'); c.removeAttribute('data-edit'); c.removeAttribute('data-del'); c.setAttribute('data-ivact', i); return c.outerHTML; }).join('') + '<span style="flex:1"></span><button class="btn" data-close>닫기</button>');
     $$('#dlg [data-ivact]').forEach(function (b) { b.onclick = function () { var src = acts[+b.dataset.ivact]; closeDlg(); if (src) src.click(); }; });
   }
   function itemCard(it) {
@@ -1745,12 +1748,18 @@
       var pct = it.total ? Math.round(it.done / it.total * 100) : 0;
       prog = '<div><div class="pt" style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:5px"><span>제출 ' + it.done + ' / ' + it.total + '곳</span><span class="mut">' + pct + '%</span></div><div class="bar' + (pct === 100 ? ' full' : '') + '"><i style="width:' + pct + '%"></i></div></div>';
     } else if (coll) {
-      prog = myDone(it) ? '<div class="st ok">' + ico('check').replace('class="svi ', 'style="width:15px;height:15px;vertical-align:-3px" class="svi ') + ' 제출했어요 · ' + esc(it.mine.at) + '</div>' : isOpen(it) ? '<div class="st" style="color:var(--sub)">해당하는 매장만 제출하면 됩니다</div>' : it.closed ? '' : '<div class="st no">아직 제출하지 않았어요</div>';
+      prog = myDone(it) ? '<div class="st ok">' + ico('check').replace('class="svi ', 'style="width:15px;height:15px;vertical-align:-3px" class="svi ') + (myNone(it) ? ' 해당없음으로 제출했어요 · ' : ' 제출했어요 · ') + esc(it.mine.at) + '</div>' : isOpen(it) ? '<div class="st" style="color:var(--sub)">해당하는 매장만 제출하면 됩니다</div>' : it.closed ? '' : '<div class="st no">아직 제출하지 않았어요</div>';
     }
     var btn = [];
     if (!A && it.type === '링크' && link && !it.closed) btn.push('<a class="btn sm" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '열기</a>');
+    if (!A && coll && myNone(it)) {   // 해당없음으로 낸 매장: 취소하거나 (양식은) 작성해서 다시 냄
+      if (it.type === '양식') btn.push('<button class="btn sm" data-fill="' + esc(it.id) + '">' + ico('form') + '작성하기</button>');
+      btn.push('<button class="btn sm" data-none="' + esc(it.id) + '" data-v="0">해당없음 취소</button>');
+    } else {
     if (!A && it.type === '링크') btn.push(myDone(it) ? '<button class="btn sm" data-mark="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-mark="' + esc(it.id) + '" data-v="1">' + ico('check') + '다 했어요</button>');
     if (!A && it.type === '양식') btn.push('<button class="btn sm ' + (myDone(it) ? '' : 'pri') + '" data-fill="' + esc(it.id) + '">' + ico('form') + (myDone(it) ? '제출 내용 고치기' : '작성하기') + '</button>');
+    if (!A && coll && !myDone(it) && noneOk(it)) btn.push('<button class="btn sm na" data-none="' + esc(it.id) + '" data-v="1" title="낼 내용이 없으면 눌러 주세요. 제출로 기록됩니다.">해당없음</button>');
+    }
     if (A && coll) btn.push('<button class="btn sm pri" data-res="' + esc(it.id) + '">' + ico('list') + '제출 현황</button>');
     if (A) btn.push(it.closed ? '<button class="btn sm" data-fin="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-fin="' + esc(it.id) + '" data-v="1">' + ico('check') + '완료하기</button>');
     if (A) btn.push('<details class="imore"><summary class="btn sm" aria-label="더 보기" title="수정·삭제">' + ico('more') + '</summary><div class="imenu"><button class="btn sm" data-edit="' + esc(it.id) + '">' + ico('edit') + '수정</button><button class="btn sm warn" data-del="' + esc(it.id) + '">' + ico('trash') + '삭제</button></div></details>');
@@ -1926,6 +1935,21 @@
     });
   }
 
+  /* 취합: 해당없음 (낼 내용이 없음 → 제출로 기록) / 해당없음 취소 */
+  function markNone(it, v, b, after) {
+    if (!it) return;
+    if (!v && !confirm('해당없음 제출을 취소할까요?\n취소하면 다시 미제출로 셉니다.')) return;
+    b.disabled = true;
+    api('submit', v ? { id: it.id, none: true } : { id: it.id, none: false, done: false }).then(function (r) {
+      b.disabled = false;
+      if (!r.ok) { if (r.code !== 'AUTH') alert(oldServer(r)); return; }
+      it.mine = { done: r.done, none: !!r.none, at: r.at, ans: null };
+      if (after) after();
+      toast(v ? '해당없음으로 제출했습니다.' : '해당없음 제출을 취소했습니다.');
+      drawChrome(); go(st.page, true);
+    });
+  }
+
   /* 양식 작성 (매장) */
   function fillForm(it) {
     if (!it || !it.form || !it.form.length) return;
@@ -1941,7 +1965,7 @@
         else inp = '<input class="inp" name="' + nm + '" ' + (q.t === 'date' ? 'type="date"' : q.t === 'num' ? 'inputmode="decimal" placeholder="숫자만"' : 'maxlength="500"') + ' value="' + esc(v || '') + '">';
         return '<div class="fq"><div class="qt">' + (i + 1) + '. ' + esc(q.q) + (q.req ? ' <i>*</i>' : '') + '</div>' + inp + '</div>';
       }).join('') + '<p class="err" id="ffErr"></p>';
-    openDlg(it.title, body, '<button class="btn" data-close>취소</button><button class="btn pri" id="ffGo">' + ico('send') + '제출하기</button>');
+    openDlg(it.title, body, (!myDone(it) && noneOk(it) ? '<button class="btn na" id="ffNone" title="낼 내용이 없으면 눌러 주세요. 제출로 기록됩니다.">해당없음</button><span style="flex:1"></span>' : '') + '<button class="btn" data-close>취소</button><button class="btn pri" id="ffGo">' + ico('send') + '제출하기</button>');
     var phBusy = 0;
     function drawPh(i) {
       var box = $('#dlgB').querySelector('[data-ph="' + i + '"]'); if (!box) return;
@@ -1953,6 +1977,7 @@
       }).join('') + (L.length < PHOTO_N ? '<label class="phadd">' + ico('plus') + '<span>사진 추가</span><small>' + L.length + ' / ' + PHOTO_N + '</small><input type="file" accept="image/*" multiple hidden data-phin="' + i + '"></label>' : '') + '</div>';
     }
     Object.keys(ph).forEach(function (i) { drawPh(i); });
+    var ffNone = $('#ffNone'); if (ffNone) ffNone.onclick = function () { if (phBusy) { $('#ffErr').textContent = '사진을 올리는 중입니다. 끝나면 다시 눌러 주세요.'; return; } markNone(it, true, ffNone, closeDlg); };
     var need = []; Object.keys(ph).forEach(function (i) { ph[i].forEach(function (f) { need.push(f.id); }); });
     if (need.length) api('formPhoto', { id: it.id, mode: 'thumbs' }).then(function (r) {
       Object.keys(ph).forEach(function (i) { ph[i].forEach(function (f) { if (!f.src) { if (r.ok && r.thumbs[f.id]) f.src = r.thumbs[f.id]; else if (!f.busy) f.err = '미리보기 없음'; } }); drawPh(i); });
@@ -2017,18 +2042,19 @@
       if (!r.ok) { if (r.code !== 'AUTH') openDlg('제출 현황', '<p class="err">' + esc(r.err) + '</p>'); return; }
       var it = r.item, rows = r.rows.slice().sort(function (a, b) { return (a.done === b.done) ? a.store.localeCompare(b.store, 'ko') : a.done ? 1 : -1; });
       var done = rows.filter(function (x) { return x.done; }), miss = rows.filter(function (x) { return !x.done; });
+      var nas = done.filter(function (x) { return x.none; }), ansd = done.filter(function (x) { return !x.none; });   // 해당없음도 제출로 셈, 답 표에서는 뺌
       var form = it.type === '양식' ? (it.form || []) : [];
       var ansTxt = function (a, q) { if (q && q.t === 'photo') { var n = photoRefs(a).length; return n ? '사진 ' + n + '장' : ''; } return Array.isArray(a) ? a.join(', ') : (a == null ? '' : String(a)); };
       var phCell = function (a, store) { var L = photoRefs(a); return L.length ? '<div class="rph">' + L.map(function (f) { return '<button type="button" class="rpt" data-rpf="' + esc(f.id) + '" data-rps="' + esc(store) + '" title="' + esc(f.name) + ' · 크게 보기"><span class="mut sm">…</span></button>'; }).join('') + '</div>' : ''; };
       var hasPre = rows.some(function (x) { return x.pre; });
       var table = '<div class="tblw"><table class="tbl"><thead><tr><th>매장</th><th>상태</th>' + (hasPre ? '<th>보낸 내용</th>' : '') + '<th class="hide-m">제출 시각</th>' + form.map(function (q, i) { return '<th>' + (i + 1) + '. ' + esc(q.q) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         rows.map(function (x) {
-          return '<tr><td style="white-space:nowrap">' + esc(x.store) + '</td><td>' + (x.done ? '<span class="stt ok">제출</span>' : '<span class="stt r">미제출</span>') + '</td>' + (hasPre ? '<td>' + esc(x.pre || '') + '</td>' : '') + '<td class="hide-m mut">' + esc(x.at || '') + '</td>' +
+          return '<tr><td style="white-space:nowrap">' + esc(x.store) + '</td><td>' + (x.none ? '<span class="stt na">해당없음</span>' : x.done ? '<span class="stt ok">제출</span>' : '<span class="stt r">미제출</span>') + '</td>' + (hasPre ? '<td>' + esc(x.pre || '') + '</td>' : '') + '<td class="hide-m mut">' + esc(x.at || '') + '</td>' +
             form.map(function (q, i) { return q.t === 'photo' ? '<td class="tdph">' + (x.ans ? phCell(x.ans[i], x.store) : '') + '</td>' : '<td>' + esc(x.ans ? ansTxt(x.ans[i]) : '') + '</td>'; }).join('') + '</tr>';
         }).join('') + '</tbody></table></div>';
       openDlg(it.title,
-        '<div class="sum"><div class="t-g">제출<b>' + done.length + '곳</b></div>' + (it.open ? '<div class="t-b">대상<b style="font-size:16px;margin-top:6px">지정 안 함</b></div>' : '<div class="t-r">미제출<b>' + miss.length + '곳</b></div>') + '<div class="t-b">' + (it.due ? '마감' : '기간') + '<b style="font-size:16px;margin-top:6px">' + (it.due ? md(it.due) : '-') + '</b></div></div>' +
-        (miss.length ? '<p class="sm" style="margin:0 0 10px"><b>미제출:</b> ' + miss.map(function (x) { return esc(x.store); }).join(', ') + '</p>' : '') + (form.length && done.length ? '<div class="cpbar"><b>' + ico('copy') + '본부 시트에 붙여 넣기</b><label class="chk"><input type="checkbox" id="rsStore" checked> 매장 이름 칸</label><label class="chk"><input type="checkbox" id="rsHead"> 질문 줄</label><button class="btn sm pri" id="rsTsv">제출한 ' + done.length + '곳 표 복사</button><p class="sm mut">본부 시트에서 첫 칸을 누르고 붙여 넣으면 질문 순서대로 칸이 나뉩니다.</p></div>' : '') + table,
+        '<div class="sum"><div class="t-g">제출<b>' + done.length + '곳</b>' + (nas.length ? '<small class="sumna">해당없음 ' + nas.length + '곳 포함</small>' : '') + '</div>' + (it.open ? '<div class="t-b">대상<b style="font-size:16px;margin-top:6px">지정 안 함</b></div>' : '<div class="t-r">미제출<b>' + miss.length + '곳</b></div>') + '<div class="t-b">' + (it.due ? '마감' : '기간') + '<b style="font-size:16px;margin-top:6px">' + (it.due ? md(it.due) : '-') + '</b></div></div>' +
+        (miss.length ? '<p class="sm" style="margin:0 0 10px"><b>미제출:</b> ' + miss.map(function (x) { return esc(x.store); }).join(', ') + '</p>' : '') + (form.length && ansd.length ? '<div class="cpbar"><b>' + ico('copy') + '본부 시트에 붙여 넣기</b><label class="chk"><input type="checkbox" id="rsStore" checked> 매장 이름 칸</label><label class="chk"><input type="checkbox" id="rsHead"> 질문 줄</label><button class="btn sm pri" id="rsTsv">제출한 ' + ansd.length + '곳 표 복사</button><p class="sm mut">본부 시트에서 첫 칸을 누르고 붙여 넣으면 질문 순서대로 칸이 나뉩니다.' + (nas.length ? ' 해당없음 ' + nas.length + '곳은 답이 없어 빼고 복사합니다.' : '') + '</p></div>' : '') + table,
         '<button class="btn" id="rsCopy"' + (miss.length ? '' : ' disabled') + '>' + ico('copy') + '미제출 매장 복사</button><button class="btn" id="rsCsv">' + ico('down') + '엑셀로 받기</button><button class="btn pri" data-close>닫기</button>');
       if (form.some(function (q) { return q.t === 'photo'; }) && $('#dlgB').querySelector('[data-rpf]')) {
         var tb = $('#dlgB').querySelectorAll('[data-rpf]');
@@ -2052,7 +2078,7 @@
       };
       var tsvB = $('#rsTsv'); if (tsvB) tsvB.onclick = function () {
         var cl = function (v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }, withS = $('#rsStore').checked;
-        var L = r.rows.filter(function (x) { return x.done; }).map(function (x) { return (withS ? [x.store] : []).concat(form.map(function (q, i) { return cl(x.ans ? ansTxt(x.ans[i], q) : ''); })).join('\t'); });
+        var L = r.rows.filter(function (x) { return x.done && !x.none; }).map(function (x) { return (withS ? [x.store] : []).concat(form.map(function (q, i) { return cl(x.ans ? ansTxt(x.ans[i], q) : ''); })).join('\t'); });
         if ($('#rsHead').checked) L.unshift((withS ? ['매장'] : []).concat(form.map(function (q) { return cl(q.q); })).join('\t'));
         copyText(L.join('\n'), '표를 복사했습니다. 본부 시트 첫 칸에 붙여 넣어 주세요.');
       };
@@ -2060,7 +2086,7 @@
         var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
         var head = ['매장', '상태', '제출 시각'].concat(form.map(function (q, i) { return (i + 1) + '. ' + q.q; }));
         var lines = [head.map(cell).join(',')].concat(rows.map(function (x) {
-          return [x.store, x.done ? '제출' : '미제출', x.at || ''].concat(form.map(function (q, i) { return x.ans ? ansTxt(x.ans[i], q) : ''; })).map(cell).join(',');
+          return [x.store, x.none ? '해당없음' : x.done ? '제출' : '미제출', x.at || ''].concat(form.map(function (q, i) { return x.ans ? ansTxt(x.ans[i], q) : ''; })).map(cell).join(',');
         }));
         var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
