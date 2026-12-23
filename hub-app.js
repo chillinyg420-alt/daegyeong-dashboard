@@ -950,10 +950,10 @@
       (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al +
       '<div class="grid kstrip">' + kpis + '</div>' + (nFirst ? '<div class="hinfo">' + noticeCard + '</div>' : '') +
       '<div class="hcols"><div class="hcol">' +
-      '<section class="card"><h2>' + ico('list') + '오늘의 업무<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
+      '<section class="card cx-sched"><h2>' + ico('list') + '오늘의 업무<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
       '</div><div class="hcol">' + hqCardHtml() + myCardHtml() + '</div></div>' + info +
       '<div class="grid">' + shiftCardHtml() + toolCardHtml('home') +
-      '<section class="card c12"><h2>' + ico('send') + '빠른 업무 실행 <span class="mut sm" style="font-weight:600">' + (qFav ? '내 즐겨찾기' : '기본') + '</span><button class="link" id="qFav">' + ico('edit') + '즐겨찾기 고르기</button></h2>' +
+      '<section class="card c12 cx-quick"><h2>' + ico('star') + '빠른 업무 실행 <span class="mut sm" style="font-weight:600">' + (qFav ? '내 즐겨찾기' : '기본') + '</span><button class="link" id="qFav">' + ico('edit') + '즐겨찾기 고르기</button></h2>' +
       (quick.length ? '<div class="quick">' + quick.join('') + '</div>' : '<p class="empty">즐겨찾기가 비어 있습니다. 「즐겨찾기 고르기」에서 자주 쓰는 업무를 골라 주세요.</p>') + '</section>' +
       '</div>';
     var nb = $('#nmoreBtn'); if (nb) nb.onclick = function (e) { e.stopPropagation(); var box = $('#nstack'); box.classList.toggle('open'); nb.textContent = box.classList.contains('open') ? '접기' : '+' + (urgent.length - 1) + '건 더'; };
@@ -1845,7 +1845,7 @@
     var row = function (it) {
       var sp = spanOf(it), a = Math.max(0, dDiff(W0, sp[0])), b = Math.min(N - 1, dDiff(W0, sp[1]));
       var cl = sp[0] < W0 ? ' cl' : '', cr = sp[1] > W1 ? ' cr' : ' due';
-      return '<div class="frow' + (careOf(it) ? ' care' : '') + '" data-gi="' + esc(it.id) + '" tabindex="0" role="button"><span class="fnm">' + ico(TYPE[it.type][2]) + '<b>' + esc(it.title) + '</b></span>' +
+      return '<div class="frow' + (careOf(it) ? ' care' : '') + '" data-gi="' + esc(it.id) + '" tabindex="0" role="button"><span class="fnm">' + ico(TYPE[it.type][2], 'ft-' + TYPE[it.type][1]) + '<b>' + esc(it.title) + '</b></span>' +
         '<span class="ftr">' + bgc + tl + barHtml(it, cl + cr, 'left:' + (a / N * 100) + '%;width:' + ((b - a + 1) / N * 100) + '%') + '</span><span class="frt">' + sideTxt(it) + '</span></div>';
     };
     var sec = function (t, arr, cls) { return arr.length ? '<div class="fsec ' + (cls || '') + '">' + t + ' <em>' + arr.length + '</em></div>' + arr.map(row).join('') : ''; };
