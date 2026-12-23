@@ -1,5 +1,5 @@
 /* 짧은 움직임(영상처럼 차례로 나타나기) — 허브 홈·매출 대시보드 공용
-   - 화면에 이미 그려진 실제 숫자만 씀: 숫자를 0에서 원래 값까지 세어 올리고, 카드·막대가 차례로 나타남
+   - 화면에 이미 그려진 실제 숫자만 씀: 카드·막대가 짧게 차례로 나타남 (숫자는 처음부터 최종 값)
    - 화면에 보일 때만 움직임, 같은 화면(같은 주소 #)은 한 번만 움직임, 끝나면 원래 화면과 똑같아짐
    - 휴대폰·PC 「동작 줄이기」 켜짐이면 아무것도 하지 않음(바로 결론이 보임)
    - 영상 파일·글꼴·외부 파일 없음 */
@@ -30,8 +30,8 @@
     ['quad', 'svg.quad g.qp', 'dot', 100, 25],
     ['area', '.abd > .abx, .panel.acard, .awr', 'up', 60, 50]
   ];
-  var DUR = { up: 450, bar: 800, col: 600, dot: 450, draw: 900, num: 900 };
-  var MAXD = 700;   // 차례 지연은 최대 0.7초까지만(기다리지 않게)
+  var DUR = { up: 200, bar: 350, col: 300, dot: 200, draw: 400, num: 0 };   // 2026-12-23: 기다리지 않게 짧게, 숫자 세어 올리기는 없앰(바로 최종 숫자)
+  var MAXD = 150;   // 차례 지연은 최대 0.15초까지만
 
   var css = document.createElement('style');
   css.textContent =
@@ -40,11 +40,11 @@
     'html body [data-mo="col"]{transform:scaleY(0);transform-box:fill-box;transform-origin:50% 100%}' +
     'html body [data-mo="dot"]{opacity:0;transform:scale(.55);transform-box:fill-box;transform-origin:50% 50%}' +
     'html body [data-mo="draw"]{stroke-dasharray:1;stroke-dashoffset:1}' +
-    'html body [data-mo="up"].mo-go{opacity:1;transform:none;transition:opacity .45s ease-out var(--mo-d,0s),transform .45s ease-out var(--mo-d,0s)}' +
-    'html body [data-mo="bar"].mo-go{transform:none;transition:transform .8s cubic-bezier(.2,.7,.2,1) var(--mo-d,0s)}' +
-    'html body [data-mo="col"].mo-go{transform:none;transition:transform .6s cubic-bezier(.2,.7,.2,1) var(--mo-d,0s)}' +
-    'html body [data-mo="dot"].mo-go{opacity:1;transform:none;transition:opacity .45s ease-out var(--mo-d,0s),transform .45s ease-out var(--mo-d,0s)}' +
-    'html body [data-mo="draw"].mo-go{stroke-dashoffset:0;transition:stroke-dashoffset .9s ease-out var(--mo-d,0s)}' +
+    'html body [data-mo="up"].mo-go{opacity:1;transform:none;transition:opacity .2s ease-out var(--mo-d,0s),transform .2s ease-out var(--mo-d,0s)}' +
+    'html body [data-mo="bar"].mo-go{transform:none;transition:transform .35s cubic-bezier(.2,.7,.2,1) var(--mo-d,0s)}' +
+    'html body [data-mo="col"].mo-go{transform:none;transition:transform .3s cubic-bezier(.2,.7,.2,1) var(--mo-d,0s)}' +
+    'html body [data-mo="dot"].mo-go{opacity:1;transform:none;transition:opacity .2s ease-out var(--mo-d,0s),transform .2s ease-out var(--mo-d,0s)}' +
+    'html body [data-mo="draw"].mo-go{stroke-dashoffset:0;transition:stroke-dashoffset .4s ease-out var(--mo-d,0s)}' +
     // PDF로 받을 때·인쇄할 때는 움직임 없이 원래 모습
     '.pdfx [data-mo]{opacity:1!important;transform:none!important;stroke-dasharray:none!important;transition:none!important}' +
     '@media print{[data-mo]{opacity:1!important;transform:none!important;stroke-dasharray:none!important;transition:none!important}}' +
@@ -63,6 +63,7 @@
     return null;
   }
   function countUp(el, delay) {
+    if (!DUR.num) return;   // 숫자는 처음부터 그대로 보임
     var n = numNode(el); if (!n) return;
     if (/\d\s*[-\/:~]\s*\d|\d\s*\.\s*\d+\s*\./.test(n.nodeValue)) return;   // 날짜·시각·「3 / 22」 같은 글자는 세지 않음
     var orig = n.nodeValue, m = /^([\s\S]*?)(-?\d[\d,]*(?:\.\d+)?)([\s\S]*)$/.exec(orig); if (!m) return;
