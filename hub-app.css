@@ -1995,3 +1995,12 @@ html.dk .todo li .tag.ok{background:rgba(52,194,122,.16);color:#7ee2a8}
 @media (max-width:700px){.rggo{padding:5px 8px}.tbar em{min-width:0}}
 html.dk .todo li.u-r,html.dk .todo li.u-y,html.dk .todo li.u-gn{background:transparent}
 html.dk .sqk.on{background:#22a35a;border-color:#22a35a;color:#fff}
+/* 다시 열 때 바로 보여 주기: 뒤에서 최신 내용 받는 중 표시 (2026-12-23) */
+.tb-live.sync i{background:#f5a524;animation:tbsync 1s ease-in-out infinite}.tb-live.old i{background:#e5484d}
+@keyframes tbsync{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.tb-live.sync i{animation:none}}
+body.hub-sync::before{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;background:linear-gradient(90deg,transparent 0,var(--acc) 50%,transparent 100%) 0 0/40% 100% no-repeat;animation:hubsync 1.1s linear infinite}
+@keyframes hubsync{from{background-position:-40% 0}to{background-position:140% 0}}
+@media (prefers-reduced-motion:reduce){body.hub-sync::before{animation:none;background:var(--acc);opacity:.5}}
+.kfbar{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--tx)}.kfbar .svi{width:16px;height:16px;color:var(--acc)}.kfbar em{font-style:normal;color:var(--mut);font-weight:700}
+.card.kpi[data-kf]{cursor:pointer}.card.kpi[data-kf]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}

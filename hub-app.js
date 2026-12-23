@@ -15,7 +15,7 @@
 (function () {
   'use strict';
   var CFG = window.HUB_CONFIG || {};
-  var K_TOK = 'dg_hub_tok', K_KEY = 'dg_hub_key', K_REM = 'dg_hub_rem', K_EXP = 'dg_hub_exp';
+  var K_TOK = 'dg_hub_tok', K_KEY = 'dg_hub_key', K_REM = 'dg_hub_rem', K_EXP = 'dg_hub_exp', K_HOMEC = 'dg_hub_home';   // K_HOMEC: 마지막으로 받은 홈 자료 (다시 열 때 바로 보여 주기용, 로그아웃하면 지움)
   var SALES_URL = 'index.html', EMBED_URL = 'index.html?embed=1';   // 매출 화면은 허브 안에 넣어서 보여 줌
 
   /* ---------- 아이콘(매출 대시보드와 같은 선 아이콘) ---------- */
@@ -291,7 +291,7 @@
   function remembered() { return ls(K_REM) === '1'; }
   function save(k, v) { ss(k, v); if (remembered()) ls(k, v); }
   function load(k) { return ss(k) || ls(k); }
-  function clearAll() { [K_TOK, K_KEY, K_EXP].forEach(function (k) { ss(k, null); ls(k, null); }); ls(K_REM, null); ls('dg_pw', null); }
+  function clearAll() { [K_TOK, K_KEY, K_EXP, K_HOMEC].forEach(function (k) { ss(k, null); ls(k, null); }); ls(K_REM, null); ls('dg_pw', null); }
   function show(id) { ['#v-login', '#v-app', '#loading'].forEach(function (s) { $(s).hidden = s !== id; }); }
   function isAdmin() { return st.home && st.home.role === 'admin'; }
   function toast(msg) {
@@ -425,22 +425,46 @@
   }
 
   /* ---------- 본 화면 ---------- */
+  /* 다시 열 때 바로 보여 주기 (2026-12-23): 마지막 홈 자료를 이 기기에 두었다가, 같은 날 다시 열면 기다리지 않고 먼저 그려 놓고
+   * 뒤에서 최신 자료를 받아 바꿈. 날짜가 바뀌면 D-day가 틀어지므로 쓰지 않음. 보관 방식은 로그인 정보와 같음(로그인 유지 안 하면 그 창에서만). */
+  function kstToday() { return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
+  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); st.home = h; }
+  function homeKeep(h) { try { save(K_HOMEC, JSON.stringify(h)); } catch (e) { /* 저장 공간이 모자라면 그냥 넘어감 */ } }
+  function homeCached() {
+    var raw = load(K_HOMEC); if (!raw) return null;
+    try { var h = JSON.parse(raw); return h && h.ok && h.today === kstToday() ? h : null; } catch (e) { return null; }
+  }
+  function syncTag(on, txt) { var t = $('#tbDate'); if (!t) return; t.parentNode.classList.toggle('sync', on === 1); t.parentNode.classList.toggle('old', on === 2); document.body.classList.toggle('hub-sync', on === 1); if (txt) t.textContent = txt; }   // 휴대폰은 날짜 칩이 숨겨져 있어 맨 위 얇은 줄로도 표시
+  function typing() { var a = document.activeElement; return !!a && a !== document.body && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); }
   function enterApp(note) {
-    show('#loading');
-    Promise.all([api('home'), api('dataKey')]).then(function (rs) {
-      var h = rs[0], k = rs[1];
-      if (!h.ok) { if (h.code !== 'AUTH') { show('#v-login'); step(1); alertBox(h.err); initGoogle(); } return; }
-      h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); st.home = h; st.me = st.me || { account: h.account, role: h.role }; loadAttAll();
-      if (k.ok) {   // 매출 대시보드가 따로 로그인 없이 열리도록 이 기기에만 보관 (허브 로그인과 같은 기간만 유효)
-        save(K_KEY, k.key); save(K_EXP, String(Date.now() + (remembered() ? 30 * 864e5 : 12 * 36e5)));
-      } else if (k.code !== 'AUTH') note = '매출 대시보드 열쇠를 받지 못했습니다. ' + (k.err || '') + ' 지역장에게 알려 주세요.';
+    var fast = st.fast && !$('#v-app').hidden; st.fast = false;   // 비밀번호 변경 화면 등으로 넘어갔으면 평소처럼
+    if (!fast) show('#loading');
+    var keyIn = function (k) {   // 매출 대시보드가 따로 로그인 없이 열리도록 이 기기에만 보관 (허브 로그인과 같은 기간만 유효)
+      if (k.ok && k.key) { save(K_KEY, k.key); save(K_EXP, String(Date.now() + (remembered() ? 30 * 864e5 : 12 * 36e5))); return ''; }
+      return k.code === 'AUTH' ? '' : '매출 대시보드 열쇠를 받지 못했습니다. ' + (k.err || '') + ' 지역장에게 알려 주세요.';
+    };
+    api('home').then(function (h) {   // 서버에 한 번만 물어봄 (2026-12-23: 로그인 확인·매출 열쇠를 홈 자료와 함께 받음)
+      if (!h.ok) {
+        if (h.code === 'AUTH') return;
+        if (h.code === 'MUST' || /먼저 비밀번호를 바꿔/.test(h.err || '')) { st.me = st.me || {}; st.me.mustChange = true; openChange(true); return; }
+        if (fast) { syncTag(2, '최신 내용을 못 받음 · 지난 내용'); toast('최신 내용을 불러오지 못했습니다. 지금 보이는 건 지난번 내용입니다. ' + (h.err || '')); return; }
+        show('#v-login'); step(1); alertBox(h.err); initGoogle(); return;
+      }
+      if (h.key) note = keyIn({ ok: true, key: h.key }) || note;
+      else api('dataKey').then(function (k) { var m = keyIn(k); if (m) toast(m); });   // 서버가 예전 버전이면 열쇠만 뒤에서 따로 받음
+      delete h.key; homeKeep(h); homeIn(h); st.me = { account: h.account, role: h.role, mustChange: false }; loadAttAll();
+      if (fast) {   // 먼저 그려 둔 화면을 최신 자료로 바꿈 (보던 화면 유지, 글을 쓰는 중이면 화면은 그대로 두고 다음 이동 때 반영)
+        syncTag(0); drawShell();
+        if (!document.body.classList.contains('in-sales') && !typing()) go(st.page, true);
+        if (note) toast(note); return;
+      }
       show('#v-app'); drawShell();
       go('home');
       if (note) toast(note);
     });
   }
   function reload() {
-    return api('home').then(function (h) { if (!h.ok) { if (h.code !== 'AUTH') toast(h.err); return; } h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); st.home = h; drawChrome(); go(st.page, true); loadAttAll(); });
+    return api('home').then(function (h) { if (!h.ok) { if (h.code !== 'AUTH') toast(h.err); return; } homeKeep(h); homeIn(h); drawChrome(); go(st.page, true); loadAttAll(); });
   }
   function fromHash() {
     var want = location.hash.slice(1) || 'home';
@@ -478,6 +502,18 @@
   function urgCls(n) { return n === null || n === undefined ? 'g' : n <= 1 ? 'r' : n <= 5 ? 'y' : 'gn'; }
   function uc(c) { return c === 'r' || c === 'y' || c === 'gn' ? ' u-' + c : ''; }   // 카드 배경 색 (완료·제출·마감 없음은 색 없음)
   function inWeek(it, w) { var a = it.start || it.due, b = it.due || it.start; if (!a) return false; return a <= w[1] && b >= w[0]; }
+  /* 홈 숫자 카드 → 일정·취합 목록 바로가기 (2026-12-23). 숫자와 똑같은 기준으로 고른 목록만 보여 줌 */
+  var KF = { live: '진행 중 취합', miss: '미제출 있는 취합 · 많은 순', soon: '오늘·내일 마감', todo: '내 할 일 (아직 안 낸 취합)', mine: '내 취합 전체', urg: '마감 임박 (3일 안 또는 지난 것)' };
+  function kfList(k) {
+    var s = stats();
+    if (k === 'miss') return s.live.filter(function (it) { return missing(it) > 0; }).sort(function (a, b) { return missing(b) - missing(a); });
+    return s[{ live: 'live', soon: 'soon', todo: 'todo', mine: 'mine', urg: 'urgent' }[k]] || null;
+  }
+  function kfGo(k) {
+    st.sx = 'items'; ls('dg_sx', 'items');
+    if (k === 'week') { st.kf = ''; st.sv = 'cal'; st.kind = 'all'; } else { st.kf = k; st.tab = 'all'; st.kind = 'all'; }
+    go('sched');
+  }
   function stats() {
     var h = st.home, items = h.items, w = weekRange(h.today);
     var colls = items.filter(function (it) { return isColl(it) && !it.closed; }), live = colls.filter(function (it) { return phase(it) === 'now'; });
@@ -677,6 +713,7 @@
   }
 
   function go(p, keepScroll) {
+    if (p !== 'sched') st.kf = '';
     st.page = p; if (location.hash.slice(1) !== p) history.replaceState(null, '', '#' + p);
     markNav();
     salesShow(p === 'sales');
@@ -777,18 +814,18 @@
 
     /* 2) 숫자 카드 */
     var k = A ? [
-      ['t-b', 'list', '진행 중 취합', s.live.length, '건', '마감 전 취합'],
-      ['t-r', 'alert', '미제출', s.miss, '곳', '진행 중 취합 합계'],
-      ['t-y', 'clock', '오늘·내일 마감', s.soon.length, '건', '아직 안 끝난 것'],
-      ['t-g', 'cal', '이번 주 일정', s.week, '건', '일정과 취합 모두']
+      ['t-b', 'list', '진행 중 취합', s.live.length, '건', '마감 전 취합', 'live'],
+      ['t-r', 'alert', '미제출', s.miss, '곳', '진행 중 취합 합계', 'miss'],
+      ['t-y', 'clock', '오늘·내일 마감', s.soon.length, '건', '아직 안 끝난 것', 'soon'],
+      ['t-g', 'cal', '이번 주 일정', s.week, '건', '일정과 취합 모두', 'week']
     ] : [
-      ['t-r', 'list', '내 할 일', s.todo.length, '건', '아직 안 낸 취합'],
-      ['t-g', 'check', '완료율', s.rate, '%', (s.mine.length - s.todo.length) + ' / ' + s.mine.length + '건 제출'],
-      ['t-y', 'clock', '마감 임박', s.urgent.length, '건', '3일 안 또는 지난 것'],
-      ['t-b', 'cal', '이번 주 일정', s.week, '건', '일정과 취합 모두']
+      ['t-r', 'list', '내 할 일', s.todo.length, '건', '아직 안 낸 취합', 'todo'],
+      ['t-g', 'check', '완료율', s.rate, '%', (s.mine.length - s.todo.length) + ' / ' + s.mine.length + '건 제출', 'mine'],
+      ['t-y', 'clock', '마감 임박', s.urgent.length, '건', '3일 안 또는 지난 것', 'urg'],
+      ['t-b', 'cal', '이번 주 일정', s.week, '건', '일정과 취합 모두', 'week']
     ];
-    var kpis = k.map(function (x) {
-      return '<div class="card kpi c3" data-goto="sched" role="button"><span class="ki ' + x[0] + '">' + ico(x[1]) + '</span><div><div class="kt">' + x[2] + '</div><div class="kv">' + x[3] + '<small>' + x[4] + '</small></div><div class="ks">' + x[5] + '</div></div></div>';
+    var kpis = k.map(function (x) {   // 누르면 그 숫자에 해당하는 목록으로 바로 (2026-12-23)
+      return '<div class="card kpi c3" data-kf="' + x[6] + '" role="button" tabindex="0" aria-label="' + x[2] + ' ' + x[3] + x[4] + ' 목록 보기"><span class="ki ' + x[0] + '">' + ico(x[1]) + '</span><div><div class="kt">' + x[2] + '</div><div class="kv">' + x[3] + '<small>' + x[4] + '</small></div><div class="ks">' + x[5] + '</div></div></div>';
     }).join('');
 
     /* 3) 오늘의 업무 */
@@ -869,6 +906,10 @@
       '</div>';
     var nb = $('#nmoreBtn'); if (nb) nb.onclick = function (e) { e.stopPropagation(); var box = $('#nstack'); box.classList.toggle('open'); nb.textContent = box.classList.contains('open') ? '접기' : '+' + (urgent.length - 1) + '건 더'; };
     $$('#page [data-car]').forEach(function (b) { b.onclick = function () { var t = $('#carT'); t.scrollBy({ left: +b.dataset.car * (t.clientWidth * 0.8), behavior: 'smooth' }); }; });
+    $$('#page [data-kf]').forEach(function (b) {
+      var gok = function () { kfGo(b.dataset.kf); };
+      b.onclick = gok; b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gok(); } };
+    });
     bindPage(); bindNotices(); loadShiftCard(); loadToolCard(); myLoad().then(myCardPaint);
     $('#qFav').onclick = favDlg;
     homeFold();
@@ -1419,9 +1460,12 @@
     var cnt = { now: 0, soon: 0, past: 0, all: all.length };
     all.forEach(function (it) { cnt[phase(it)]++; });
     var list = all.filter(function (it) { return st.tab === 'all' || phase(it) === st.tab; });
+    var kf = KF[st.kf] && kfList(st.kf);   // 홈 숫자 카드에서 왔으면 그 목록만
+    if (kf) list = kf.slice();
     var PO = { now: 0, soon: 1, past: 2 }, idx = {};
     list.forEach(function (it, i) { idx[it.id] = i; });
-    if (st.tab === 'past') list.sort(function (a, b) { return (a.closed ? 1 : 0) - (b.closed ? 1 : 0) || (b.dday || 0) - (a.dday || 0); });
+    if (kf) { /* 홈 숫자 카드 순서 그대로 (미제출은 많은 순) */ }
+    else if (st.tab === 'past') list.sort(function (a, b) { return (a.closed ? 1 : 0) - (b.closed ? 1 : 0) || (b.dday || 0) - (a.dday || 0); });
     else list.sort(function (a, b) {
       return (st.tab === 'all' ? PO[phase(a)] - PO[phase(b)] : 0) || (!A ? (myDone(a) ? 1 : 0) - (myDone(b) ? 1 : 0) : 0) || idx[a.id] - idx[b.id];
     });
@@ -1438,13 +1482,14 @@
       : '<div class="card"><p class="empty">' + (st.tab === 'now' ? '진행 중인 항목이 없습니다.' : st.tab === 'soon' ? '예정된 항목이 없습니다.' : '항목이 없습니다.') + (A && st.tab !== 'past' ? '<br><br><button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합 만들기</button>' : '') + '</p></div>';
 
     /* 보기: 흐름(기본) · 달력 · 목록 — 휴대폰은 흐름·달력 대신 '이번 주 7일 띠 + 그날 목록' */
-    var sv = st.sv || 'flow', mob = window.matchMedia('(max-width:700px)').matches;
+    var sv = kf ? 'list' : (st.sv || 'flow'), mob = window.matchMedia('(max-width:700px)').matches;
     var vsw = '<div class="vsw" role="tablist" aria-label="보기">' + [['flow', '흐름', 'flow'], ['cal', '달력', 'grid'], ['list', '목록', 'list']].map(function (v) {
       return '<button role="tab" aria-selected="' + (sv === v[0]) + '" data-sv="' + v[0] + '" class="' + (sv === v[0] ? 'on' : '') + '">' + ico(v[2]) + v[1] + '</button>';
     }).join('') + '</div>';
     var kinds = [['all', '모두'], ['cal', '일정'], ['col', '취합']].map(function (t) {
       return '<button data-kind="' + t[0] + '" class="' + (st.kind === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('');
+    if (kf) { tabs = '<span class="kfbar">' + ico('list') + '<b>' + KF[st.kf] + '</b><em>' + list.length + '건</em></span><span style="flex:1"></span><button class="btn sm" data-kfoff>' + ico('undo') + '전체 보기</button>'; }
     var body = sv === 'list' ? '<div class="tabs">' + tabs + '</div>' + cards
       : '<div class="tabs sk"><span class="slg"><i class="lg-ev"></i>일정<i class="lg-co"></i>취합 · 진한 만큼 제출<i class="lg-bad"></i>챙길 것<b>◆</b>마감</span><span style="flex:1"></span>' + kinds + '</div>' +
         (mob ? schedWeek(all) : sv === 'flow' ? schedFlow(all) : schedMonth(all));
@@ -1454,9 +1499,10 @@
       '<div class="pha">' + vsw + (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div></div>' + sxHtml() +
       (tools.length ? '<section class="card" style="margin-bottom:14px"><h2>' + ico('stag') + '주요 바로가기</h2>' + toolHtml + '</section>' : '') + body;
     sxBind();
-    $$('#page [data-tab]').forEach(function (b) { b.onclick = function () { st.tab = b.dataset.tab; drawSched(); }; });
-    $$('#page [data-kind]').forEach(function (b) { b.onclick = function () { st.kind = b.dataset.kind; drawSched(); }; });
-    $$('#page [data-sv]').forEach(function (b) { b.onclick = function () { st.sv = b.dataset.sv; drawSched(); }; });
+    $$('#page [data-tab]').forEach(function (b) { b.onclick = function () { st.kf = ''; st.tab = b.dataset.tab; drawSched(); }; });
+    $$('#page [data-kind]').forEach(function (b) { b.onclick = function () { st.kf = ''; st.kind = b.dataset.kind; drawSched(); }; });
+    $$('#page [data-sv]').forEach(function (b) { b.onclick = function () { st.kf = ''; st.sv = b.dataset.sv; drawSched(); }; });
+    $$('#page [data-kfoff]').forEach(function (b) { b.onclick = function () { st.kf = ''; drawSched(); }; });
     $$('#page [data-sw]').forEach(function (b) { b.onclick = function () { var n = +b.dataset.sw; st.sw = n ? addDays(st.sw || addDays(weekRange(h.today)[0], -7), n) : null; drawSched(); }; });
     $$('#page [data-sm]').forEach(function (b) { b.onclick = function () { var n = +b.dataset.sm, m = st.sm || h.today.slice(0, 7); if (!n) st.sm = null; else { var d = dt(m + '-01'); d.setUTCMonth(d.getUTCMonth() + n); st.sm = ymdOf(d).slice(0, 7); } drawSched(); }; });
     $$('#page [data-mw]').forEach(function (b) { b.onclick = function () { var n = +b.dataset.mw; st.mw = n ? addDays(st.mw || weekRange(h.today)[0], n) : null; st.md = n ? (st.mw) : null; drawSched(); }; });
@@ -4141,12 +4187,12 @@
   function start() {
     if (!CFG.API || /여기에/.test(CFG.API)) { show('#v-login'); step(1); $('#gbtn').innerHTML = '<p class="err">관리자 설정이 아직 끝나지 않았습니다. (서버 주소)</p>'; return; }
     if (!load(K_TOK)) return toLogin();
-    show('#loading');
-    api('me').then(function (r) {
-      if (!r.ok) { if (r.code !== 'AUTH') toLogin(r.err); return; }
-      st.me = r;
-      if (r.mustChange) openChange(true); else enterApp();
-    });
+    var c = homeCached();
+    if (c) {   // 같은 날 다시 열면 지난 내용으로 바로 그리고, 뒤에서 최신으로 바꿈
+      homeIn(c); st.me = { account: c.account, role: c.role }; st.fast = true;
+      show('#v-app'); drawShell(); go('home'); syncTag(1, '최신 내용 확인 중…');
+    }
+    enterApp();   // 예전엔 로그인 확인(me)을 먼저 따로 물어봤음 → 홈 자료 요청 하나로 합침 (로그인이 끝났으면 홈 요청이 알려 줌)
   }
   window.__hubTest = { regEdit: regEdit, regFocus: regFocus, editNotice: editNotice, noticeReads: noticeReads, drawHome: drawHome,  st: st, go: go, drawShell: drawShell, show: show, editItem: editItem, results: results, fillForm: fillForm, find: find, drawShift: drawShift, holDlg: holDlg, shiftEditor: shiftEditor, edMount: edMount, edRows: edRows, openEdit: openEdit, loadAtt: loadAtt, attHtml: attHtml };
   start();
