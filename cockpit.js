@@ -14,7 +14,7 @@ const MS=()=>MONTHS().map(m=>m+'월');
 // 매장·기간 핵심 수치 (전년비 = 전년 실적이 있는 매장·월끼리)
 function core(P,G){const k=KXP(P)[G];if(!k)return null;const i=S.D.ins[P]&&S.D.ins[P][G];
  const cm=yc(k,'tot'),py=k.py_tot||0;
- return {k,tot:k.cy_tot,py:k.py_tot,tgt:k.target,ach:k.target?k.cy_tot/k.target:null,yoy:py?cm/py-1:null,yoyAll:py?k.cy_tot/py-1:null,
+ return {k,...likeM(k),atvOff:(k._rawbuy??k.cy_buy)?k.cy_off/(k._rawbuy??k.cy_buy):null,patvOff:k.py_buy?k.py_off/k.py_buy:null,tot:k.cy_tot,py:k.py_tot,tgt:k.target,ach:k.target?k.cy_tot/k.target:null,yoy:py?cm/py-1:null,yoyAll:py?k.cy_tot/py-1:null,
   dlt:py?cm-py:0,newEff:k.cy_tot-(py?cm:0),off:k.cy_off,int:k.cy_int,intSh:k.cy_tot?k.cy_int/k.cy_tot:null,
   conv:k.cy_vis?k.cy_buy/k.cy_vis:null,pconv:k.py_vis?k.py_buy/k.py_vis:null,atv:k.cy_cnt?k.cy_tot/k.cy_cnt:null,patv:k.py_cnt?k.py_tot/k.py_cnt:null,
   ip:i&&i.cy.h?i.cy.tot/i.cy.h:null,pip:i&&i.py.h?i.py.tot/i.py.h:null,ipy:i&&i.py.h&&(i.m||i.cy).h?((i.m||i.cy).tot/(i.m||i.cy).h)/(i.py.tot/i.py.h)-1:null,ipm:i&&(i.m||i.cy).h?(i.m||i.cy).tot/(i.m||i.cy).h:null,disc:k.cy_norm?1-k.cy_tot/k.cy_norm:null,pdisc:k.py_norm?1-k.py_tot/k.py_norm:null}}
@@ -58,8 +58,8 @@ function tiles(P,G){const c=core(P,G);if(!c)return '';const tr=S.D.trend.tot[G];
  let h='<div class="kts">';
  h+=T('실적합계',fU(c.tot),`전년 ${fU(c.py)} · ${pcs(c.yoy)}${c.py?cmpN(c.tot,c.tot-c.newEff,fU):''}`,mbars(tr.cy,tr.py,MS()),'hero b-4 r-2');
  h+=T('목표 달성률',pc(c.ach),(c.tgt?`목표 ${fU(c.tgt)} · ${c.tot>=c.tgt?'초과':'부족'} ${fU(Math.abs(c.tot-c.tgt))}`:'목표 없음')+bar,spark(series(G,x=>x.ach),{ref:1,c:'#7b61ff'}));
- h+=T('구매전환율'+dqB(G,P,'입점객'),pc(c.conv),`전년 ${pc(c.pconv)} · ${c.conv!=null&&c.pconv!=null?`<span class="${c.conv>=c.pconv?'pos':'neg'}">${((c.conv-c.pconv)*100>=0?'+':'')+((c.conv-c.pconv)*100).toFixed(1)}%p</span>`:'-'}`,spark(series(G,x=>x.conv),{c:'#0ea5a4'}));
- h+=T('객단가 · 합계',fN(c.atv)+'원',`전년 ${fN(c.patv)} · ${pcs(dv(c.atv,c.patv))}`,spark(series(G,x=>x.atv),{c:'#e08a1e'}));
+ h+=T('구매전환율'+dqB(G,P,'입점객'),pc(c.conv),`전년 ${pc(c.pconv)} · ${c.convM!=null&&c.pconv!=null?`<span class="${c.convM>=c.pconv?'pos':'neg'}">${dPP(c.convM,c.pconv)}</span>`:'-'}${cmpR(c.conv,c.convM,pc)}`,spark(series(G,x=>x.conv),{c:'#0ea5a4'}));
+ h+=T('객단가 · 합계',fN(c.atv)+'원',`전년 ${fN(c.patv)} · ${pcs(dv(c.atvM,c.patv))}${cmpR(c.atv,c.atvM,fN)}<br>매장 <b>${fN(c.atvOff)}원</b> · ${pcs(dv(c.atvOffM,c.patvOff))}`,spark(series(G,x=>x.atv),{c:'#e08a1e'}));
  h+=T('인시생산성',c.ip?fN(c.ip)+'원/h':'-',`전년 ${fN(c.pip)} · ${pcs(c.ipy)}${cmpN(c.ip,c.ipm,fN,1)}`,spark(series(G,x=>x.ip),{c:'#16a34a'}));
  h+=T('재고통합 비중',pc(c.intSh),`재고통합 ${fU(c.int)} · 에누리율 ${pc(c.disc)}`,spark(series(G,x=>x.intSh),{c:'#9333ea'}));
  // 연간 전망(추정): 1~N월 실적 + 12월 추정(전년 12월 × (1+최근 3개월 전년비))
@@ -81,7 +81,7 @@ function quad(P){const pts=ST().map(s=>({s,c:core(P,s)})).filter(x=>x.c&&x.c.ach
  const big4=new Set([...pts].sort((a,b)=>b.c.tot-a.c.tot).slice(0,4).map(p=>p.s));
  pts.sort((a,b)=>b.c.tot-a.c.tot).forEach(p=>{const lab=p.s===S.group||big4.has(p.s)||p.c.yoy==null||p.c.ach<0.93||p.c.ach>1.02||Math.abs(p.c.yoy)>0.08;const nx=p.c.yoy==null;const xv=nx?x1-0.02:p.c.yoy,r=5+Math.sqrt(p.c.tot/mx)*13,cx=X(xv),cy=Y(p.c.ach);
   const col=nx?'#9aa3b5':p.c.ach>=1?(p.c.yoy>=0?'#1f56c9':'#e3a400'):(p.c.yoy>=0?'#7b8bb0':'#d4342b'),me=p.s===S.group;
-  g+=`<g class="qp" data-g="${p.s}"><title>${p.s}\n실적 ${fU(p.c.tot)} · 달성 ${pc(p.c.ach)} · 전년비 ${nx?'비교 불가':pc(p.c.yoy)}</title><circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" fill-opacity="${me?0.95:0.72}" stroke="${me?'#0c1d3e':'#fff'}" stroke-width="${me?3:1.5}"/>${lab?`<text x="${cx}" y="${cy-r-3}" class="ql" text-anchor="middle">${SN(p.s)}${nx?' (신규)':''}</text>`:''}</g>`});
+  g+=`<g class="qp" data-g="${p.s}"><title>${p.s}\n실적 ${fU(p.c.tot)} · 달성 ${pc(p.c.ach)} · 전년비 ${nx?'비교 불가':pc(p.c.yoy)}</title><circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" fill-opacity="${me?0.95:0.72}" stroke="${me?'#0c1d3e':'#fff'}" stroke-width="${me?3:1.5}"/>${lab?`<text x="${cx}" y="${cy-r-3}" class="ql" text-anchor="${cx>W-110?'end':cx<m.l+70?'start':'middle'}">${SN(p.s)}${nx?' (신규)':''}</text>`:''}</g>`});
  const Q=[['미달·역신장','r',p=>p.c.ach<1&&p.c.yoy!=null&&p.c.yoy<0],['달성·역신장','y',p=>p.c.ach>=1&&p.c.yoy!=null&&p.c.yoy<0],['미달·성장','g',p=>p.c.ach<1&&p.c.yoy!=null&&p.c.yoy>=0],['달성·성장','b',p=>p.c.ach>=1&&p.c.yoy!=null&&p.c.yoy>=0]];
  const ql=`<div class="qlist">${Q.map(q=>{const a=pts.filter(q[2]).sort((x,y)=>x.c.ach-y.c.ach);return a.length?`<div class="qrow ${q[1]}"><b>${q[0]} <em>${a.length}</em></b>${a.map(p=>`<span class="clk" data-g="${p.s}">${SN(p.s)} <small>${Math.round(p.c.ach*100)}% · ${(p.c.yoy>=0?'+':'')+(p.c.yoy*100).toFixed(1)}%</small></span>`).join('')}</div>`:''}).join('')}</div>`;
  return `<div class="qw"><svg class="quad" viewBox="0 0 ${W} ${H}">${g}</svg></div>${ql}<div class="note qnote" title="다른 점은 마우스를 올리거나(휴대폰은 길게 누르기) 아래 색 지도에서 확인">이름은 눈에 띄는 매장만 표시 ⓘ</div>`}
@@ -132,7 +132,7 @@ const unitT=()=>`<span class="seg">${['억','만','원'].map(u=>`<button class="
 function bigOf(){const rows=S.D.bun.rows,out=[];let pend=[];rows.forEach((r,i)=>{if(r[0]&&r[1]==null){pend.forEach(k=>out[k]=r[0]);out[i]=r[0];pend=[]}else pend.push(i)});return out}
 function items(kind,P,G){const o=new Map();
  if(kind==='brand'){const B=S.D.brd.brands,R=brdRows(P,G);B.forEach((b,i)=>{if(b!=='합계'&&R[i])o.set(b,{n:b,c:R[i][0]||0,py:R[i][1],m:R[i][4]!=null?R[i][4]:R[i][0]||0})})}
- else if(kind==='small'){const rows=S.D.bun.rows,bg=bigOf(),R=bunRows(P,G);rows.forEach((r,i)=>{if(r[2]!=null&&R[i])o.set(i,{n:`<small class="bg">${bg[i]}</small>${r[1]} › ${r[2]}`,c:R[i][0]||0,py:R[i][1],m:R[i][4]!=null?R[i][4]:R[i][0]||0})})}
+ else if(kind==='small'){const rows=S.D.bun.rows,bg=bigOf(),R=bunRows(P,G);rows.forEach((r,i)=>{if(r[2]!=null&&R[i])o.set(i,{n:`<small class="bg">${bg[i]} › ${r[1]}</small><span class="mnn">${r[2]}</span>`,c:R[i][0]||0,py:R[i][1],m:R[i][4]!=null?R[i][4]:R[i][0]||0})})}
  else{const B=S.D.brd.brands;ST().forEach(st=>{const R=brdRows(P,st);B.forEach((b,i)=>{if(b!=='합계'&&R[i])o.set(st+'|'+b,{n:`${SN(st)} × ${b}`,g:st,c:R[i][0]||0,py:R[i][1],m:R[i][4]!=null?R[i][4]:R[i][0]||0})})})}
  return o}
 const KN={brand:'신발 브랜드',small:'분류(소분류)',sb:'매장 × 브랜드'};
@@ -190,6 +190,7 @@ function vWhy(){const P=S.period,G=S.group,isR=G==='대경지역';
   h+=sec('매장별 기여도 (22개점)',`지역 증감 = 매장 증감의 합`,contrib(P,0),'','b-12');}
  if(window.AREA){if(isR)h+=AREA.whyLink(P,G);h+=AREA.whyFold(G)}
  return h+'</div>'}
+window.CK={core,series,mbars,spark,quad,heat,contrib,bridge,drvTable,moveTable,moveRows,spikeTable,sec,unitT,SN,fU,fUs,pc,pcs,isY,yoyC,txtOn};
 // ---------- 탭 구조(질문형 5개)
 NAV.length=0;NAV.push(['res','① 결과',['cock','summary']],['why','② 원인',['why','tz','ins','brief']],['st','③ 매장',['home']],['prd','④ 상품·재고',['bun','brd','best','inv']],['act','⑤ 할 일',['todo','ai']]);
 Object.assign(SUBN,{cock:'핵심 요약',summary:'지표·순위표',why:'원인 분석',tz:'시간대별',ins:'인시생산성',brief:'브리핑 문장',home:'매장 현황판',todo:'매장 TO DO',ai:'AI 분석'});
@@ -199,7 +200,7 @@ document.addEventListener('click',e=>{if(!S.D)return;const st=()=>e.stopPropagat
  const u=e.target.closest('[data-u]');if(u){st();S.unit=u.dataset.u;try{localStorage.setItem('dg_unit',S.unit)}catch(x){}render();return}
  const sk=e.target.closest('[data-spk]');if(sk){st();S.spk=sk.dataset.spk;render();return}
  const hm=e.target.closest('[data-hm]');if(hm){st();S.hm=hm.dataset.hm;render();return}
- const hc=e.target.closest('td.hc');if(hc){st();S.group=hc.dataset.g;S.period=hc.dataset.p;render();return}
+ const hc=e.target.closest('td.hc');if(hc){st();S.group=hc.dataset.g;S.period=hc.dataset.p;S.pm=S.period.startsWith('누계')?'c':'m';render();window.scrollTo(0,0);return}
  const g=e.target.closest('.qp,.go,.cb[data-g]');if(g&&g.dataset.g){st();S.group=g.dataset.g;render();window.scrollTo({top:0,behavior:'smooth'});return}
  const sn=e.target.closest('.sn-go');if(sn&&sn.dataset.t){st();S.tab=sn.dataset.t;render();window.scrollTo(0,0)}},true);
 // ---------- 매장 검색(대상 옆)
@@ -222,7 +223,7 @@ table.mv td.mn{text-align:left;white-space:nowrap;max-width:230px;overflow:hidde
 .cb-b i,.mb i{min-width:2px}
 .tg{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:800}.tg.ev{background:#fde8e6;color:#b42318}.tg.ss{background:#e8f0ff;color:#2f5fd0}.tg.sa{background:#fff3dc;color:#a15c00}.tg.na{background:#eef1f6;color:#66708a}
 @media(max-width:1000px){.b-5,.b-6,.b-7{grid-column:span 12}}
-@media(max-width:700px){table.mvt td:nth-child(2),table.mvt th:nth-child(2){display:none}table.mv td.mn{max-width:150px}.bento{grid-template-columns:1fr 1fr;gap:8px}.bento>*{grid-column:span 2}.bento>.kt.b-2{grid-column:span 1}.r-2{grid-row:auto}.bento .kt.hero .kt-v{font-size:28px}}
+@media(max-width:700px){table.mvt td:nth-child(2),table.mvt th:nth-child(2){display:none}table.mv td.mn{max-width:none;white-space:normal;overflow:visible;line-height:1.35;min-width:104px}table.mv td.mn small.bg{display:block;background:transparent;padding:0;font-weight:500}table.mv th,table.mv td{padding-left:5px;padding-right:5px}.bento{grid-template-columns:1fr 1fr;gap:8px}.bento>*{grid-column:span 2}.bento>.kt.b-2{grid-column:span 1}.r-2{grid-row:auto}.bento .kt.hero .kt-v{font-size:28px}}
 .cp-top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:2px 2px 12px;flex-wrap:wrap}.cp-k{font-size:12px;font-weight:800;color:#2f5fd0;letter-spacing:.02em}.cp-t{font-size:22px;font-weight:800;letter-spacing:-.03em;color:#0c1d3e}
 .seg{display:inline-flex;background:#eef1f6;border-radius:10px;padding:3px;gap:2px}.sg{border:0;background:transparent;padding:5px 11px;border-radius:8px;font:600 12px inherit;font-family:inherit;color:#56607a;cursor:pointer}.sg.on{background:#fff;color:#0c1d3e;box-shadow:0 1px 3px rgba(16,24,40,.12)}
 .hl{background:linear-gradient(135deg,#0f2552,#1d3f8f);color:#e8eefc;border-radius:18px;padding:16px 18px;margin-bottom:14px;box-shadow:0 12px 30px rgba(20,45,110,.25);display:grid;gap:10px}

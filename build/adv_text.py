@@ -51,6 +51,8 @@ def main(src, out):
                  patv=sd(k.get('py_tot'), k.get('py_cnt')), disc=(1 - k['cy_tot'] / k['cy_norm']) if k.get('cy_norm') else None,
                  pdisc=(1 - k['py_tot'] / k['py_norm']) if k.get('py_norm') and k.get('py_tot') is not None else None,
                  ip=sd(i['cy']['tot'], i['cy']['h']), pip=sd(i['py'].get('tot'), i['py'].get('h')))
+        # 비율 지표의 전년비는 전년과 같은 매장끼리(신규점이 섞이면 지역 전환율 변화가 가려짐, 2026-12-24)
+        r['cvm'] = sd(yc(k, 'buy'), yc(k, 'vis')); r['atvm'] = sd(yc(k, 'tot'), yc(k, 'cnt'))
         r['ipy'] = dv(sd(im['tot'], im['h']), r['pip'])
         r['buyy'] = dv(yc(k, 'buy'), k.get('py_buy'))
         r['visy'] = dv(yc(k, 'vis'), k.get('py_vis'))
@@ -184,7 +186,7 @@ def main(src, out):
             t, sty, qy = invline(s)
             hl = M['inv'][s]['health']; ht = sum(hl.values()) or 1
             ins = [f"지역 {len(ST)}개 점 중 전년비 {rk(yv)} · 달성률 {rk(av)} · 인시생산성 {rk(iv)}",
-                   f"객단가(합계) {n0(r['atv'])}원 ({ps(dv(r['atv'], r['patv'])) if ok else '전년 비교 제외'}) · 오프라인 {n0(r['atvOff'])}원",
+                   f"객단가(합계) {n0(r['atv'])}원 ({ps(dv(r['atvm'], r['patv'])) if ok else '전년 비교 제외'}) · 오프라인 {n0(r['atvOff'])}원",
                    f"{m} 말 재고 {n0(t[0])}개" + (f" (전년 {ps(sty)})" if ok and sty is not None else '') +
                    f" · 재고주수 {t[4] if t[4] is not None else '-'}주 · 과다 스타일 비중 {pc(hl.get('과다', 0) / ht, 0)}"]
             # 확인된 사실 / 점검 가설
@@ -267,7 +269,7 @@ def main(src, out):
         ex_txt = ', '.join(f'{s}({w})' for s, w in exs)
         ch = [f"실적합계 {eok(r['tot'])} 전년비 {ps(r['yoy'])}{' (비교 가능 매장 기준)' if exs else ''}, 목표 달성률 {pc(r['ach'])}"
               + (f" — 가장 강한 주 {b[0]}({b[1]}) {ps(b[4])}" if b else ''),
-              f"구매전환율 {pc(r['cv'])}({pp(r['cv'] - r['pcv']) if r['pcv'] is not None else '-'}) · 객단가(합계) {n0(r['atv'])}원({ps(dv(r['atv'], r['patv']))})",
+              f"구매전환율 {pc(r['cv'])}({pp(r['cvm'] - r['pcv']) if r['pcv'] is not None else '-'}) · 객단가(합계) {n0(r['atv'])}원({ps(dv(r['atvm'], r['patv']))})",
               f"할인율 {pc(r['disc'])}({pp(r['disc'] - r['pdisc']) if r['pdisc'] is not None else '-'}) · 인시생산성 {n0(r['ip'])}원/h({ps(r['ipy'])})",
               f"{m} 말 재고 {n0(t[0])}개(전년 {ps(sty)}) vs {m} 판매수량 {ps(qy)}"]
         if exs: ch.append(f"전년비 제외 매장: {ex_txt} — 실적 {eok(exs_t)}은 합계에 포함")
@@ -288,7 +290,7 @@ def main(src, out):
             if c['grade'] == '긴급' and c['stores'] and all(x in dict(down) for x in c['stores']):
                 s3 += f" {c['name']} 입점 {len(c['stores'])}개점은 상권 자체의 집객 약화와 함께 움직이고 있어 매장 노력만으로 회복이 어렵습니다."
         ai.append(s3)
-        ai.append(f"할인율은 전년보다 {pp(r['disc'] - r['pdisc']) if r['pdisc'] is not None else '-'} 변했고 객단가(합계)는 {ps(dv(r['atv'], r['patv']))} 변했습니다. "
+        ai.append(f"할인율은 전년보다 {pp(r['disc'] - r['pdisc']) if r['pdisc'] is not None else '-'} 변했고 객단가(합계)는 {ps(dv(r['atvm'], r['patv']))} 변했습니다. "
                   f"재고는 전년보다 {ps(sty)}, 재고주수 {t[4]}주이며 재고주수 52주를 넘는 과다 스타일이 재고의 {pc(hl.get('과다', 0) / ht, 0)}입니다.")
         a100 = sum(1 for s in ST if SM[s]['ach'] is not None and SM[s]['ach'] >= 1); a90 = sum(1 for s in ST if SM[s]['ach'] is not None and SM[s]['ach'] < 0.9)
         avg = lambda T: (lambda L: sum(L) / len(L) if L else None)([SM[s]['ach'] for s in ST if typ[s] == T and SM[s]['ach'] is not None])

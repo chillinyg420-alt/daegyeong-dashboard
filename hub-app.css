@@ -2204,3 +2204,46 @@ html.dk .nnew{background:#c8352f;color:#fff}html.dk .meb,html.dk .sg .meb{backgr
 #page .vsec{margin-top:14px}
 #page .c-ok{color:#0f6a36}html.dk #page .c-ok{color:#7ee2a8}
 @media(min-width:1001px){#page.hm .hcols{align-items:stretch}#page.hm .hcol>.card:last-child{flex:1}}
+
+/* 로그인: 비밀번호 보기 버튼 · 로그인 유지 안내 (2026-12-24) */
+.pwf{display:block;position:relative;margin-top:5px}.pwf input{margin-top:0;padding-right:76px;font-size:16px}
+.pwf input::-ms-reveal{display:none}
+.pwv{position:absolute;right:2px;top:0;bottom:0;min-width:64px;min-height:44px;border:0;background:none;color:var(--acc);font-size:13px;font-weight:700;cursor:pointer;border-radius:10px}
+#ls2 .chk{align-items:flex-start;font-size:14px;color:var(--tx);min-height:44px}#ls2 .chk small{display:block;font-size:12.5px;color:var(--sub);margin-top:2px}
+/* 매장 홈 「이번 주 근무 미입력」 줄: 다크 모드 글자색 (2026-12-24) */
+html.dk .shtop>b,html.dk .shtop>.svi{color:#f3c969}
+/* 홈 「오늘 근무현황」 매장 이름 앞 채널 표시: 근무현황 표와 같은 모양 (2026-12-24) */
+.hcp .chn,.hcn .chn{display:inline-block;font-style:normal;font-size:12px;font-weight:800;color:#fff;background:#64748b;border-radius:4px;padding:0 4px;line-height:16px}
+.hcn .chn{margin-right:4px}
+/* 매장 휴대폰 일정·취합: 안 낸 것부터 묶어 보기 (2026-12-24) */
+.sgh2{font-size:15px!important;margin:18px 2px 8px!important;color:var(--ink)}.sgh2:first-of-type{margin-top:6px!important}
+.sgdone>summary{min-height:44px;cursor:pointer}
+.sgnone{display:flex;align-items:center;gap:6px;margin:6px 2px 12px;font-size:14px;font-weight:700;color:#15803d}.sgnone .svi{width:18px;height:18px}
+html.dk .sgnone{color:#6fd39a}
+@media(max-width:700px){.sxw button{word-break:keep-all}}
+/* 매장 휴대폰 근무 입력: 지난 날 접기 · 도장에 가리던 칸 이름 (2026-12-24) */
+.etb.pshut .erow.past{display:none}
+.pastb{display:flex;width:100%;min-height:48px;align-items:center;justify-content:space-between;gap:8px;border:0;background:#f3f5f9;color:var(--tx);font:inherit;font-size:14px;font-weight:700;padding:8px 12px;cursor:pointer;text-align:left}
+.pastb>span{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}.pastb .svi{width:16px;height:16px;color:#15803d}.pastb small{font-size:12.5px;font-weight:500;color:var(--sub)}.pastb>b{flex:none;font-size:13px;color:var(--acc)}
+html.dk .pastb{background:#28221d}html.dk .pastb .svi{color:#6fd39a}
+@media(max-width:700px){#page .erow .e-st,#page .erow .e-nt,#page .erow .e-n{padding-top:20px}}
+/* 휴대폰 도장판: 자주 쓰는 것만 먼저 (2026-12-24) */
+.palm{display:block}.ptop{display:flex;gap:6px;padding:2px}.ptop button{flex:1 1 0;min-width:0;min-height:44px;padding:6px 4px;font-size:14px;white-space:nowrap}.ptop .pmoreb{flex:1.7 1 0}
+.pmoreb{border:1px solid var(--line);border-radius:9px;background:#f3f5f9;color:var(--tx);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}.pmoreb.pst{border:0}
+.palm .pgs{margin-top:10px}.palm .pgs .pst{min-height:40px}
+html.dk .pmoreb:not(.pst){background:#28221d}
+/* 「되돌리기」 알림 (2026-12-24) */
+.tundo{display:flex;align-items:center;gap:10px;padding:4px 6px 4px 18px;width:max-content}
+.tundo button{border:0;background:none;color:#9cc0ff;font:inherit;font-weight:800;min-height:44px;min-width:76px;padding:0 12px;border-radius:9px;cursor:pointer;white-space:nowrap}.tundo button:hover{background:rgba(255,255,255,.1)}
+
+/* 중복·안내 줄이기 (2026-12-24): 0건은 회색, 봐야 할 숫자만 빨강 · 카드 안 카드 없앰 · 긴 안내는 접음 */
+#page.hm .kstrip .z0 .ki{background:#eef1f6;color:#7d8799}#page.hm .kstrip .z0 .kv{color:#7d8799;font-weight:600}
+#page.hm .kstrip .key .kv{color:#c0281c}#page.hm .kstrip .key .kt{color:var(--ink);font-weight:700}
+html.dk #page.hm .kstrip .z0 .ki{background:#2a241e;color:#9c8f82}html.dk #page.hm .kstrip .z0 .kv{color:#9c8f82}html.dk #page.hm .kstrip .key .kv{color:#ff9d94}
+#page .tst,#page.hm .tst{border:0;border-radius:0;box-shadow:none;background:none;padding:4px 0}
+.cmS{display:none}
+.tipd{margin:0 0 12px}.tipd>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px;font-size:14px;font-weight:600;color:var(--sub)}.tipd>summary::-webkit-details-marker{display:none}.tipd>summary .svi{width:18px;height:18px}.tipd .rghint{margin:0 0 4px}
+@media(max-width:700px){#noUrg{flex-wrap:nowrap;align-items:center;padding:10px 13px}#noUrg .cmL{display:none}#noUrg .cmS{display:inline;margin-left:auto;white-space:nowrap}
+ #page .tst+.tst,#page.hm .tst+.tst{border-top:1px solid var(--line);padding-top:12px}}
+.pmc.ptop{display:block}
+.pmc h2 .mut{flex:1 1 0;min-width:0}.pmc h2 .btn{flex:none}

@@ -134,7 +134,7 @@ const mlab=ms=>ms.length?(ms.length===1?ms[0]+'월':`${ms[0]}~${ms[ms.length-1]}
 
 // 선 그래프(전년비 %)
 function lineChart(labels,series,o={}){
- const W=760,H=o.h||240,L=44,R=14,T=14,B=28,iw=W-L-R,ih=H-T-B;
+ const N=NAR(),W=N?350:760,H=N?200:o.h||240,L=N?38:44,R=N?10:14,T=14,B=28,iw=W-L-R,ih=H-T-B;
  const vals=series.flatMap(s=>s.vals.filter(num));if(!vals.length)return '<div class="note">표시할 자료가 없습니다.</div>';
  let lo=Math.min(0,...vals),hi=Math.max(0,...vals);
  const raw=(hi-lo)/4||0.05,mag=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,2.5,5,10].map(f=>f*mag).find(f=>f>=raw);
@@ -143,12 +143,12 @@ function lineChart(labels,series,o={}){
  let g='';for(let v=lo;v<=hi+1e-9;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f6"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`}
  g+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#c9d1e0"/>`;
  labels.forEach((l,i)=>{g+=`<text class="ax" x="${x(i)}" y="${H-8}" text-anchor="middle">${l}</text>`});
- (o.miss||[]).forEach(i=>{g+=`<rect x="${x(i)-14}" y="${T}" width="28" height="${ih}" fill="#fff4e5"/><text class="ax" x="${x(i)}" y="${T+12}" text-anchor="middle" fill="#b26a00">미수령</text>`});
- series.forEach(s=>{let d='',pen=false;s.vals.forEach((v,i)=>{if(num(v)){d+=(pen?'L':'M')+x(i)+' '+y(v)+' ';pen=true}else pen=false});
+ (o.miss||[]).forEach(i=>{g+=`<rect x="${x(i)-(N?11:14)}" y="${T}" width="${N?22:28}" height="${ih}" fill="#fff4e5"/><text class="ax" x="${N?Math.min(x(i),W-20):x(i)}" y="${T+12}" text-anchor="middle" fill="#b26a00">미수령</text>`});
+ series.forEach((s,si)=>{let d='',pen=false;s.vals.forEach((v,i)=>{if(num(v)){d+=(pen?'L':'M')+x(i)+' '+y(v)+' ';pen=true}else pen=false});
   g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w||2.6}" ${s.dash?'stroke-dasharray="6 5"':''} stroke-linejoin="round" stroke-linecap="round"/>`;
   s.vals.forEach((v,i)=>{if(num(v))g+=`<circle cx="${x(i)}" cy="${y(v)}" r="${s.w?3:3.6}" fill="#fff" stroke="${s.color}" stroke-width="2"><title>${s.name} ${labels[i]} ${(v*100).toFixed(1)}%</title></circle>`});
-  const li=lastIdx(s.vals);if(li>=0&&series.length<=2&&!o.noLast)g+=`<text class="bv" x="${x(li)-8}" y="${y(s.vals[li])-9}" text-anchor="end" style="fill:${s.color}">${(s.vals[li]*100).toFixed(1)}%</text>`});
- return `<div class="lcw"><svg viewBox="0 0 ${W} ${H}" class="lc">${g}</svg></div><div class="qlg">${series.map(s=>`<span><i style="background:${s.color}${s.dash?';opacity:.6':''}"></i>${s.name}</span>`).join('')}</div>`}
+  const li=lastIdx(s.vals);if(li>=0&&series.length<=2&&!o.noLast)g+=`<text class="bv" x="${x(li)-8}" y="${series.length>1&&num(series[1-si].vals[li])?(s.vals[li]>=series[1-si].vals[li]?y(s.vals[li])-9:Math.min(H-B-2,y(s.vals[li])+17)):y(s.vals[li])-9}" text-anchor="end" style="fill:${s.color}">${(s.vals[li]*100).toFixed(1)}%</text>`});
+ return `<div class="lcw"><svg viewBox="0 0 ${W} ${H}" class="lc${N?' nar':''}">${g}</svg></div><div class="qlg">${series.map(s=>`<span><i style="background:${s.color}${s.dash?';opacity:.6':''}"></i>${s.name}</span>`).join('')}</div>`}
 const PAL=['#e0675d','#e3a400','#8e6fd8','#12a594','#7a8499'];
 
 function vPeer(){
@@ -170,7 +170,7 @@ function vPeer(){
    tile('차이 (자사−동업계)',gp(gap),`우위 ${up} · 열세 ${dn}개점`,gap==null?'':gap>=0?'up':'dn')+`</div>`;
   h+=card('월별 전년비 추이',`자사(매핑 매장 합) vs 동업계 · 주황 칸 = 동업계 미수령`,lineChart(all.map(m=>m+'월'),[{name:'자사 매장매출',color:'#2f5fd0',vals:RM.map(r=>r?r.a:null)},{name:'동업계',color:'#e0675d',vals:RM.map(r=>r?r.b:null)}],{miss}));
   h+=card('매장별 동업계 대비',`${plabel(P)} · 차이 큰 순 · 줄을 누르면 매장 상세`,
-   `<div class="tw"><table class="t pt"><thead><tr><th>매장</th><th class="pnh">비교 동업계</th><th>자사 전년비</th><th>동업계 전년비</th><th>차이</th><th>판정</th><th>동업계 규모<br><small>(자사=100)</small></th><th>비교 달</th></tr></thead><tbody>`+
+   `<div class="tw"><table class="t pt"><thead><tr><th>매장</th><th class="pnh">비교 동업계</th><th>자사<br>전년비</th><th>동업계<br>전년비</th><th>차이</th><th>판정</th><th>동업계 규모<br><small>(자사=100)</small></th><th>비교 달</th></tr></thead><tbody>`+
    rows.map(([g,r])=>`<tr class="clk" data-pg="${g}"><td><b>${g}</b></td><td class="pn">${PE[g].map(c=>c.n).join('<br>')}</td><td>${yy(r.a)}</td><td>${yy(r.b)}</td><td>${gp(r.gap)}</td><td>${sig(r.gap)}</td><td>${r.share==null?'-':Math.round(r.share*100)}</td><td>${r.mo||'-'}</td></tr>`).join('')+
    `</tbody></table></div>`+rule);
   const none=S.D.meta.stores.filter(s=>!PE[s]);
@@ -204,10 +204,10 @@ window.peerCard=function(G,P,isR){
  const PE=S.D.peer||{},ms=mos(P);
  if(isR){const rows=Object.keys(PE).map(g=>[g,storeCmp(g,ms)]).filter(x=>x[1].gap!=null).sort((a,b)=>a[1].gap-b[1].gap);if(!rows.length)return '';
   const pick=rows.slice(0,3).concat(rows.length>3?rows.slice(-2).reverse():[]);
-  return card('🏪 동업계 대비',`${plabel(P)} · 열세 3곳 · 우위 2곳`,`<div class="cbs">${pick.map(([g,r])=>`<div class="pr" data-pg="${g}"><span class="pr-n">${g}</span>${sig(r.gap)}<span>자사 ${yy(r.a)} · 동업계 ${yy(r.b)}</span><b>${gp(r.gap)}</b></div>`).join('')}</div><div class="more"><a class="sn-go" data-t="peer">→ ⑤ 동업계 탭에서 전체 보기</a></div>`)}
+  return card('🏪 동업계 대비',`${plabel(P)} · 열세 3곳 · 우위 2곳`,`<div class="cbs">${pick.map(([g,r])=>`<div class="pr" data-pg="${g}"><span class="pr-n">${g}</span>${sig(r.gap)}<span>자사 ${yy(r.a)} · 동업계 ${yy(r.b)}</span><b>${gp(r.gap)}</b></div>`).join('')}</div><div class="more"><a class="sn-go" data-t="peer">동업계 전체 보기 ›</a></div>`)}
  const L=PE[G];if(!L)return '';const r=storeCmp(G,ms);
  return card('🏪 동업계 대비',`${plabel(P)} · ${mlab(r.used)} · 자사=매장매출`,
-  `<div class="kts two-c" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${tile('자사 전년비',yy(r.a),'')}${tile('동업계 전년비',yy(r.b),L.map(c=>c.n).join(' · '))}${tile('차이',gp(r.gap),sig(r.gap),r.gap==null?'':r.gap>=0?'up':'dn')}${tile('동업계 규모',r.share==null?'-':Math.round(r.share*100),'자사=100')}</div><div class="more"><a data-pg="${G}">→ ⑤ 동업계 탭에서 월별 비교 보기</a></div>`)};
+  `<div class="kts two-c" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${tile('자사 전년비',yy(r.a),'')}${tile('동업계 전년비',yy(r.b),L.map(c=>c.n).join(' · '))}${tile('차이',gp(r.gap),sig(r.gap),r.gap==null?'':r.gap>=0?'up':'dn')}${tile('동업계 규모',r.share==null?'-':Math.round(r.share*100),'자사=100')}</div><div class="more"><a data-pg="${G}">동업계 월별 비교 보기 ›</a></div>`)};
 
 // ── 스타일 (허브 시안 기준)
 const css=`
@@ -253,7 +253,7 @@ html,body{background:var(--bg);font-family:'Pretendard Variable',Pretendard,'Mal
 .kt.up .kt-v{color:#1f56c9}.kt.dn .kt-v{color:#d4342b}
 .pchip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #e3e8f1;border-radius:999px;padding:6px 12px;font-size:12px;color:#56607a}.pchip .svi{width:15px;height:15px}
 .sgl{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800}.sgl.up{background:#e8f0ff;color:#1f56c9}.sgl.dn{background:#fde8e6;color:#b42318}.sgl.eq{background:#eef1f6;color:#56607a}.sgl.na{background:#f5f5f5;color:#9aa3b5}
-table.pt td.pn{text-align:left;font-size:12px;color:#56607a;line-height:1.45}table.pt th{background:#0f2552}table.pt td.ms{text-align:center;color:#b26a00;background:#fff8ec;font-size:12px}table.pt tr.sel td{background:#f3f7ff}
+table.pt td.pn{text-align:left;font-size:12px;color:#56607a;line-height:1.45}table.pt td.ms{text-align:center;color:#b26a00;background:#fff8ec;font-size:12px}table.pt tr.sel td{background:#f3f7ff}
 .pcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:14px}.kt.pc .kt-t{display:flex;align-items:center;gap:7px}.kt.pc .kt-t i{width:10px;height:10px;border-radius:3px;display:inline-block}.kt.pc .kt-v small{font-size:14px;color:#8a93a8;margin-left:2px}
 .pwarn{margin-top:6px;font-size:12px;color:#a15c00;background:#fff3dc;border-radius:8px;padding:4px 8px}
 svg.lc{width:100%;height:auto;display:block}
@@ -273,9 +273,9 @@ svg.lc{width:100%;height:auto;display:block}
  .hc{padding:12px 12px 90px}.ph h1{font-size:20px}.hc .ctrl{top:55px;border-radius:14px;padding:6px 10px}
  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:#fff;border-top:1px solid #e6eaf2;padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;box-shadow:0 -4px 16px rgba(16,24,40,.08)}
  .mb-i{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;color:#8a93a8;padding:4px 0;border-radius:10px;cursor:pointer;text-decoration:none}.mb-i .svi{width:21px;height:21px}.mb-i.on{color:#0f2552}.mb-i.on .svi{color:#2f5fd0}
- .lcw{overflow-x:auto}.lcw svg.lc{min-width:620px}table.pt td.pn,table.pt th.pnh{display:none}table.pt td,table.pt th{padding:6px 6px}
+ svg.nar .ax{font-size:11px}svg.nar .bv{font-size:12px}table.pt td.pn,table.pt th.pnh{display:none}table.pt td,table.pt th{padding:6px 6px}
  .pr{grid-template-columns:1fr auto 70px}.pr>span:nth-child(3){display:none}
 }`;
 document.head.insertAdjacentHTML('beforeend','<style>'+css+'</style>');
-window.HUBUI={card,tile,lineChart,ico,yy,gp,IC,SHORT};   // weekly.js에서 같은 모양으로 쓰기 위해
+window.HUBUI={hubChrome,card,tile,lineChart,ico,yy,gp,IC,SHORT};   // weekly.js에서 같은 모양으로 쓰기 위해
 })();

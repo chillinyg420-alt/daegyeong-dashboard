@@ -55,15 +55,15 @@ function homeCard(G){const A=AR();if(!A)return '';
   return `<div class="panel acard ag${gi(c)}"><h3>🧭 우리 상권 ${badge(c)} <span class="acn">${esc(c.name)}</span> <span class="note" style="margin:0">${esc(A.asof)} 기준${c.unv?' · 최신 기사 일부 미확인':''}</span></h3>
   <div class="ahd">${esc(c.head)}</div><ul class="blist">${(c.now||[]).slice(0,2).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
   <div class="acp"><b>경쟁사 현황</b> ${esc(c.comp||'미확인')}</div>
-  <div class="alk"><span class="sn-go" data-t="why">② 원인에서 매출과 함께 보기 →</span>${n?`<span class="sn-go" data-t="todo">⑤ 상권 할 일 ${n}건 →</span>`:''}</div></div>`}
+  ${S.tab==='area'?'':`<div class="alk"><span class="sn-go" data-t="area">상권 사건·할 일 ${n?n+'건 ':''}보기 ›</span></div>`}</div>`}
  const L=[...A.clusters].sort((a,b)=>gi(a)-gi(b));const cnt=A.grades.map(g=>A.clusters.filter(c=>c.grade===g).length);
  return `<div class="panel"><h3>🧭 상권 등급 한눈에 <span class="note" style="margin:0">${A.grades.map((g,i)=>`${esc(g)} ${cnt[i]}`).join(' · ')} · ${esc(A.asof)} 기준</span></h3><div class="abd">`+
   L.map(c=>`<div class="abx ag${gi(c)}"><div>${badge(c)} <b>${esc(c.name)}</b></div><div class="ahs">${esc(c.head)}</div><div class="ass">${c.stores.map(s=>`<span class="ast" data-g="${esc(s)}">${esc(SN(s))}</span>`).join('')}</div></div>`).join('')+
-  `</div><div class="note">매장 이름을 누르면 그 매장 현황판 · 매출과 엮어 보기는 <span class="sn-go" data-t="why" style="cursor:pointer;color:var(--blue);font-weight:700">② 원인</span></div></div>`}
+  `</div><div class="note">매장 이름을 누르면 그 매장 현황판</div></div>`}
 
 // ---------- ⑤ 할 일: 상권 출처 할 일
 function todoItems(G,start){const c=clOf(G);if(!c||!(c.act||[]).length)return '';
- return c.act.map((x,i)=>`<div class="todo"><div class="n">${start+i+1}</div><div><div>${chip('상권','mid')} <b>${esc(x)}</b></div><div class="w">근거: ${badge(c)} ${esc(c.name)} — ${esc(c.head)} (상권 ${esc(AR().asof)})</div></div></div>`).join('')}
+ return c.act.map((x,i)=>`<div class="todo"><div class="n">${start+i+1}</div><div><div>${chip('상권','mid')} <b>${esc(x)}</b></div>${i?'':`<div class="w">근거: ${badge(c)} ${esc(c.head)} (상권 ${esc(md(AR().asof.slice(5)))} 기준)</div>`}</div></div>`).join('')}
 function todoAll(){const A=AR();if(!A)return '';
  return `<div class="panel"><h3>🧭 상권 할 일 · 상권별 <span class="note">(${esc(A.asof)} 기준 · 등급 높은 순)</span></h3>`+
   [...A.clusters].sort((a,b)=>gi(a)-gi(b)).filter(c=>(c.act||[]).length).map(c=>`<div class="ato"><div>${badge(c)} <b>${esc(c.name)}</b> <span class="note" style="margin:0">${c.stores.map(s=>esc(SN(s))).join(' · ')}</span></div><ul class="blist">${c.act.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')+'</div>'}
