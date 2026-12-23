@@ -20,10 +20,10 @@ button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit
 .link{border:0;background:none;color:var(--acc);font-weight:700;cursor:pointer;padding:0;font-size:13px}
 
 /* 로그인 */
-.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(1200px 600px at 10% -10%,#2a52b8 0,transparent 60%),linear-gradient(160deg,#132c63,#0b1c45)}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f2552}
 .lcard{width:100%;max-width:420px;background:#fff;border-radius:22px;padding:30px 28px;box-shadow:0 30px 60px rgba(5,15,45,.35)}
 .lbrand{display:flex;align-items:center;gap:10px;font-weight:900;color:var(--hub);font-size:13px;letter-spacing:.05em}
-.gem{display:inline-block;width:16px;height:16px;border-radius:5px;background:linear-gradient(135deg,#9cc0ff,#4f86ff);transform:rotate(45deg);box-shadow:0 0 12px rgba(120,170,255,.6);flex:0 0 auto}
+.gem{display:inline-block;width:16px;height:16px;border-radius:5px;background:linear-gradient(135deg,#9cc0ff,#4f86ff);transform:rotate(45deg);flex:0 0 auto}
 .lcard h1{font-size:24px;margin:14px 0 4px;color:var(--ink);letter-spacing:-.03em}
 .steps{display:flex;gap:6px;list-style:none;padding:0;margin:14px 0 18px}
 .steps li{flex:1;font-size:12px;font-weight:700;color:var(--mut);border-top:3px solid #e3e8f1;padding-top:6px}
@@ -1811,7 +1811,7 @@ html.dk .vtwarn{background:#3a2c12;color:#f3d9a4}
 .ezk{background:var(--card);border:1px solid #d3dae6;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:9px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.06);min-width:0}
 .ezh{display:flex;align-items:flex-start;gap:10px}
 .ezn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--hub);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;margin-top:1px}
-.ezt{flex:1;min-width:0}.ezt h3{margin:0;font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.02em;word-break:keep-all}.ezt small{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
+.ezt{flex:1;min-width:0}.ezt h2{margin:0;font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.02em;word-break:keep-all}.ezt small{display:block;font-size:12.5px;color:var(--sub);margin-top:1px}
 .ezch{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:52%}
 .ezl{font-size:12.5px;font-weight:800;color:var(--sub)}
 .ezf{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;counter-reset:ez}
@@ -1940,12 +1940,12 @@ html.dk .ms.k-W{background:#28221d;color:#a39484}
  .hb-alert>.btn{margin-left:auto}
  .hb-alert>.ncount{flex:0 0 auto}
  .card.fold>h2{cursor:pointer;user-select:none}
- .card.fold>h2::after{content:'▾';margin-left:6px;color:var(--mut);font-size:13px;transition:transform .2s}
- .card.fold:not(.shut)>h2::after{transform:rotate(180deg)}
+ .foldb{border:0;background:none;padding:8px;margin:-8px -8px -8px 0;cursor:pointer;line-height:1}.foldb::after{display:inline-block;content:'▾';margin-left:6px;color:var(--mut);font-size:13px;transition:transform .2s}
+ .card.fold:not(.shut) .foldb::after{transform:rotate(180deg)}
  .card.fold.shut>:not(h2){display:none}
  .card.fold.shut>h2{margin-bottom:0;padding-bottom:0;border-bottom:0;white-space:nowrap}
  .card.fold.shut>h2 .mut,.card.fold.shut>h2 .link{display:none}
- .card.fold.shut>h2::after{margin-left:auto}
+ .card.fold.shut .foldb{margin-left:auto}
 }
 /* ===== 2026-12-21 지난 공지(기한 지난 공지) ===== */
 .npast{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
@@ -2144,3 +2144,63 @@ html.dk .fnm .svi.ft-bd-form{background:#2a2140;color:#c4a8ff}html.dk .fnm .svi.
 #page.hm .hqc .todo li>.tag:not(.r):not(.y):not(.gn):not(.s):not(.ok){background:var(--bg);color:var(--sub);font-weight:600}
 #page.hm .todo li>.tag.rg{background:#dfe5f2;color:#2c3f70}html.dk #page.hm .todo li>.tag.rg{background:#2b3350;color:#b9c8f2}
 @media(max-width:640px){#page .msnote>.svi{display:none}}
+
+/* ===== 2026-12-23 UI/UX 점검 도구(Impeccable·Vercel 가이드라인·axe·Modern Web Guidance) 결과 반영 ===== */
+/* 1) 키보드로 옮길 때 어디에 있는지 항상 보임 (마우스로 누를 때는 안 보임) */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid #2459d6;outline-offset:2px}
+html.dk :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline-color:#a9c2ff}
+.sb :focus-visible,.toast :focus-visible{outline-color:#fff}
+.tb-search:focus-within{box-shadow:0 0 0 2px #2459d6}html.dk .tb-search:focus-within{box-shadow:0 0 0 2px #a9c2ff}
+.phint:focus-visible{outline:2px solid #2459d6}.fxed:focus-visible{outline:0}
+/* 2) 누르면 바로 반응 · 두 번 눌러 확대되는 지연 없음 */
+button,a,summary,label,[role=button],[data-item],[data-rgfocus]{touch-action:manipulation;-webkit-tap-highlight-color:rgba(36,89,214,.12)}
+@media(prefers-reduced-motion:no-preference){:where(.btn,.qa,.tool,.kpi,.sb-i,.mb-i,.stb,.pst,.myc,.seg2 button,.sxw button){transition:background-color .12s ease-out,border-color .12s ease-out,scale .12s ease-out}
+ :where(.btn,.qa,.tool,.stb,.pst,.myc):active{scale:.97}}
+#page .todo li:hover,#page .frow:hover,#page .pml li:hover{background:rgba(47,95,208,.045)}
+/* 3) 창: 뒤 화면이 같이 밀리지 않게 · 짧게 떠오름 · 휴대폰은 아래에서 올라오는 창 */
+dialog:modal,.db{overscroll-behavior:contain}
+dialog::backdrop{overflow:hidden;overscroll-behavior:contain}
+dialog#dlg[open]{opacity:1}
+dialog#dlg,dialog#dlg::backdrop{transition-property:opacity,translate,display,overlay;transition-duration:.18s;transition-timing-function:ease-out;transition-behavior:allow-discrete}
+dialog#dlg:not([open]){opacity:0}
+@starting-style{dialog#dlg[open]{opacity:0}dialog#dlg[open]::backdrop{opacity:0}}
+@media(prefers-reduced-motion:no-preference){dialog#dlg:not([open]){translate:0 10px}@starting-style{dialog#dlg[open]{translate:0 14px}}}
+@media(prefers-reduced-motion:reduce){dialog#dlg,dialog#dlg::backdrop{transition-duration:.08s}}
+@media(max-width:700px){
+ dialog#dlg:not(.vbig):not(.dwide){height:fit-content;max-height:92dvh;margin:auto 0 0;border-radius:18px 18px 0 0}
+ dialog#dlg:not(.vbig):not(.dwide) .dlg{height:auto;max-height:92dvh}
+ dialog#dlg .df{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+/* 4) 불러오는 동안 자리 잡기 (내용이 뜨며 화면이 덜컥거리지 않게) */
+.skl{display:flex;flex-direction:column;gap:12px;padding:6px 0;width:100%}.skl i{display:block;height:18px;border-radius:6px;background:#e9edf4}.skl i:nth-child(3n+1){width:62%}.skl i:nth-child(3n+2){width:88%}.skl i:nth-child(3n){width:74%}
+html.dk .skl i{background:#2c2620}
+/* 5) 글자: 제목 줄바꿈 고르게 · 숫자 폭 같게 */
+h1,h2,h3,.empty,.hint{text-wrap:pretty}#page h1,#dlgT{text-wrap:balance}
+.rn,.tr,.kc b,.kpc b,.tsn b,.tsp b,.dd,.prd,.edt b{font-variant-numeric:tabular-nums}
+/* 6) ⓘ 설명 */
+.phint{border:0;background:none;padding:6px;margin:-6px -6px -6px 0;cursor:pointer}
+.phtip{margin:-6px 2px 12px;padding:9px 13px;border-radius:10px;background:var(--blubg);color:var(--tx);font-size:14px;line-height:1.5}
+/* 7) 홈: 두 줄이 따로 채워짐, 좁은 화면은 할 일 → 공지 → 프로모션 순서 */
+@media(max-width:1000px){#page.hm .hcols{display:flex;flex-direction:column;align-items:stretch}#page.hm .hcols>.hcol{display:contents}#page.hm .hcols #noticeCard{order:5}#page.hm .hcols .pmc{order:6}}
+.pmv{border:0;background:none;padding:4px 0;cursor:pointer;font-family:inherit}
+/* 8) 근무 숫자 칸: 둥근 칸 옆의 두꺼운 색 줄 대신 옅은 바탕색 */
+#page .kpc,#page .kpc.b,#page .kpc.g,#page .kpc.r,#page .kpc.y,#page .kpc.n{border-left:1px solid var(--line)}
+#page .kpc.b{background:#eef4ff}#page .kpc.g{background:#f3f5f9}#page .kpc.r{background:#fff0ef}#page .kpc.y{background:#fff8e6}
+html.dk #page .kpc.b{background:#1a2540}html.dk #page .kpc.g{background:#26211c}html.dk #page .kpc.r{background:#351a18}html.dk #page .kpc.y{background:#322810}
+.nband{border-left-width:1px}
+/* 9) 흐리던 글자 진하게 (대비 4.5 이상) */
+:root{--grn:#12703a;--mut:#5f6a80}html.dk{--grn:#6fd49a;--mut:#a99a8b}
+.k-A{--k:#8a5209}.k-E{--k:#2f7d5b;--kt:#fff}.sg.dense.s7 .ms,.sg.dense.s14 .ms{opacity:1}
+#page .tag.ok{color:#0f6a36}html.dk #page .tag.ok{color:#7ee2a8}
+#page .chp i{opacity:1}#page .seg2 button em,#page .seg2 button i{opacity:1;color:inherit}
+.sg tfoot tr.low td.on{color:#b3201c}html.dk .sg tfoot tr.low td.on{color:#ff9d94}
+html.dk .nnew{background:#c8352f;color:#fff}html.dk .meb,html.dk .sg .meb{background:#2f58c2;color:#fff}.slg{color:#56607a}html.dk .slg{color:#c2b4a6}html.dk .wd.on em{color:#fff}
+/* 10) 누르는 곳 24px 이상 */
+.sg .shn[data-edit],.sg button[data-edit]{min-height:24px}.qrb{min-width:40px;min-height:30px}
+/* 11) 검색 결과 화살표 선택 */
+#sres a.on{background:var(--blubg)}
+@media(max-width:700px){.toast{bottom:calc(78px + env(safe-area-inset-bottom))}}
+.c-ok{color:#0f6a36}html.dk .c-ok{color:#7ee2a8}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#page .vsec{margin-top:14px}
+#page .c-ok{color:#0f6a36}html.dk #page .c-ok{color:#7ee2a8}
+@media(min-width:1001px){#page.hm .hcols{align-items:stretch}#page.hm .hcol>.card:last-child{flex:1}}

@@ -296,8 +296,8 @@
   function show(id) { ['#v-login', '#v-app', '#loading'].forEach(function (s) { $(s).hidden = s !== id; }); }
   function isAdmin() { return st.home && st.home.role === 'admin'; }
   function toast(msg) {
-    var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, 2600);
+    var t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, Math.max(2600, Math.min(6000, String(msg).length * 90)));   // 긴 안내는 읽을 시간만큼 더 보임
   }
 
   /* 서버 요청 (2026-12-23): 읽기는 25초, 저장·파일은 2분까지만 기다림. 읽기가 안 되면 아래쪽에 「다시 시도」 줄을 보여 줌 */
@@ -322,6 +322,12 @@
         return res;
       });
   }
+  document.addEventListener('click', function (e) {   // ⓘ 를 누르면 설명이 바로 아래에 펼쳐짐 (휴대폰은 마우스를 올릴 수 없어서)
+    var b = e.target.closest && e.target.closest('.phint[data-tip]'); if (!b) return;
+    var ph = b.closest('.ph'), old = ph && ph.nextElementSibling;
+    if (old && old.classList.contains('phtip')) { old.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+    var d = document.createElement('p'); d.className = 'phtip'; d.textContent = b.dataset.tip; if (ph) ph.after(d); b.setAttribute('aria-expanded', 'true');
+  });
   function retryBar(msg) {
     var b = $('#retry'); if (!msg) { if (b) b.remove(); return; }
     if ($('#v-app').hidden) return;
@@ -340,6 +346,8 @@
       if (!same) cb(r, false);
     });
   }
+
+  function skel(n) { var h = ''; for (var i = 0; i < (n || 4); i++) h += '<i></i>'; return '<div class="skl" role="status" aria-label="불러오는 중">' + h + '</div>'; }
 
   /* 날짜 */
   function dt(ymd) { var p = String(ymd || '').split('-'); return p.length === 3 ? new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])) : null; }
@@ -627,7 +635,7 @@
   function ctag(it) { return '<span class="tag ' + TYPE[it.type][1] + '">' + TYPE[it.type][0] + '</span>'; }   // 머리글 앞 분류 태그 (종류마다 색 고정 · 급함은 D-day 글자로만)
   /* 챙길 것: 마감 D-2 이내이거나 지났는데 아직 다 안 낸 취합 (지역장: 미제출 매장 남음 / 매장: 내가 안 냄) */
   function careOf(it) { return !it.closed && isColl(it) && !isOpen(it) && (isAdmin() ? missing(it) > 0 : !myDone(it)) && it.dday !== null && it.dday <= 2 && phase(it) !== 'soon'; }
-  function phs(t) { return t ? '<span class="phint" tabindex="0" title="' + esc(t) + '" aria-label="' + esc(t) + '">' + ico('info') + '</span>' : ''; }   // 제목 옆 ⓘ — 설명은 마우스를 올리면
+  function phs(t) { return t ? '<button type="button" class="phint" data-tip="' + esc(t) + '" title="' + esc(t) + '" aria-label="이 화면 설명">' + ico('info') + '</button>' : ''; }   // 제목 옆 ⓘ — 설명은 마우스를 올리면
   function ddTxt(it) { var t = tagOf(it); return '<b class="dd ' + t[0] + '">' + esc(t[1]) + '</b>'; }      // D-day
   function ddChip(it) { var t = tagOf(it); return '<span class="chp c-' + t[0] + '">' + (t[0] === 'ok' ? '' : ico('cal')) + esc(t[1]) + '</span>'; }   // 카드용 날짜 칩 (색은 칩에만) 글자
   function period(it) {
@@ -766,10 +774,19 @@
 
   /* 검색 */
   $('#sq').addEventListener('focus', searchLoad);
+  document.addEventListener('keydown', function (e) {   // 「/」 를 누르면 바로 검색
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || typing() || document.querySelector('dialog[open]') || $('#v-app').hidden) return;
+    e.preventDefault(); $('#tbSearch').classList.add('open'); $('#sq').focus();
+  });
   $('#tbSearch').addEventListener('click', function () { if (!$('#tbSearch').classList.contains('open')) { $('#tbSearch').classList.add('open'); $('#sq').focus(); } });
   $('#sq').addEventListener('input', search);
   $('#sq').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { var f = $('#sres a'); if (f) f.click(); }
+    if (e.key === 'Enter') { var f = $('#sres a.on') || $('#sres a'); if (f && !e.isComposing) f.click(); }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !$('#sres').hidden) {
+      var L = $$('#sres a'); if (!L.length) return; e.preventDefault();
+      var at = L.indexOf($('#sres a.on')), n = (at + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; if (at < 0) n = e.key === 'ArrowDown' ? 0 : L.length - 1;
+      L.forEach(function (x, i) { x.classList.toggle('on', i === n); }); L[n].scrollIntoView({ block: 'nearest' });
+    }
     if (e.key === 'Escape') { $('#sq').value = ''; $('#sres').hidden = true; $('#sq').blur(); $('#tbSearch').classList.remove('open'); }
   });
   function searchLoad() {   // 처음 찾을 때 메모·보관함·가이드도 뒤에서 받아 둠
@@ -944,14 +961,13 @@
 
     /* 홈 순서(2026-12-23): 급한 알림 → 숫자 한 줄 → 할 일 → 공지·프로모션. 매장에 안 읽은 공지가 있으면 공지를 할 일보다 먼저 */
     var nFirst = !A && h.notices.some(function (n) { return n.id && !n.read; });
-    var info = nFirst ? '<div class="hinfo">' + promoCardHtml() + '</div>' : '<div class="hcols"><div class="hcol">' + noticeCard + '</div><div class="hcol">' + promoCardHtml() + '</div></div>';
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈</div><h1>' + esc(hello) + '</h1><p>' + md(h.today) + ' · 오늘 마감 ' + todayN + '건 · ' + (A ? '진행 중 취합 ' + s.live.length + '건' : '안 낸 취합 ' + s.todo.length + '건') + '</p></div>' +
       (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al +
       '<div class="grid kstrip">' + kpis + '</div>' + (nFirst ? '<div class="hinfo">' + noticeCard + '</div>' : '') +
       '<div class="hcols"><div class="hcol">' +
-      '<section class="card cx-sched"><h2>' + ico('list') + '오늘의 업무<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' +
-      '</div><div class="hcol">' + hqCardHtml() + myCardHtml() + '</div></div>' + info +
+      '<section class="card cx-sched"><h2>' + ico('list') + '오늘의 업무<button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' + (nFirst ? '' : noticeCard) +
+      '</div><div class="hcol">' + hqCardHtml() + myCardHtml() + promoCardHtml() + '</div></div>' +
       '<div class="grid">' + shiftCardHtml() + toolCardHtml('home') +
       '<section class="card c12 cx-quick"><h2>' + ico('star') + '빠른 업무 실행 <span class="mut sm" style="font-weight:600">' + (qFav ? '내 즐겨찾기' : '기본') + '</span><button class="link" id="qFav">' + ico('edit') + '즐겨찾기 고르기</button></h2>' +
       (quick.length ? '<div class="quick">' + quick.join('') + '</div>' : '<p class="empty">즐겨찾기가 비어 있습니다. 「즐겨찾기 고르기」에서 자주 쓰는 업무를 골라 주세요.</p>') + '</section>' +
@@ -974,10 +990,10 @@
       var c = x[1]; if (!c) return;
       var k = 'dg_fold_' + x[0], h2 = c.querySelector('h2');
       c.classList.add('fold'); c.classList.toggle('shut', ls(k) !== 'open');
-      h2.setAttribute('role', 'button'); h2.setAttribute('aria-expanded', c.classList.contains('shut') ? 'false' : 'true');
+      var fb = document.createElement('button'); fb.type = 'button'; fb.className = 'foldb'; fb.setAttribute('aria-label', '펼치기·접기'); fb.setAttribute('aria-expanded', c.classList.contains('shut') ? 'false' : 'true'); h2.appendChild(fb);
       h2.addEventListener('click', function (e) {
-        if (e.target.closest('button,a')) return;
-        var shut = c.classList.toggle('shut'); ls(k, shut ? null : 'open'); h2.setAttribute('aria-expanded', shut ? 'false' : 'true');
+        if (e.target.closest('button:not(.foldb),a')) return;
+        var shut = c.classList.toggle('shut'); ls(k, shut ? null : 'open'); fb.setAttribute('aria-expanded', shut ? 'false' : 'true');
       });
     });
   }
@@ -1468,9 +1484,9 @@
       var it = r.it, kind = /^스팟/.test(it.body || '') ? '스팟' : '정규';
       /* 프로모션은 마감이 아닌 행사 기간: 빨강·노랑·연두(마감 색)와 「남음」은 쓰지 않고 파랑(진행 중)·회색(시작 전)만 */
       var st0 = r.on ? (r.left === 0 ? '오늘 종료' : r.left === 1 ? '내일 종료' : md(r.e0).replace(/\(.\)$/, '') + ' 종료 · ' + r.left + '일 뒤') : (r.left === 1 ? '내일 시작' : r.left + '일 뒤 시작');
-      return '<li class="' + (r.on ? 'on' : 'soon') + '" data-pmo="' + esc(it.id) + '" role="button" tabindex="0" title="눌러서 행사 내용 보기"><span class="prk' + (kind === '스팟' ? ' s' : '') + '">' + kind + '</span><b>' + esc(it.title.replace(PROMO_RE, '')) + '</b>' +
+      return '<li class="' + (r.on ? 'on' : 'soon') + '" data-pmo="' + esc(it.id) + '" title="눌러서 행사 내용 보기"><span class="prk' + (kind === '스팟' ? ' s' : '') + '">' + kind + '</span><b>' + esc(it.title.replace(PROMO_RE, '')) + '</b>' +
         '<span class="pmd">' + md(r.s0) + ' ~ ' + md(r.e0) + '</span><span class="pms ' + (r.on ? (r.left <= 2 ? 'b end' : 'b') : 'g') + '">' + st0 + '</span>' +
-        '<span class="pma"><span class="pmv">내용 보기 ›</span></span></li>';
+        '<span class="pma"><button type="button" class="pmv" aria-label="' + esc(it.title.replace(PROMO_RE, '')) + ' 내용 보기">내용 보기 ›</button></span></li>';
     }).join('') + '</ul>' : '<p class="empty">진행 중이거나 한 달 안에 시작하는 프로모션이 없습니다.' + (A ? ' 「불러오기」로 최신 파일을 읽어 오세요.' : '') + '</p>';
     return '<section class="card pmc ptop"><h2>' + ico('tag') + '프로모션 <span class="mut sm" style="font-weight:600">진행 중 ' + nOn + '건 · 다가오는 행사 ' + nSoon + '건</span>' +
       (A ? '<button class="btn sm" data-act="promo" style="margin-left:auto">' + ico('cal') + '불러오기</button>' : '') + '</h2>' + list + '</section>';
@@ -1712,7 +1728,7 @@
   function ezChip(k) { var c = EZCH[k]; return '<span class="ezc ' + c[2] + '">' + ico(c[0]) + c[1] + '</span>'; }
   function ezCard(e, i) {
     return '<article class="ezk">' +
-      '<div class="ezh"><span class="ezn">' + (i + 1) + '</span><div class="ezt"><h3>' + esc(e.t) + '</h3>' + (e.sub ? '<small>' + esc(e.sub) + '</small>' : '') + '</div><div class="ezch">' + e.ch.map(ezChip).join('') + '</div></div>' +
+      '<div class="ezh"><span class="ezn">' + (i + 1) + '</span><div class="ezt"><h2>' + esc(e.t) + '</h2>' + (e.sub ? '<small>' + esc(e.sub) + '</small>' : '') + '</div><div class="ezch">' + e.ch.map(ezChip).join('') + '</div></div>' +
       (e.f ? '<div class="ezl">이 순서로 적어요</div><ol class="ezf">' + e.f.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '') +
       (e.op ? '<div class="ezo"><b>' + esc(e.op[0]) + '</b>' + e.op[1].map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
       (e.add ? '<p class="eza">' + ico('plus') + esc(e.add) + '</p>' : '') +
@@ -2585,7 +2601,7 @@
   var TOOL_KEYS = { home: ['as', 'eval', 'rehire', 'stock'], hr: ['eval', 'rehire'], stock: ['stock'], ops: ['as'] };
   function toolCardHtml(p) {
     return '<section class="card c12 tsc" id="toolCard"><h2>' + ico('flow') + '도구 진행 현황 <span class="mut sm" id="tsAt" style="font-weight:600"></span>' +
-      (isAdmin() ? '<button class="link" id="tsFresh">지금 다시 세기</button>' : '') + '</h2><div class="tsg" id="tsG" data-p="' + p + '"><p class="muted">불러오는 중…</p></div></section>';
+      (isAdmin() ? '<button class="link" id="tsFresh">지금 다시 세기</button>' : '') + '</h2><div class="tsg" id="tsG" data-p="' + p + '">' + skel(3) + '</div></section>';
   }
   function toolAgg(t, tot) {
     var s = {}, mi = 0, mf = 0, out = 0;
@@ -3017,7 +3033,7 @@
   function drawMy() {
     var A = isAdmin(), who = A ? '지역장님만' : '우리 매장 계정만';
     $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>할 일·메모</div><h1>할 일·메모' + phs(who + ' 보는 개인 목록입니다. 다른 매장과 ' + (A ? '매장 계정' : '지역장') + '에게는 보이지 않아요.') + '</h1></div></div>' +
-      '<div id="myBox"><p class="hint">불러오는 중…</p></div>';
+      '<div id="myBox"><div class="card">' + skel(6) + '</div></div>';
     myLoad().then(function () { if (st.page === 'my') myPaint(); });
   }
   function myPaint() {
@@ -3061,7 +3077,7 @@
     mGo.onclick = memoSave;
   }
   /* 홈 카드: 지난·오늘·내일 할 일과 빠른 추가 */
-  function myCardHtml() { return '<section class="card" id="myCard"><h2>' + ico('check') + '내 할 일 <span class="mut sm" style="font-weight:600">' + (isAdmin() ? '나만 보기' : '우리 매장만 보기') + '</span><span class="mch">' + '<button class="btn pri sm" data-mynew>' + ico('plus') + '추가</button><button class="link" data-goto="my">전체 ›</button></span></h2><p class="hint">불러오는 중…</p></section>'; }
+  function myCardHtml() { return '<section class="card" id="myCard"><h2>' + ico('check') + '내 할 일 <span class="mut sm" style="font-weight:600">' + (isAdmin() ? '나만 보기' : '우리 매장만 보기') + '</span><span class="mch">' + '<button class="btn pri sm" data-mynew>' + ico('plus') + '추가</button><button class="link" data-goto="my">전체 ›</button></span></h2>' + skel(4) + '</section>'; }
   var MY_CARD_N = 5;   // 홈 카드에 먼저 보이는 개수 (나머지는 펼치기)
   function myCardSort(a, b) {   // 가까운 날짜부터, 날짜 없는 것은 맨 뒤
     return (a.date || '9999').localeCompare(b.date || '9999') || (a.time || '99').localeCompare(b.time || '99') || (b.star ? 1 : 0) - (a.star ? 1 : 0) || a.created.localeCompare(b.created);
@@ -3084,7 +3100,7 @@
   var MS = { d: null, sec: '', q: '' };
   function masterLoad() {
     var box = $('#msBox'); if (!box) return;
-    box.innerHTML = '<p class="hint">매장 정보를 불러오는 중…</p>';
+    box.innerHTML = skel(6);
     apiC('master', 'masterGet', {}, function (r) {
       var b = $('#msBox'); if (!b) return;
       if (!r.ok) { if (r.code !== 'AUTH') b.innerHTML = '<p class="hint">' + (/action|알 수 없는|unknown/i.test(r.err || '') ? '서버를 새 버전으로 배포하면 여기서 매장 정보를 볼 수 있습니다.' : esc(r.err)) + '</p>'; return; }
@@ -3218,7 +3234,7 @@
   function vmdHead() { return '<div class="ph"><div><div class="crumb">홈<span>›</span>연출·VMD 가이드</div><h1>연출·VMD 가이드</h1><p>채널별 진열·연출 가이드를 골라 바로 봅니다</p></div></div>'; }
   function drawVmd() {
     if (st.vmd) return vmdRender();
-    $('#page').innerHTML = vmdHead() + '<section class="card"><p class="empty">가이드 목록을 불러오는 중…</p></section>';
+    $('#page').innerHTML = vmdHead() + '<section class="card">' + skel(6) + '</section>';
     api('vmd', {}).then(function (r) {
       if (st.page !== 'vmd') return;
       if (!r.ok) {
@@ -3248,7 +3264,7 @@
     var block = function (list, title) {
       var by = VMD_CATS.map(function (c) { return [c, list.filter(function (g) { return g.cat === c; })]; }).filter(function (x) { return x[1].length; });
       if (!by.length) return '';
-      return (title ? '<h3 class="vsec">' + esc(title) + '</h3>' : '') + by.map(function (x) {
+      return (title ? '<h2 class="vsec">' + esc(title) + '</h2>' : '') + by.map(function (x) {
         return '<div class="vgrp"><div class="vcat">' + esc(x[0]) + ' <i>' + x[1].length + '</i></div>' + x[1].map(row).join('') + '</div>';
       }).join('');
     };
@@ -3310,7 +3326,7 @@
   }
   function drawVault() {
     if (st.vault) return vaultRender();
-    $('#page').innerHTML = vaultHead() + '<section class="card"><p class="empty">자료를 불러오는 중…</p></section>';
+    $('#page').innerHTML = vaultHead() + '<section class="card">' + skel(6) + '</section>';
     $$('[data-vtnew]').forEach(function (b) { b.onclick = function () { vaultEdit(null); }; });
     api('vaultList').then(function (r) {
       if (st.page !== 'vault') return;
@@ -3637,7 +3653,7 @@
   /* ---------- 계정 관리 (지역장) ---------- */
   function drawAcct() {
     var head = '<div class="ph"><div><div class="crumb">홈<span>›</span>계정 관리</div><h1>계정 관리' + phs('매장 계정의 비밀번호 발급·초기화와 잠금 해제') + '</h1></div></div>';
-    $('#page').innerHTML = head + '<div class="card"><p class="empty">불러오는 중…</p></div>';
+    $('#page').innerHTML = head + '<div class="card">' + skel(7) + '</div>';
     apiC('acct', 'accounts', {}, function (r) {
       if (st.page !== 'acct') return;
       if (!r.ok) { if (r.code !== 'AUTH') $('#page').innerHTML = head + '<div class="hb-alert r">' + esc(r.err) + '</div>'; return; }
@@ -3647,7 +3663,7 @@
       var kp = [['t-b', 'key', '발급', issued, '/ ' + n + '곳'], ['t-g', 'check', '본인 비밀번호로 변경', changed, '/ ' + n + '곳'], ['t-r', 'lock', '잠김', locked, '곳'], ['t-y', 'alert', '구글계정 없음', noG, '곳']];
       $('#page').innerHTML = head + (noG ? '<div class="hb-alert y">' + ico('alert') + '<span>매장정보 MASTER에 구글계정이 비어 있는 매장 ' + noG + '곳은 로그인할 수 없습니다.</span></div>' : '') +
         '<div class="grid">' + kp.map(function (x) { return '<div class="card kpi c3" style="cursor:default"><span class="ki ' + x[0] + '">' + ico(x[1]) + '</span><div><div class="kt">' + x[2] + '</div><div class="kv">' + x[3] + '<small>' + x[4] + '</small></div></div></div>'; }).join('') +
-        '<section class="card c12"><div class="tblw" style="max-height:none"><table class="tbl"><thead><tr><th>계정</th><th>상태</th><th class="hide-m">마지막 로그인</th><th></th></tr></thead><tbody>' +
+        '<section class="card c12"><div class="tblw" style="max-height:none"><table class="tbl"><thead><tr><th>계정</th><th>상태</th><th class="hide-m">마지막 로그인</th><th><span class="vh">비밀번호 발급</span></th></tr></thead><tbody>' +
         rows.map(function (x) {
           var s = !x.google ? '<span class="stt r">구글계정 없음</span>' : !x.issued ? '<span class="stt w">미발급</span>' : x.locked ? '<span class="stt r">잠김</span>' : x.mustChange ? '<span class="stt w">초기 비번 사용 중</span>' : '<span class="stt ok">정상</span>';
           var btns = x.account === '지역장' ? '' : (x.locked ? '<button class="btn sm" data-unlock="' + esc(x.account) + '">잠금 해제</button> ' : '') + '<button class="btn sm" data-reset="' + esc(x.account) + '">' + (x.issued ? '초기화' : '발급') + '</button>';
@@ -3729,7 +3745,7 @@
       '<div class="ph"><div><div class="crumb">홈<span>›</span>근무현황</div><h1>근무현황' + phs('도장을 고르고 날짜를 눌러 적은 뒤 저장하면 바로 반영됩니다') + '</h1></div>' +
       '<div class="pha"><button class="btn" data-hol>' + ico('cal') + '공휴일·수당일</button></div></div>';
     var tabs = '';
-    $('#page').innerHTML = head + tabs + '<div id="shBody"><div class="card"><p class="empty">불러오는 중…</p></div></div>';
+    $('#page').innerHTML = head + tabs + '<div id="shBody"><div class="card">' + skel(9) + '</div></div>';
     bindShiftHead();
     if (A && S.view === 'month') return drawShiftMonth();
     var R = A ? spanRange(S) : { from: S.from, n: 7 }, from = R.from, to = addDays(from, R.n - 1);
@@ -3828,7 +3844,7 @@
       return '<th class="sdh' + dcls(dd, i) + '" title="' + esc(md(dd) + (h ? ' ' + h.name + (h.pay ? ' (수당일)' : '') : '')) + '"><b>' + (SP === 31 || MOB ? '' : (+dd.slice(5, 7)) + '월 ') + (+dd.slice(8)) + (MOB ? '' : '일') + '</b><span>' + '일월화수목금토'.charAt(dow) + '</span>' +
         (h && SP !== 31 && !MOB ? '<em>' + esc(h.name) + '</em>' : '') + (h && h.pay ? '<i class="pay">수당</i>' : '') + '</th>';
     }).join('');
-    var thead = '<tr><th class="sl"></th>' + head + '</tr>';
+    var thead = '<tr><th class="sl"><span class="vh">매장</span></th>' + head + '</tr>';
     var foot = '<tr class="ft"><th class="sl">' + (MOB ? '점장' : '점장 근무') + '</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '"><b>' + c.mgr + '</b><small>/' + nStore + '</small></td>'; }).join('') + '</tr>' +
       '<tr class="ft low"><th class="sl">' + (MOB ? '1명↓' : '1명 이하') + '</th>' + cnt.map(function (c, i) { return '<td class="' + (c.low ? 'on' : '') + dcls(days[i], i) + '">' + (c.low ? c.low + (MOB ? '' : '곳') : '–') + '</td>'; }).join('') + '</tr>' +
       '<tr class="ft tot"><th class="sl">' + (MOB ? '실 근무' : '실 근무 합계') + '</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '">' + (c.any ? c.real : '–') + '</td>'; }).join('') + '</tr>';
@@ -3921,9 +3937,9 @@
     var dd = ed.cur, o = ed.m[dd], d = ed.d, rcv = recvOf(d, ed.s, dd);
     if (ed.self) return '<div class="edh"><b>' + md(dd) + '</b></div><p class="mut sm" style="margin:0">지역장 줄은 근무 도장과 비고만 적습니다.</p>';
     var lines = (o.send.length ? o.send : [{ to: '', n: 0 }]).map(function (x, i) {
-      return '<div class="sl2"><select data-sto="' + i + '"><option value="">보낼 매장 고르기</option>' + d.allStores.filter(function (z) { return z !== ed.s; }).map(function (z) {
+      return '<div class="sl2"><select data-sto="' + i + '" aria-label="지원 보낼 매장"><option value="">보낼 매장 고르기</option>' + d.allStores.filter(function (z) { return z !== ed.s; }).map(function (z) {
         return '<option' + (x.to === z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '<option value="기타"' + (x.to === '기타' ? ' selected' : '') + '>기타(행사 등)</option></select>' +
-        '<span class="mini"><button class="stb" data-sstep="' + i + '|-1" aria-label="빼기">－</button><input data-sn2="' + i + '" inputmode="numeric" maxlength="2" value="' + (x.n || '') + '" placeholder="0"><button class="stb" data-sstep="' + i + '|1" aria-label="더하기">＋</button></span><span class="u">명</span></div>';
+        '<span class="mini"><button class="stb" data-sstep="' + i + '|-1" aria-label="빼기">－</button><input data-sn2="' + i + '" inputmode="numeric" maxlength="2" value="' + (x.n || '') + '" placeholder="0" aria-label="보낼 인원"><button class="stb" data-sstep="' + i + '|1" aria-label="더하기">＋</button></span><span class="u">명</span></div>';
     }).join('');
     return '<div class="edh"><b>' + md(dd) + '</b> 지원 인원 <span class="mut sm">표에서 다른 날짜를 누르면 그 날로 바뀝니다</span></div>' +
       '<div class="edg">' +
@@ -4158,7 +4174,7 @@
       var y = +S.ym.slice(0, 4), m = +S.ym.slice(5, 7);
       var cols = [['work', '근무'], ['off', '휴무'], ['leave', '연차'], ['sub', '대체휴무 사용'], ['holPay', '수당일 근무'], ['holSub', '공휴일 근무(대체 생김)'], ['holOff', '공휴일휴무'], ['blank', '미입력']];
       $('#shBody').innerHTML = '<section class="card c12"><div class="wnav"><button class="btn sm" data-ym="-1" aria-label="지난달">‹</button><b>' + y + '년 ' + m + '월</b><button class="btn sm" data-ym="1" aria-label="다음 달">›</button></div>' +
-        '<div class="shw"><table class="sht mt"><thead><tr><th class="shs">매장</th>' + cols.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        '<div class="shw" tabindex="0" role="region" aria-label="월 집계 표"><table class="sht mt"><thead><tr><th class="shs">매장</th>' + cols.map(function (c) { return '<th>' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
         r.rows.map(function (t) {
           return '<tr><th class="shs">' + esc(t.store) + '</th>' + cols.map(function (c) {
             var v = t[c[0]], cls = c[0] === 'blank' && v ? ' class="wv"' : c[0] === 'holPay' && v ? ' class="pv"' : '';
@@ -4206,7 +4222,7 @@
   }
 
   /* 홈 카드: 오늘 근무현황 */
-  function shiftCardHtml() { return '<section class="card c12" id="shiftCard"><h2>' + ico('people') + '오늘 근무현황<button class="link" data-goto="shift">근무현황 ›</button></h2><p class="empty">불러오는 중…</p></section>'; }
+  function shiftCardHtml() { return '<section class="card c12" id="shiftCard"><h2>' + ico('people') + '오늘 근무현황<button class="link" data-goto="shift">근무현황 ›</button></h2>' + skel(4) + '</section>'; }
   function loadShiftCard() {
     var h = st.home, w = weekRange(h.today), A = isAdmin();
     var paint = function (d) {
