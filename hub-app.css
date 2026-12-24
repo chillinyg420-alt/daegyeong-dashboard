@@ -2247,3 +2247,35 @@ html.dk #page.hm .kstrip .z0 .ki{background:#2a241e;color:#9c8f82}html.dk #page.
  #page .tst+.tst,#page.hm .tst+.tst{border-top:1px solid var(--line);padding-top:12px}}
 .pmc.ptop{display:block}
 .pmc h2 .mut{flex:1 1 0;min-width:0}.pmc h2 .btn{flex:none}
+
+/* 저장 상태 (2026-12-24): 누른 단추 「저장 중…」, 실패하면 단추 옆에 이유와 다시 시도 */
+.btn[aria-busy=true]:disabled{opacity:.8;cursor:progress}
+.sverr{display:flex;align-items:center;gap:8px;flex:none;width:100%;box-sizing:border-box;margin:8px 0;padding:10px 12px;border:1px solid #f7c9c7;border-radius:12px;background:var(--redbg);color:#b42318;font-size:13.5px;line-height:1.45;text-align:left;white-space:normal}
+.sverr .svi{flex:none;width:18px;height:18px}.sverr span{flex:1;min-width:0}.sverr .btn{flex:none;min-height:36px;color:#b42318;border-color:#f3c3bf}
+#dlgF>.sverr{margin:0 0 2px}
+html.dk .sverr{border-color:#6b2f2b;color:#ffb4ac}html.dk .sverr .btn{color:#ffb4ac;border-color:#6b2f2b}
+@media(max-width:700px){.sverr .btn{min-height:44px}}
+/* 불러오는 동안 요약 화면 모양의 빈 틀 (2026-12-24). 허브와 매출 화면이 같은 모양을 이어서 보여 줌 — 고치면 hub-app.css와 index.html 둘 다 */
+.sk{padding:0 12px 12px;text-align:left}.sk i,.sk b,.sk u,.sk .sk-s{display:block;background:#dfe5ee;border-radius:6px}
+.sk-t{display:flex;margin:0 -12px 10px;background:#fff;height:50px;align-items:center;justify-content:space-around}.sk .sk-t i{width:44px;height:16px}
+.sk .sk-s{height:46px;border-radius:12px;margin-bottom:10px}.sk-f{display:flex;gap:8px;margin-bottom:10px}.sk .sk-f i{flex:1;height:44px;border-radius:12px;background:#fff}.sk .sk-f i:last-child{flex:0 0 64px}
+.sk-c{background:#fff;border-radius:16px;padding:16px;margin-bottom:10px}.sk-c small{display:block;font-size:13px;color:#5b6577}.sk .sk-b>b{width:120px;height:38px;margin:8px 0 18px}.sk-c p{display:flex;gap:24px;margin:0}
+.sk-b p i{flex:1;height:40px}.sk .sk-b u{height:8px;margin-top:18px}.sk .sk-c b.h{width:84px;height:18px;margin-bottom:18px}.sk-2 p{justify-content:space-between;padding:10px 0}.sk-2 p i{width:22%;height:16px}
+@media(min-width:701px){.sk{padding:10px 24px;max-width:1290px}.sk-t{background:none;margin:0 0 14px;justify-content:flex-start;gap:8px}.sk .sk-t i{width:70px;height:36px;border-radius:18px;background:#fff}.sk .sk-s{display:none}.sk-f{max-width:670px}.sk-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+html.dk .sk i,html.dk .sk b,html.dk .sk u,html.dk .sk .sk-s{background:#2f2822}html.dk .sk-c,html.dk .sk-t,html.dk .sk .sk-f i{background:#1d1915}html.dk .sk-c small{color:#b9ada0}
+.sales-load{display:block;overflow:hidden;background:#e6eaf1}html.dk .sales-load{background:#120f0c}
+
+/* 휴대폰: 자주 누르는 단추 44 이상 (2026-12-24). 글자만 있는 「전체 ›」·「열기 ›」는 모양은 두고 눌리는 범위만 넓힘 */
+@media(max-width:700px){
+ #page .item .ia .btn,#page .item .imore>summary,#page .wnav .btn,#page .card h2 .btn,#page .tabs button,#page .vsw button{min-height:44px}
+ #page .wnav .btn{min-width:44px;justify-content:center;font-size:18px}
+ #page .fvb{min-height:44px;padding:3px 8px}
+ #page .link{position:relative}#page .link::after{content:'';position:absolute;inset:-13px -8px}
+ #page .myk button,#page .seg2 button{min-height:44px}
+}
+/* 양식 취합: 답한 개수 */
+.ffp{position:sticky;top:-17px;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 6px;padding:10px 0;background:#fff;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink)}
+.ffp .tb{flex:1 0 100%;height:6px;border-radius:3px;background:#e6eaf2;overflow:hidden}.ffp .tb i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.ffp em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:#a15c00;display:inline-flex;align-items:center;gap:4px}.ffp em.ok{color:var(--grn)}.ffp .svi{width:15px;height:15px}
+html.dk .ffp{background:#1d1915}html.dk .ffp .tb{background:#2f2822}html.dk .ffp em{color:#f4d07b}html.dk .ffp em.ok{color:#6fd39a}
+html.dk #page .tabs button.on{background:#3a66d6;color:#fff}

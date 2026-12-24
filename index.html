@@ -75,10 +75,20 @@ html.dk,html.dk body{background:#120f0c;color:#ebe3da}html.dk #gate{background:#
 @media(max-width:700px){.hbr{grid-template-columns:84px minmax(0,1fr) 112px;gap:6px;font-size:12px}}
 .cmpn{color:#8a93a8;font-size:12px;cursor:help}
 .card.todo-go.warn{border-color:#f3c3bf;box-shadow:0 0 0 3px rgba(212,52,43,.07)}.card.todo-go.warn .v{color:#b42318}
+/* 불러오는 동안 요약 화면 모양의 빈 틀 (2026-12-24). 허브와 매출 화면이 같은 모양을 이어서 보여 줌 — 고치면 hub-app.css와 index.html 둘 다 */
+.sk{padding:0 12px 12px;text-align:left}.sk i,.sk b,.sk u,.sk .sk-s{display:block;background:#dfe5ee;border-radius:6px}
+.sk-t{display:flex;margin:0 -12px 10px;background:#fff;height:50px;align-items:center;justify-content:space-around}.sk .sk-t i{width:44px;height:16px}
+.sk .sk-s{height:46px;border-radius:12px;margin-bottom:10px}.sk-f{display:flex;gap:8px;margin-bottom:10px}.sk .sk-f i{flex:1;height:44px;border-radius:12px;background:#fff}.sk .sk-f i:last-child{flex:0 0 64px}
+.sk-c{background:#fff;border-radius:16px;padding:16px;margin-bottom:10px}.sk-c small{display:block;font-size:13px;color:#5b6577}.sk .sk-b>b{width:120px;height:38px;margin:8px 0 18px}.sk-c p{display:flex;gap:24px;margin:0}
+.sk-b p i{flex:1;height:40px}.sk .sk-b u{height:8px;margin-top:18px}.sk .sk-c b.h{width:84px;height:18px;margin-bottom:18px}.sk-2 p{justify-content:space-between;padding:10px 0}.sk-2 p i{width:22%;height:16px}
+@media(min-width:701px){.sk{padding:10px 24px;max-width:1290px}.sk-t{background:none;margin:0 0 14px;justify-content:flex-start;gap:8px}.sk .sk-t i{width:70px;height:36px;border-radius:18px;background:#fff}.sk .sk-s{display:none}.sk-f{max-width:670px}.sk-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+html.dk .sk i,html.dk .sk b,html.dk .sk u,html.dk .sk .sk-s{background:#2f2822}html.dk .sk-c,html.dk .sk-t,html.dk .sk .sk-f i{background:#1d1915}html.dk .sk-c small{color:#b9ada0}
+.sk-in.sk-in{padding:0;max-width:none}
+#gate#gate,html.dk #gate#gate{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;text-align:left}
 </style>
 </head>
 <body>
-<div id="gate"><div class="g-logo"><span class="gem"></span>DAEGYEONG TOTAL HUB</div><h2>매출·실적</h2><p>자료를 여는 중입니다…</p><div id="err"></div></div>
+<div id="gate"><div class="sk" role="status"><div class="sk-t"><i></i><i></i><i></i><i></i></div><div class="sk-s"></div><div class="sk-f"><i></i><i></i><i></i></div><div class="sk-c sk-b"><small>자료를 불러오는 중입니다…</small><b></b><p><i></i><i></i><i></i></p><u></u></div><div class="sk-2"><div class="sk-c"><b class="h"></b><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p></div><div class="sk-c"><b class="h"></b><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p></div></div></div><div id="err"></div></div>
 <div id="app" style="display:none">
 <div class="hub">
  <aside class="sb">
@@ -112,13 +122,13 @@ html.dk,html.dk body{background:#120f0c;color:#ebe3da}html.dk #gate{background:#
 </div>
 </div>
 <button id="totop" title="맨 위로">▲</button>
-<script src="app.js?v=20261224a"></script>
-<script src="cockpit.js?v=20261224a"></script>
-<script src="area.js?v=20261224a"></script>
-<script src="hub.js?v=20261224a"></script>
-<script src="weekly.js?v=20261224a"></script>
-<script src="embed.js?v=20261224a"></script>
-<script src="tidy.js?v=20261224a"></script>
+<script src="app.js?v=20261224c"></script>
+<script src="cockpit.js?v=20261224c"></script>
+<script src="area.js?v=20261224c"></script>
+<script src="hub.js?v=20261224c"></script>
+<script src="weekly.js?v=20261224c"></script>
+<script src="embed.js?v=20261224c"></script>
+<script src="tidy.js?v=20261224c"></script>
 <script src="motion.js?v=20261223b"></script>
 <script src="dark.js?v=20261221a"></script>
 </body>

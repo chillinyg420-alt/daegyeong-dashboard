@@ -290,7 +290,7 @@ async function decrypt(enc,pass){const te=new TextEncoder();const km=await crypt
 // ── 자료 조각 불러오기: 핵심(약 70KB)을 먼저 열고, 나머지는 뒤에서 이어 받기
 const NEED={home:[],brief:['adv'],todo:['adv'],summary:[],bun:['bun','adv'],brd:['brd','adv','prod'],inv:['adv','bun','brd'],tz:[],ins:['adv'],ai:['adv','bun','brd','prod'],area:[],best:['prod']};
 const PNAME={adv:'브리핑·TO DO·재고',bun:'분류별',brd:'브랜드별',prod:'베스트상품'};
-const LOADING=m=>`<div class="loadbox"><div class="spin"></div><div>자료를 불러오는 중입니다…<br><small>${m.map(k=>PNAME[k]||k).join(' · ')}</small></div></div>`;
+const LOADING=m=>`<div class="sk sk-in" role="status"><div class="sk-c sk-b"><small>자료를 불러오는 중입니다…</small><b></b><p><i></i><i></i><i></i></p><u></u></div><div class="sk-2"><div class="sk-c"><b class="h"></b><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p></div><div class="sk-c"><b class="h"></b><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p><p><i></i><i></i><i></i></p></div></div></div>`;   // 화면 모양의 빈 틀(index.html .sk)
 function loadLib(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 async function gunzip(u8){
  if(typeof DecompressionStream!=='undefined'){const st=new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));return new Uint8Array(await new Response(st).arrayBuffer())}
@@ -861,8 +861,6 @@ function syncHome(){
  .pk.on{border-color:var(--blue);background:#eaf2fb;font-weight:700}.pk.all{width:calc(100% - 6px);text-align:left;font-weight:700}
  .pkg{display:flex;gap:6px;align-items:flex-start;margin-top:6px}.pkt{min-width:30px;font-weight:700;color:var(--navy);padding-top:12px;font-size:12px}
  .pkl{display:flex;flex-wrap:wrap}.pkf{text-align:right;margin-top:10px}.pkx{border:0;background:none;color:var(--mut);cursor:pointer;font-size:13px}
- .loadbox{display:flex;gap:12px;align-items:center;justify-content:center;padding:48px 12px;color:var(--mut)}
- .spin{width:26px;height:26px;border:3px solid #dbe4f3;border-top-color:var(--navy);border-radius:50%;animation:sp 0.9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f3864;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;z-index:60;box-shadow:0 4px 14px rgba(0,0,0,.2)}
  #totop{position:fixed;right:10px;bottom:14px;width:34px;height:34px;opacity:.82;font-size:14px;border-radius:50%;border:0;background:var(--navy);color:#fff;font-size:18px;box-shadow:0 3px 10px rgba(0,0,0,.25);display:none;z-index:40;cursor:pointer}
  table.t tr.fade td{opacity:.42}table.t tr.fade td:first-child::after{content:' · 영향 작음';font-size:12px;color:#6b7385}
