@@ -189,7 +189,7 @@ function bar(){let c=document.getElementById('tbar');if(!c){const ctrl=document.
   per=`<div class="ti-per">${st(-1,i<=0,'이전 주')}<label><span>${K.wname(i)}</span><select id="tper" aria-label="주차 고르기">${op}</select></label>${st(1,i>=n,'다음 주')}</div>`}
  else if(S.pm==='m'){const L=MONTHS(),m=parseInt(S.period);per=`<div class="ti-per">${st(-1,m<=Math.min(...L),'이전 달')}<label><span>${m}월</span><select id="tper" aria-label="월 고르기">${[...L].sort((a,b)=>b-a).map(x=>`<option value="${x}월" ${x===m?'selected':''}>${x}월</option>`).join('')}</select></label>${st(1,m>=LASTM(),'다음 달')}</div>`}
  else per=`<div class="ti-per fix"><span>${yr()?'26년 전체':plabel(YTD()).replace('누계 ','').replace(/[()]/g,'')}</span></div>`;
- const my=get('dg_store'),bs={'합계':'합계','매장매출':'매장','재고통합':'재고통합'};
+ const my=myStore(),bs={'합계':'합계','매장매출':'매장','재고통합':'재고통합'};
  document.getElementById('tpick').innerHTML=per+`<label class="ti-sel g"><span>${S.group===R0?'지역 전체':sn(S.group)}</span><select id="tgrp" aria-label="대상 매장">${S.D.meta.groups.map(g=>`<option value="${esc(g)}" ${g===S.group?'selected':''}>${g===my?'★ ':''}${gname(g)}</option>`).join('')}${S.group!==my?`<option value="__my">★ 「${sn(S.group)}」을 첫 화면으로 정하기</option>`:''}</select></label><label class="ti-sel b"><span>${bs[S.basis]}</span><select id="tbas" aria-label="매출 기준">${BASES.map(b=>`<option value="${b}" ${b===S.basis?'selected':''}>${b}${b==='합계'?' (매장매출 + 재고통합)':b==='매장매출'?' (offline)':' (online)'}</option>`).join('')}</select></label>`;
  const g=grpOf(S.tab),L=subsOf(g),hid=S.tab==='brief'||S.tab==='ai';
  document.getElementById('tsub').innerHTML=(L.length>1&&!hid?`<div class="ti-subs">${L.map(x=>`<button data-tt="${x}" class="${x===S.tab?'on':''}">${NM[x]}</button>`).join('')}</div>`:'<div class="ti-subs"></div>');
@@ -207,9 +207,12 @@ function polish(m){
  // 두 줄이 넘는 설명은 접어 둠
  m.querySelectorAll('.note').forEach(e=>{if(e.closest('.ti-n,h3,summary,td,label,.afd')||e.tagName!=='DIV'||e.querySelector('a,button,.sn-go,.clk')||e.textContent.trim().length<44)return;
   const d=document.createElement('details');d.className='ti-n';const s=document.createElement('summary');s.textContent=/제외:/.test(e.textContent)&&/전년비/.test(e.textContent)?'전년비 비교에서 뺀 매장':'계산 기준';e.before(d);d.append(s,e)})}
+// 표 머리글을 그 아래 숫자와 같은 쪽으로 맞춤 (2026-12-24): PC에서 머리글은 가운데, 숫자는 오른쪽이라 어긋나 보였음
+function heads(m){m.querySelectorAll('table').forEach(T=>{const h=T.tHead&&T.tHead.rows[T.tHead.rows.length-1];if(!h)return;const L=[...T.tBodies].flatMap(b=>[...b.rows]).filter(r=>r.cells.length===h.cells.length&&![...r.cells].some(c=>c.colSpan>1)).slice(0,6);if(!L.length)return;
+ [...h.cells].forEach((th,i)=>{if(!i)return;const c=(L.find(r=>r.cells[i].textContent.trim())||L[0]).cells[i];th.style.textAlign=c.querySelector('.hstrip')?'left':getComputedStyle(c).textAlign})})}
 function info(){const q=S.D.meta.qa,N=(S.D.meta.dq||[]).length,W=S.D.wk;
  return `<details class="ti-fold ti-set" data-fold="set" ${S.fo&&S.fo.set?'open':''}><summary>자료 기준·설정<small>월 마감 ~${LASTM()}월${W?` · 주차 ~${W.asof.slice(5).replace('-','/')}`:''}</small></summary><div class="ti-fb"><div class="ti-line"><span>금액 단위</span>${seg('data-u',S.unit,[['억','억'],['만','만'],['원','원']])}</div>
- <div class="ti-line"><span>자료 점검</span><button class="ti-btn" id="tqa">${q?`${q.pass}/${q.total} 통과 · 자세히`:'-'}</button></div><div class="ti-line"><span>첫 화면 매장</span><button class="ti-btn" id="tmy">${get('dg_store')?gname(get('dg_store')):'정하기'} · 바꾸기</button></div><div id="tal"></div><p class="ti-p ti-0">${esc(S.D.meta.note)}</p></div></details>`}
+ <div class="ti-line"><span>자료 점검</span><button class="ti-btn" id="tqa">${q?`${q.pass}/${q.total} 통과 · 자세히`:'-'}</button></div><div class="ti-line"><span>첫 화면 매장</span><button class="ti-btn" id="tmy">${myStore()?gname(myStore()):'정하기'} · 바꾸기</button></div><div id="tal"></div><p class="ti-p ti-0">${esc(S.D.meta.note)}</p></div></details>`}
 const _r=render;
 render=function(){
  if(S.D){if(OLD[S.tab]){const o=OLD[S.tab];S.tab=o[0];if(o[1])S.pm=o[1]}
@@ -218,7 +221,7 @@ render=function(){
  document.querySelectorAll('.dlbar').forEach(x=>x.remove());   // 옛 PDF 단추가 남으면 새 단추에 연결이 안 됨
  _r();if(!S.D)return;const m=document.getElementById('main');bar();
  const pdf=m.querySelector('.dlbar'),ts=document.getElementById('tsub');
- polish(m);m.insertAdjacentHTML('beforeend',info());
+ polish(m);heads(m);m.insertAdjacentHTML('beforeend',info());
  // PDF 단추: PC는 위 오른쪽, 휴대폰은 맨 아래(첫 화면을 숫자에 내줌)
  if(pdf){pdf.querySelector('button').textContent=NAR()?'이 화면 PDF로 받기':'PDF';if(NAR())m.lastElementChild.before(pdf);else document.getElementById('tpick').append(pdf)}
  ts.style.display=ts.querySelector('button')?'':'none';
@@ -315,6 +318,10 @@ table.ti-t td,table.ti-t th{padding:10px 8px}table.ti-t td{font-size:14.5px}tabl
  table.cumt td,table.cumt th{padding:9px 4px}table.wkt th{line-height:1.25}#main .tw table.t:not(.ti-t) td:first-child,#main .tw table.t:not(.ti-t) th:first-child{position:sticky;left:0;z-index:1;background:#fff}#main .tw table.t:not(.ti-t) th:first-child{background:#f4f6fb;z-index:2}#main .tw table.t tr.tot td:first-child,#main .tw table.t tr.l0 td:first-child{background:#eef3fb}#main .tw table.t.an td:first-child{position:static}#main .tw table.t td,#main .tw table.t th{padding-left:7px;padding-right:7px}#main .tw table.t.mv td.mn{max-width:128px}
  .cpg i{display:none!important}#totop{bottom:14px}
 }
+/* 누르는 크기·아이콘 (2026-12-24): 휴대폰 44 이상, PC 32 이상 */
+#main .sg,#main [data-wr]{min-height:32px;font-size:13px}#main table.pt th small{font-size:12px}#main a.topn{display:inline-flex;align-items:center;min-height:32px;padding:0 6px}#main .plk{gap:6px}#main .plk a{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 9px}#main #bmore{min-height:44px;padding:0 18px;font-size:14px}
+@media(min-width:701px){#tbar{position:sticky!important;top:var(--embT,58px);z-index:41;background:#e6eaf1;margin:0!important;padding:0 8px 8px 0;min-height:52px}html.dk #tbar{background:#120f0c!important}#main .cwrap{display:flex;flex-wrap:wrap;gap:4px 14px}#main .cgrp{flex:0 1 calc(var(--n)*210px - 10px);min-width:200px}#main .cgrp .pgrid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}#main .chd{min-height:34px}html.emb .mb-i{min-height:38px;display:inline-flex;flex-direction:row;align-items:center}html.emb .mb-i .svi{display:block;flex:none}}
+@media(max-width:700px){#main .sg,#main [data-wr]{min-height:44px;min-width:48px;border-radius:12px}#tbar .ti-seg button,#main .seg.wtm button,#main .ti-set .ti-seg button{min-height:44px}#main .ti-set .ti-seg button,#main .ti-btn{min-height:44px}#main a.topn{min-height:44px}#main .plk{display:grid;grid-template-columns:1fr 1fr}#main .plk a{min-height:44px;padding:0 4px;text-align:center;line-height:1.25}#main .plk a.m{grid-column:1/-1}#main .chg,#main .phd a{min-height:44px}}
 html.dk .ti-seg{background:#2a241e!important}html.dk .ti-seg button.on{background:#4a4037!important;color:#fff!important}html.dk #tpick{background:#120f0c!important}html.dk .ti-per,html.dk .ti-sel,html.dk .ti-btn{border-color:#4a4037!important}
 @media(min-width:701px){#tbar{float:left;margin:0 8px 0 0;position:relative}#tbar .ti-seg{min-height:44px}#tpick{min-height:52px;flex-wrap:nowrap}.ti-sel.g{min-width:200px}.ti-m td small{display:inline;margin-left:8px}}
 `;

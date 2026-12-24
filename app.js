@@ -62,14 +62,14 @@ const dqB=(g,p,t)=>{const L=DQ(g,p,t);return L.length?` <span class="dqb" title=
 // ---------- 차트
 function scaleMax(m){const e=Math.pow(10,Math.floor(Math.log10(m||1)));const f=m/e;return (f<=1?1:f<=2?2:f<=5?5:10)*e}
 function barChart(labels,series,o={}){
- const N=NAR()&&!o.w,FS=N?11:10,W=o.w||(N?350:700),H=N?(o.rot?210:180):o.h||230,P={l:N?44:54,r:N?4:8,t:10,b:o.rot?(N?62:52):26},fmt=o.fmt||fAx;
+ const N=NAR()&&!o.w,FS=N?12:10,W=o.w||(N?350:700),H=N?(o.rot?210:180):o.h||230,P={l:N?44:54,r:N?4:8,t:10,b:o.rot?(N?62:52):26},fmt=o.fmt||fAx;
  const max=scaleMax(Math.max(1,...series.flatMap(s=>s.vals.map(v=>v||0))));const n=labels.length,gw=(W-P.l-P.r)/n,bw=Math.min(26,gw*0.78/series.length);
  let g='';for(let i=0;i<=4;i++){const y=P.t+(H-P.t-P.b)*(1-i/4);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="#e6eaf2"/><text x="${P.l-6}" y="${y+4}" font-size="${FS}" text-anchor="end" fill="#6b7385">${fmt(max*i/4)}</text>`}
  labels.forEach((lb,i)=>{const cx=P.l+gw*(i+.5);series.forEach((s,j)=>{const v=s.vals[i]||0,h=Math.max(0,(H-P.t-P.b)*v/max),x=cx-bw*series.length/2+bw*j;g+=`<rect x="${x}" y="${H-P.b-h}" width="${bw-1}" height="${h}" rx="2" fill="${s.color}" ${o.hi&&o.hi.includes(i)?'':'opacity=".95"'}><title>${lb} ${s.name}: ${fN(v)}</title></rect>`});
   g+=`<text x="${cx}" y="${H-P.b+14}" font-size="${FS}" text-anchor="${o.rot?'end':'middle'}" fill="#444" ${o.rot?`transform="rotate(${N?-60:-35} ${cx} ${H-P.b+14})"`:''}>${N&&o.rot?String(lb).replace(/~.*/,''):lb}</text>`});
  return `<svg ${N?'class="nar" ':''}viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${g}</svg>`}
 function lineChart(labels,series,o={}){
- const N=NAR()&&!o.w,FS=N?11:10,W=o.w||(N?350:700),H=N?180:o.h||230,P={l:N?44:54,r:12,t:10,b:26},fmt=o.fmt||fAx;
+ const N=NAR()&&!o.w,FS=N?12:10,W=o.w||(N?350:700),H=N?180:o.h||230,P={l:N?44:54,r:12,t:10,b:26},fmt=o.fmt||fAx;
  const all=series.flatMap(s=>s.vals.filter(v=>v!=null));const max=scaleMax(Math.max(1,...all));const n=labels.length,gw=(W-P.l-P.r)/(n-1||1);
  let g='';for(let i=0;i<=4;i++){const y=P.t+(H-P.t-P.b)*(1-i/4);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="#e6eaf2"/><text x="${P.l-6}" y="${y+4}" font-size="${FS}" text-anchor="end" fill="#6b7385">${fmt(max*i/4)}</text>`}
  labels.forEach((lb,i)=>{g+=`<text x="${P.l+gw*i}" y="${H-8}" font-size="${FS}" text-anchor="middle" fill="#444">${lb}</text>`});
@@ -82,7 +82,7 @@ function vSummary(){
  const P=S.period,G=S.group,m=MX(P,G),D=S.D,b=S.basis,hap=b==='합계';
  const card=(t,v,s,cls='')=>`<div class="card ${cls}"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
  const BL={'합계':'실적합계 (매장+재고통합)','매장매출':'매장매출 (offline)','재고통합':'재고통합 (online)'};
- const sfx=hap?'':' <span style="font-size:10px">(합계 기준)</span>';
+ const sfx=hap?'':' <span style="font-size:12px">(합계 기준)</span>';
  let h='<div class="cards">';
  h+=card(BL[b],fEok(m.hv)+'원',`전년 ${fEok(m.hp)} · ${fY(m.yoy)}${cmpN(m.hv,m.hm,fEok)}`,'big');
  h+=card('목표 달성율',hap&&m.ach!=null?fP(m.ach):'-',hap?(m.target?`목표 ${fEok(m.target)}`:'목표 없음'):'목표는 합계 기준으로만 산출');
@@ -307,6 +307,8 @@ async function loadPart(name){const r=await fetch(S.man.parts[name].f);if(!r.ok)
 // 상권 레이더(공개 d/area.json, 매주 일요일 갱신) — 받으면 암호화 자료의 S.D.area를 덮어쓰고, 실패하면 기존 자료 유지
 async function applyArea(p){try{const A=await p;if(!(A&&Array.isArray(A.clusters)&&A.clusters.length&&Array.isArray(A.grades)&&A.clusters.every(c=>c.id&&c.grade&&Array.isArray(c.stores)&&Array.isArray(c.act))))return;
  S.D.area=A;S.areaLive=true;if(S.D.meta&&S.D.meta.note)S.D.meta.note=S.D.meta.note.replace(/상권=상권 레이더\(Notion\) [\d-]+ 기준/,'상권='+A.asof+' 기준')}catch(e){console.warn('area.json',e)}}
+// 처음 보여 줄 매장: 이 기기에서 직접 정한 매장 → 허브에 로그인한 매장(지역장은 지역 전체) 순. 둘 다 없을 때만 고르는 창을 띄움 (2026-12-24)
+function myStore(){const a=lsGet('dg_store');if(a)return a;try{return EMB&&parent.DG_STORE||''}catch(e){return ''}}
 async function unlock(pass){
  const AP=fetch('d/area.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
  const mr=await fetch('manifest.json?v='+Date.now(),{cache:'no-store'});
@@ -327,12 +329,12 @@ async function unlock(pass){
  const h=new URLSearchParams(location.hash.slice(1));
  S.basis=BASES.includes(h.get('b'))?h.get('b'):'합계';
  S.period=S.D.meta.periods.includes(h.get('p'))?h.get('p'):S.D.meta.periods[0];
- const my=lsGet('dg_store');S.group=S.D.meta.groups.includes(h.get('g'))?h.get('g'):(S.D.meta.groups.includes(my)?my:'대경지역');
+ const my=myStore();S.group=S.D.meta.groups.includes(h.get('g'))?h.get('g'):(S.D.meta.groups.includes(my)?my:'대경지역');
  S.tab=TABS.some(t=>t[0]===h.get('t'))?h.get('t'):'sum';
  $('#asof').textContent='자료 기준일 '+S.D.meta.asof;{const q=S.D.meta.qa,el=$('#qaBtn');if(q&&el){el.style.display='';el.className='hbtn qa '+(q.pass===q.total?'ok':'ng');el.textContent=(q.pass===q.total?'✔':'✖')+` 자료 점검 ${q.pass}/${q.total}`;el.onclick=showQA}}if($('#hnote'))$('#hnote').textContent=S.D.meta.note;
  $('#group').innerHTML=S.D.meta.groups.map(g=>`<option value="${g}">${gname(g)}</option>`).join('');
  $('#gate').style.display='none';$('#app').style.display='block';bind();render();
- if(!h.get('g')&&!lsGet('dg_store'))openPicker(true);
+ if(!h.get('g')&&!S.D.meta.groups.includes(my))openPicker(true);
 }
 function showQA(){const q=S.D.meta.qa,dq=S.D.meta.dq||[];const w=document.createElement('div');w.className='qamask';
  w.innerHTML=`<div class="qapop"><h3>자료 점검 결과 <small>${q.at} · ${q.pass}/${q.total} 통과</small></h3><p class="note">매월 갱신 때 아래 대사(같은 숫자가 탭마다 같은지)를 자동으로 확인하고, 하나라도 틀리면 자료를 올리지 않습니다.</p><table class="t"><tbody>${q.items.map(r=>`<tr><td style="width:28px">${r[2]?'<span class="ok">✔</span>':'<span class="ng">✖</span>'}</td><td style="text-align:left;white-space:normal">${r[0]}. ${r[1]}${r[2]?'':` <small>(${r[3]}건)</small>`}</td></tr>`).join('')}</tbody></table>${dq.length?`<h4>이상치 ${dq.length}건 <small>(계산은 하되 화면에 ⚠ 표시)</small></h4><ul>${dq.map(x=>`<li>${x[0]} ${x[1]} · ${x[3]}</li>`).join('')}</ul>`:''}<p class="note">재고통합 집계 매장(판매상세 기준): ${(S.D.meta.intCov||[]).length}/22개점</p><button class="qclose">닫기</button></div>`;
@@ -783,16 +785,16 @@ if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
    <div class="pb"><div class="nm">${esc(o.name)}</div><div class="sty">${o.brand} · ${o.style}${o.price?' · 정상가 '+fN(o.price)+'원':''}</div><div>${chipx(o.sm,'mid')}${fc(o)}</div>
    <div class="kv"><span>판매</span><b>${fN(o.qty)}개 · ${fEok(o.sales)}원</b></div><div class="kv"><span>재고</span><b>${o.stock==null?'자료 없음':fN(o.stock)+'개'+(o.weeks!=null?' · '+o.weeks+'주':'')}</b></div>
    ${lk(o)}</div></div>`;
-  const LIM=X.bfN||(f.view==='table'?50:24),full=list.length;list=list.slice(0,LIM);
-  const more=full>LIM?`<div style="text-align:center;margin:12px 0 4px"><button class="abtn" id="bmore">더 보기 (+${f.view==='table'?50:24}) · ${full-LIM}개 남음</button></div>`:'';
+  const LIM=X.bfN||(f.view==='table'?50:10),full=list.length;list=list.slice(0,LIM);
+  const more=full>LIM?`<div style="text-align:center;margin:12px 0 4px"><button class="abtn" id="bmore">더 보기 (+${Math.min(full-LIM,f.view==='table'?50:20)}) · ${full-LIM}개 남음</button></div>`:'';
   if(f.view==='table'){h+=`<div class="panel"><h3>베스트상품 목록</h3><div class="tw"><table class="t"><thead><tr><th>순위</th><th>브랜드</th><th>대분류</th><th>중분류</th><th>소분류</th><th style="text-align:left">상품(스타일)</th><th>정상가</th><th>판매수량</th><th>매장매출</th><th>재고</th><th>재고주수</th><th>점검</th><th>사진</th></tr></thead><tbody>`+
    list.map((o,i)=>`<tr><td>${o.rk}</td><td>${o.brand}</td><td>${o.big}</td><td>${o.mid}${o.est?'*':''}</td><td>${o.sm}</td><td style="text-align:left">${esc(o.name)} <span class="note">${o.style}</span></td><td>${o.price?fN(o.price):'-'}</td><td>${fN(o.qty)}</td><td class="cyc">${fN(o.sales)}</td><td>${o.stock==null?'-':fN(o.stock)}</td><td>${o.weeks==null?'-':o.weeks+'주'}</td><td>${fc(o)}</td><td><a href="${ART}${encodeURIComponent(o.style)}" target="_blank" rel="noopener">${IMG[o.style]?`<img class="thumb" loading="lazy" referrerpolicy="no-referrer" src="${IB}${IMG[o.style]}?shrink=120:120" alt="" onerror="this.outerHTML='아트닷컴'">`:'아트닷컴'}</a></td></tr>`).join('')+'</tbody></table></div></div>'}
   else{// 브랜드 > 대분류 > 중분류 > 소분류
    const byB={};list.forEach(o=>(byB[o.brand]||(byB[o.brand]=[])).push(o));
    h+='<div class="panel"><h3>브랜드 › 대분류 › 중분류 › 소분류별 베스트상품</h3>';
    const blS=Object.entries(byB).map(([b,a])=>[b,{n:a.length,q:a.reduce((x,o)=>x+o.qty,0),s:a.reduce((x,o)=>x+o.sales,0)}]).sort((a,b)=>b[1].s-a[1].s);
-   blS.forEach(([b,v])=>{h+=`<div class="bhd"><span>${b}</span><span style="font-weight:600;font-size:12px">${v.n}개 상품 · ${fN(v.q)}개 · ${fEok(v.s)}원</span></div>`;const byC={};byB[b].forEach(o=>{const k=o.big+' › '+o.mid+(o.est?'*':'')+' › '+o.sm;(byC[k]||(byC[k]=[])).push(o)});
-    Object.entries(byC).sort((x,y)=>y[1].reduce((s,o)=>s+o.sales,0)-x[1].reduce((s,o)=>s+o.sales,0)).forEach(([k,arr])=>{h+=`<div class="chd">${k} <span class="note">${arr.length}개 · ${fEok(arr.reduce((s,o)=>s+o.sales,0))}원</span></div><div class="pgrid">${arr.map((o,i)=>card(o,i)).join('')}</div>`})});
+   blS.forEach(([b,v])=>{h+=`<div class="bhd"><span>${b}</span><span style="font-weight:600;font-size:12px">상품 ${bsum[b].n}개${bsum[b].n>v.n?` 중 ${v.n}개 표시`:''} · 판매 ${fN(bsum[b].q)}개 · ${fEok(bsum[b].s)}원</span></div><div class="cwrap">`;const byC={};byB[b].forEach(o=>{const k=o.big+' › '+o.mid+(o.est?'*':'')+' › '+o.sm;(byC[k]||(byC[k]=[])).push(o)});
+    Object.entries(byC).sort((x,y)=>y[1].reduce((s,o)=>s+o.sales,0)-x[1].reduce((s,o)=>s+o.sales,0)).forEach(([k,arr])=>{h+=`<div class="cgrp" style="--n:${arr.length}"><div class="chd">${k} <span class="note">${arr.length}개 · ${fEok(arr.reduce((s,o)=>s+o.sales,0))}원</span></div><div class="pgrid">${arr.map((o,i)=>card(o,i)).join('')}</div></div>`});h+='</div>'});
    h+='</div>'}
   h+=more;
   h+=`<div class="note">※ 순위·판매는 매장매출(오프라인) 기준, 분류는 판매현황상세의 대/중/소분류입니다. · 재고는 그 달 말(누계는 ${ST_TO} 말) 수량, 재고주수 = 월말 재고 ÷ 그 달 마지막 4주 주평균 판매수량(재고 탭과 같은 기준). · 품절위험 = 재고주수 2주 미만 또는 재고 0 / 재고확보 = 4주 미만.<br>※ 사진은 아트닷컴 상품 사진입니다(${S.D.prod.imgAsof||''} 수집, 이 화면 상품 ${list.filter(o=>IMG[o.style]).length}/${list.length}개). 아트닷컴에 없는 상품은 구글·네이버 이미지 버튼으로 확인하세요. 사진을 누르면 아트닷컴 검색 화면이 열립니다.</div>`;
@@ -813,7 +815,7 @@ if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
    const cg=t.closest('.cgo');if(cg){X.bf.brand='';X.bf.big=cg.dataset.big;X.bf.mid=cg.dataset.mid||'';X.bf.sm='';render();return}
    const bg=t.closest('.bgo');if(bg){X.bf.brand=bg.dataset.b;X.bf.big=X.bf.mid=X.bf.sm='';render();return}
    if(t.id==='breset'){X.bf={brand:'',big:'',mid:'',sm:'',sort:'sales',view:X.bf.view};X.bfN=0;render();return}
-   if(t.id==='bmore'){const y=window.scrollY;X.bfN=(X.bfN||(X.bf.view==='table'?50:24))+(X.bf.view==='table'?50:24);render();window.scrollTo(0,y);return}},true);
+   if(t.id==='bmore'){const y=window.scrollY;X.bfN=(X.bfN||(X.bf.view==='table'?50:10))+(X.bf.view==='table'?50:20);render();window.scrollTo(0,y);return}},true);
   m.addEventListener('keydown',e=>{if(e.target.id==='aiq'&&e.key==='Enter'){e.preventDefault();ask(e.target.value)}});
   m.addEventListener('change',e=>{const s=e.target.closest('.bsel');if(!s)return;const k=s.dataset.k;X.bf[k]=s.value;X.bfN=0;if(k==='brand')X.bf.big=X.bf.mid=X.bf.sm='';if(k==='big')X.bf.mid=X.bf.sm='';if(k==='mid')X.bf.sm='';render()})}
  const _r2=render;render=function(){_r2();hook()};

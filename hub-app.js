@@ -569,7 +569,8 @@
   /* 다시 열 때 바로 보여 주기 (2026-12-23): 마지막 홈 자료를 이 기기에 두었다가, 같은 날 다시 열면 기다리지 않고 먼저 그려 놓고
    * 뒤에서 최신 자료를 받아 바꿈. 날짜가 바뀌면 D-day가 틀어지므로 쓰지 않음. 보관 방식은 로그인 정보와 같음(로그인 유지 안 하면 그 창에서만). */
   function kstToday() { return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
-  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); st.home = h; }
+  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); st.home = h;
+    window.DG_STORE = h.role === 'admin' ? '대경지역' : h.account || ''; }   // 매출 화면이 처음 보여 줄 매장 (app.js myStore)
   function homeKeep(h) { try { save(K_HOMEC, JSON.stringify(h)); } catch (e) { /* 저장 공간이 모자라면 그냥 넘어감 */ } }
   function homeCached() {
     var raw = load(K_HOMEC); if (!raw) return null;

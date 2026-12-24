@@ -170,8 +170,8 @@ function vPeer(){
    tile('차이 (자사−동업계)',gp(gap),`우위 ${up} · 열세 ${dn}개점`,gap==null?'':gap>=0?'up':'dn')+`</div>`;
   h+=card('월별 전년비 추이',`자사(매핑 매장 합) vs 동업계 · 주황 칸 = 동업계 미수령`,lineChart(all.map(m=>m+'월'),[{name:'자사 매장매출',color:'#2f5fd0',vals:RM.map(r=>r?r.a:null)},{name:'동업계',color:'#e0675d',vals:RM.map(r=>r?r.b:null)}],{miss}));
   h+=card('매장별 동업계 대비',`${plabel(P)} · 차이 큰 순 · 줄을 누르면 매장 상세`,
-   `<div class="tw"><table class="t pt"><thead><tr><th>매장</th><th class="pnh">비교 동업계</th><th>자사<br>전년비</th><th>동업계<br>전년비</th><th>차이</th><th>판정</th><th>동업계 규모<br><small>(자사=100)</small></th><th>비교 달</th></tr></thead><tbody>`+
-   rows.map(([g,r])=>`<tr class="clk" data-pg="${g}"><td><b>${g}</b></td><td class="pn">${PE[g].map(c=>c.n).join('<br>')}</td><td>${yy(r.a)}</td><td>${yy(r.b)}</td><td>${gp(r.gap)}</td><td>${sig(r.gap)}</td><td>${r.share==null?'-':Math.round(r.share*100)}</td><td>${r.mo||'-'}</td></tr>`).join('')+
+   `<div class="tw"><table class="t pt"><thead><tr><th>매장</th><th>판정</th><th>차이</th><th>자사<br>전년비</th><th>동업계<br>전년비</th><th class="pnh">비교 동업계</th><th>동업계 규모<br><small>(자사=100)</small></th><th>비교 달</th></tr></thead><tbody>`+
+   rows.map(([g,r])=>`<tr class="clk" data-pg="${g}"><td><b>${g}</b></td><td>${sig(r.gap)}</td><td>${gp(r.gap)}</td><td>${yy(r.a)}</td><td>${yy(r.b)}</td><td class="pn">${PE[g].map(c=>c.n).join('<br>')}</td><td>${r.share==null?'-':Math.round(r.share*100)}</td><td>${r.mo||'-'}</td></tr>`).join('')+
    `</tbody></table></div>`+rule);
   const none=S.D.meta.stores.filter(s=>!PE[s]);
   if(none.length)h+=`<div class="note">비교 동업계 없음(${none.length}개점): ${none.join(', ')} — 매핑은 지역장 확정 기준, 바뀌면 알려주세요.</div>`;
@@ -273,7 +273,7 @@ svg.lc{width:100%;height:auto;display:block}
  .hc{padding:12px 12px 90px}.ph h1{font-size:20px}.hc .ctrl{top:55px;border-radius:14px;padding:6px 10px}
  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:#fff;border-top:1px solid #e6eaf2;padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;box-shadow:0 -4px 16px rgba(16,24,40,.08)}
  .mb-i{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;color:#8a93a8;padding:4px 0;border-radius:10px;cursor:pointer;text-decoration:none}.mb-i .svi{width:21px;height:21px}.mb-i.on{color:#0f2552}.mb-i.on .svi{color:#2f5fd0}
- svg.nar .ax{font-size:11px}svg.nar .bv{font-size:12px}table.pt td.pn,table.pt th.pnh{display:none}table.pt td,table.pt th{padding:6px 6px}
+ svg.nar .ax{font-size:12px}svg.nar .bv{font-size:12px}table.pt td.pn,table.pt th.pnh{display:none}table.pt td,table.pt th{padding:6px 6px}
  .pr{grid-template-columns:1fr auto 70px}.pr>span:nth-child(3){display:none}
 }`;
 document.head.insertAdjacentHTML('beforeend','<style>'+css+'</style>');
