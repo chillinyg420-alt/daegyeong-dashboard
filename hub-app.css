@@ -2290,3 +2290,12 @@ html.dk #page .tabs button.on{background:#3a66d6;color:#fff}
 .updu li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.updu li:last-child{border-bottom:0}.updu .badge{flex:none;margin-top:1px}.updu div{min-width:0}.updu b{display:block;font-size:14px}.updu span:not(.badge){font-size:14px;line-height:1.5}
 html.dk .updb:hover{background:#28221d}html.dk .updk button.on{background:#3a66d6;border-color:#3a66d6}
 @media(max-width:700px){.upl{margin:-8px 0 -6px}.updb,.updf .inp,.updk button{min-height:44px}.updk{flex:1 1 100%}.updk button{flex:1}}
+
+/* 지역장 줄: 일정 시트에 들어갈 글자 미리 보기 (2026-12-25) */
+.erow.self .e-nt{flex-wrap:wrap;align-content:center}.erow.self .e-nt .nti{flex:1 1 100%;min-width:0}
+.plv:empty{display:none}.plv{flex:1 1 100%;min-width:0;margin-top:4px;font-size:12.5px;line-height:1.45;font-weight:600}
+.plt1{color:var(--blu,#1f4e9e);display:inline-flex;gap:4px;align-items:flex-start;word-break:keep-all;overflow-wrap:anywhere}.plt1 .svi{width:14px;height:14px;flex:none;margin-top:2px}
+.plt0{color:var(--mut)}
+.plq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px}.plq b{flex-basis:100%}
+html.dk .plt1{color:#9cc0f5}
+@media (max-width:700px){.plq .btn{min-height:44px}}

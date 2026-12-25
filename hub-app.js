@@ -4072,8 +4072,64 @@
   /* 점장: 지역 전체 근무 (모든 매장 공유, 읽기만) */
   function shareHtml(d) {
     if (!d.share) return '<section class="card c12"><p class="hint">지역 전체 근무는 서버를 새 버전으로 배포하면 보입니다.</p></section>';
-    var v = { days: d.days, hol: d.hol, rows: d.share.rows, recv: d.share.recv, pend: {}, pendList: [], imported: true, allStores: d.allStores, stores: d.allStores, me: d.stores[0] };
+    var rows = d.share.rows, self = d.share.self;   // 지역장 줄: 도장만 (비고는 서버가 보내지 않음)
+    if (self) { rows = Object.assign({}, rows); Object.keys(self).forEach(function (dd) { rows['지역장|' + dd] = { store: '지역장', date: dd, status: self[dd], staff: null, send: [], etc: 0 }; }); }
+    var v = { days: d.days, hol: d.hol, rows: rows, recv: d.share.recv, pend: {}, pendList: [], imported: true, allStores: d.allStores, stores: self ? ['지역장'].concat(d.allStores) : d.allStores, me: d.stores[0] };
     return shiftAdminHtml(v, true);
+  }
+
+  /* ---------- 지역장 일정 시트에 넣을 글자 (2026-12-25) ----------
+   * 쉬는 날 = 도장 이름, 근무일 = 비고에서 매장명·구역만 (개인 메모는 뺌). 짧게 적은 매장명은 정식 이름으로 바꿈.
+   * 괄호는 업무 말(특판·재고조사 등)이 들어 있을 때만 같이 넣음. 이름이 같은 매장이 둘 이상이면 ask 로 돌려줌 */
+  var PLAN_BR = /특판|재고|실사|조사|인수|인계|회의|오픈|폐점|작업|준비|행사|교육|코칭|라운딩|점검|답사|철수|지원|면담|면접|리뉴얼|공사/;
+  function planKey(s) { var k = String(s).replace(/\s/g, '').replace(/점$/, ''), c = k.replace(/^대구/, ''); return c.length > 1 ? c : k; }
+  function planFind(w, code, stores) {   // 적은 말 → 맞는 매장들
+    var k = planKey(w); if (k.length < 2) return [];
+    var L = stores.map(function (s) { var m = s.match(/^([A-Z]+)\s+(.*)$/) || [0, '', s]; return { s: s, c: m[1], k: planKey(m[2]) }; }).filter(function (x) { return !code || x.c === code; });
+    var hit = function (f) { return L.filter(f).map(function (x) { return x.s; }); };
+    var a = hit(function (x) { return x.k === k; }); if (a.length) return a;
+    a = hit(function (x) { return x.k.indexOf(k) === 0; }); if (a.length) return a;
+    return k.length > 2 ? hit(function (x) { return x.k.indexOf(k) > 0; }) : [];
+  }
+  function planPlaces(note, stores) {
+    var out = [], ask = [], re = /(\([^)]*\)?)|([^,、\/\n(]+)/g, m, last = -1, t = String(note || '').replace(/（/g, '(').replace(/）/g, ')');
+    var add = function (x) { var i = out.map(function (o) { return o.t; }).indexOf(x); if (i < 0) { out.push({ t: x, b: '' }); i = out.length - 1; } last = i; };
+    while ((m = re.exec(t))) {
+      if (m[1]) { var br = m[1].replace(/^\(|\)$/g, '').trim(); if (last >= 0 && !out[last].b && PLAN_BR.test(br)) out[last].b = '(' + br + ')'; last = -1; continue; }
+      last = -1;
+      var W = [], wr = /\S+/g, w; while ((w = wr.exec(m[2]))) W.push({ t: w[0], a: m.index + w.index, z: m.index + w.index + w[0].length });
+      for (var i = 0; i < W.length;) {
+        var x = W[i].t, nx = W[i + 1] && W[i + 1].t;
+        if (/.구역$/.test(x)) { add(x); i++; continue; }
+        if (nx === '구역') { add(x + ' 구역'); i += 2; continue; }
+        var code = /^[A-Za-z]{2,3}$/.test(x) && nx ? x.toUpperCase() : '', st0 = code ? i + 1 : i, done = 0;
+        if (code && /.구역$/.test(nx)) { add(nx); i += 2; continue; }
+        for (var n = Math.min(3, W.length - st0); n > 0 && !done; n--) {
+          var part = W.slice(st0, st0 + n), f = planFind(part.map(function (q) { return q.t; }).join(''), code, stores);
+          if (f.length === 1) { add(f[0]); done = n; }
+          else if (f.length) { ask.push({ w: t.slice(W[i].a, part[n - 1].z), a: W[i].a, z: part[n - 1].z, o: f }); last = -1; done = n; }
+        }
+        if (!done && code && /[가-힣]점$/.test(nx)) { add(code + ' ' + nx); done = 1; }   // 목록에 없는 매장 (특판장 ES·다른 지역): 적은 그대로
+        i = done ? st0 + done : i + 1;
+      }
+    }
+    return { text: out.map(function (o) { return o.t + o.b; }).join(','), ask: ask };
+  }
+  function planOf(status, note, stores) {
+    var half = /반차$/.test(status || '');
+    if (status && !isWork(status) && !half) return { text: status, ask: [] };
+    var p = planPlaces(note, stores);
+    if (half) p.text = p.text ? p.text + '(' + status + ')' : status;
+    return p;
+  }
+  function planChanged(o) { return o.status !== o.p0.status || String(o.note || '').trim() !== o.p0.note; }
+  function planHtml(ed, dd) {   // 고친 날만 「저장하면 시트에 무엇이 들어가는지」 미리 보여 줌
+    var o = ed.m[dd]; if (!ed.plan || !planChanged(o)) return '';
+    var p = planOf(o.status, o.note, ed.d.allStores), h = '';
+    p.ask.forEach(function (q, i) { h += '<div class="plq"><b>「' + esc(q.w) + '」 어느 매장인가요?</b>' + q.o.map(function (s) { return '<button type="button" class="btn sm" data-pls="' + i + '|' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>'; });
+    if (p.text) h += '<span class="plt1">' + ico('check') + '시트에 「' + esc(p.text) + '」</span>';
+    else if (!p.ask.length) h += '<span class="plt0">' + (String(o.note || '').trim() ? '매장명이 없어 시트에 넣지 않습니다' : '시트에 넣을 매장명이 없습니다') + '</span>';
+    return h;
   }
 
   /* ---------- 한 매장 한 주 입력 (점장 화면·지역장 고치기 창 공용) ---------- */
@@ -4083,9 +4139,10 @@
       var k = s + '|' + dd, o = d.pend[k] || d.rows[k] || {};
       m[dd] = { status: o.status || '', staff: o.staff == null || o.staff === '' ? null : Number(o.staff), send: (o.send || []).map(function (x) { return { to: x.to, n: x.n }; }),
         etc: Number(o.etc) || 0, note: o.note || '', had: !!(d.pend[k] || d.rows[k]), tag: d.pend[k] ? d.pend[k].state : d.rows[k] ? '반영' : '' };
+      m[dd].p0 = { status: m[dd].status, note: String(m[dd].note).trim() };
     });
     var cur = days.indexOf(st.home.today) >= 0 ? st.home.today : days[0];
-    return { d: d, s: s, self: s === '지역장', days: days, m: m, sel: '근무', cur: cur, dirty: false };
+    return { d: d, s: s, self: s === '지역장', plan: s === '지역장' && !!d.plan, days: days, m: m, sel: '근무', cur: cur, dirty: false };
   }
   function edCellHtml(ed, dd, row) {
     var o = ed.m[dd], d = ed.d;
@@ -4096,7 +4153,7 @@
       return (sn ? '<span class="mo">보냄 ' + sn + '</span>' : '') + (r ? '<span class="mi">받음 ' + r + '</span>' : '') + (!sn && !r ? '<span class="madd">＋ 지원</span>' : '');
     }
     if (row === 'rn') { var rn = realN(d, o, ed.s, dd); return '<span class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</span>'; }
-    if (row === 'nt') return '<input class="nti" data-nt="' + dd + '" maxlength="300" placeholder="비고 (예: 재고조사, 11시 출근)" value="' + esc(o.note) + '" aria-label="' + md(dd) + ' 비고">';
+    if (row === 'nt') return '<input class="nti" data-nt="' + dd + '" maxlength="300" placeholder="' + (ed.plan ? '예: 신매, 동성로구역' : '비고 (예: 재고조사, 11시 출근)') + '" value="' + esc(o.note) + '" aria-label="' + md(dd) + ' 비고">' + (ed.plan ? '<div class="plv" data-plv="' + dd + '" aria-live="polite">' + planHtml(ed, dd) + '</div>' : '');
     return '';
   }
   function edDateHtml(ed, dd, hm) {
@@ -4150,7 +4207,7 @@
   }
   function edDetHtml(ed) {
     var dd = ed.cur, o = ed.m[dd], d = ed.d, rcv = recvOf(d, ed.s, dd);
-    if (ed.self) return '<div class="edh"><b>' + md(dd) + '</b></div><p class="mut sm" style="margin:0">지역장 줄은 근무 도장과 비고만 적습니다.</p>';
+    if (ed.self) return '<div class="edh"><b>' + md(dd) + '</b></div><p class="mut sm" style="margin:0">지역장 줄은 근무 도장과 비고만 적습니다.' + (ed.plan ? ' 고친 날은 「지역장 일정 등록」 시트에도 들어갑니다. 쉬는 날은 도장 이름, 근무일은 비고의 매장명·구역만 넣습니다.<br>점장에게는 도장만 보이고 비고는 보이지 않습니다.' : '') + '</p>';
     var lines = (o.send.length ? o.send : [{ to: '', n: 0 }]).map(function (x, i) {
       return '<div class="sl2"><select data-sto="' + i + '" aria-label="지원 보낼 매장"><option value="">보낼 매장 고르기</option>' + d.allStores.filter(function (z) { return z !== ed.s; }).map(function (z) {
         return '<option' + (x.to === z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '<option value="기타"' + (x.to === '기타' ? ' selected' : '') + '>기타(행사 등)</option></select>' +
@@ -4171,7 +4228,20 @@
       ['st', 'mv', 'rn'].forEach(function (r) { var c = cellEl(r, dd); if (c) c.innerHTML = edCellHtml(ed, dd, r); });
       var n = cellEl('n', dd), inp = n && n.querySelector('.sn'); if (inp && document.activeElement !== inp) inp.value = ed.m[dd].staff == null ? '' : ed.m[dd].staff;
       var h = cellEl('h', dd); if (h) h.innerHTML = edDateHtml(ed, dd, holMap(ed.d));
+      plv(dd);
     };
+    var plv = function (dd) {
+      var c = root.querySelector('[data-plv="' + dd + '"]'); if (!c) return;
+      c.innerHTML = planHtml(ed, dd);
+      c.querySelectorAll('[data-pls]').forEach(function (b) {
+        b.onclick = function () {   // 고른 매장 이름으로 비고 글자를 바꿈
+          var i = b.dataset.pls.indexOf('|'), o = ed.m[dd], q = planOf(o.status, o.note, ed.d.allStores).ask[+b.dataset.pls.slice(0, i)]; if (!q) return;
+          o.note = o.note.slice(0, q.a) + b.dataset.pls.slice(i + 1) + o.note.slice(q.z); ed.dirty = true;
+          root.querySelector('[data-nt="' + dd + '"]').value = o.note; plv(dd);
+        };
+      });
+    };
+    if (ed.plan) ed.days.forEach(plv);
     var setCur = function (dd) {
       if (ed.cur === dd) return; ed.cur = dd;
       q('[data-row]').forEach(function (r) { r.classList.toggle('cur', r.dataset.row === dd); });
@@ -4224,7 +4294,7 @@
     /* 비고: 줄 안에서 바로 적기 */
     q('[data-nt]').forEach(function (inp) {
       var dd = inp.dataset.nt;
-      inp.oninput = function () { ed.m[dd].note = inp.value; ed.dirty = true; };
+      inp.oninput = function () { ed.m[dd].note = inp.value; ed.dirty = true; plv(dd); };
       inp.onfocus = function () { setCur(dd); };
     });
     q('.ec[data-r="mv"], .ec[data-r="rn"], .ec[data-r="h"]').forEach(function (c) {
@@ -4287,12 +4357,25 @@
     var rows = edRows(ed); if (!rows.length) { alert('적은 내용이 없습니다.'); return; }
     var noN = ed.self ? [] : rows.filter(function (r) { return isWork(r.status) && r.staff === ''; });
     if (noN.length && !confirm('근무 인원을 안 적은 날이 ' + noN.length + '일 있습니다 (' + noN.map(function (r) { return md(r.date); }).join(', ') + ').\n그래도 보낼까요?')) return;
+    var body = { store: ed.s, rows: rows }, askD = [];
+    if (ed.plan) {
+      body.plan = ed.days.filter(function (dd) { return planChanged(ed.m[dd]); }).map(function (dd) {
+        var o = ed.m[dd], p = planOf(o.status, o.note, ed.d.allStores), q = planOf(o.p0.status, o.p0.note, ed.d.allStores);
+        if (p.ask.length) askD.push(md(dd));
+        return { date: dd, text: p.ask.length ? '' : p.text, was: q.ask.length ? '' : q.text };
+      });
+      if (askD.length && !confirm(askD.join(', ') + '에 어느 매장인지 고르지 않은 이름이 있습니다.\n그대로 저장하면 그날은 일정 시트에 넣지 않습니다. 저장할까요?')) return;
+    }
     btn.disabled = true;
-    api('shiftSave', { store: ed.s, rows: rows }).then(function (r) {
+    api('shiftSave', body).then(function (r) {
       btn.disabled = false;
       if (!r.ok) { if (!told(r)) alert(oldServer(r)); return; }
+      var pl = r.plan;
+      if (pl && pl.err) { st.shHome = null; alert('허브에는 저장했지만 「지역장 일정 등록」 시트에는 넣지 못했습니다.\n「저장」을 한 번 더 눌러 주세요.\n\n이유: ' + pl.err); return; }
       ed.dirty = false;
-      toast(r.pending ? '저장했습니다. 서버 업데이트 전이라 지역장 확인 후 반영됩니다.' : '저장했습니다. 바로 반영됩니다.');
+      if (pl && (pl.miss.length || pl.old.length)) alert('저장했습니다.' + (pl.old.length ? '\n\n시트에 있던 글을 바꿨습니다:\n' + pl.old.map(function (x) { return md(x.date) + ' 「' + x.text + '」'; }).join('\n') : '') +
+        (pl.miss.length ? '\n\n시트에 날짜 칸이 없어 넣지 못한 날: ' + pl.miss.map(md).join(', ') : ''));
+      toast(pl && pl.n ? '저장했습니다. 일정 시트에도 넣었습니다.' : r.pending ? '저장했습니다. 서버 업데이트 전이라 지역장 확인 후 반영됩니다.' : '저장했습니다. 바로 반영됩니다.');
       st.shHome = null; closeDlg(); if (st.page === 'shift') drawShift();
     });
   }
