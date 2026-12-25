@@ -214,7 +214,7 @@ function heads(m){m.querySelectorAll('table').forEach(T=>{const h=T.tHead&&T.tHe
 function pptOk(){try{return EMB&&parent!==window&&typeof parent.hubPpt==='function'}catch(e){return false}}
 function updOk(){try{return EMB&&parent!==window&&typeof parent.hubUpd==='function'}catch(e){return false}}
 function info(){const q=S.D.meta.qa,N=(S.D.meta.dq||[]).length,W=S.D.wk;
- return `${pptOk()?'<div class="ti-more"><a onclick="parent.hubPpt(\'매출 대시보드\')">자세한 사용안내 (PPT) ›</a></div>':''}<details class="ti-fold ti-set" data-fold="set" ${S.fo&&S.fo.set?'open':''}><summary>자료 기준·설정<small>월 마감 ~${LASTM()}월${W?` · 주차 ~${W.asof.slice(5).replace('-','/')}`:''}</small></summary><div class="ti-fb"><div class="ti-line"><span>금액 단위</span>${seg('data-u',S.unit,[['억','억'],['만','만'],['원','원']])}</div>
+ return `${pptOk()?'<div class="ti-more"><a onclick="parent.hubPpt(\'매출 대시보드\')">자세한 사용안내 (슬라이드) ›</a></div>':''}<details class="ti-fold ti-set" data-fold="set" ${S.fo&&S.fo.set?'open':''}><summary>자료 기준·설정<small>월 마감 ~${LASTM()}월${W?` · 주차 ~${W.asof.slice(5).replace('-','/')}`:''}</small></summary><div class="ti-fb"><div class="ti-line"><span>금액 단위</span>${seg('data-u',S.unit,[['억','억'],['만','만'],['원','원']])}</div>
  <div class="ti-line"><span>자료 점검</span><button class="ti-btn" id="tqa">${q?`${q.pass}/${q.total} 통과 · 자세히`:'-'}</button></div><div class="ti-line"><span>첫 화면 매장</span><button class="ti-btn" id="tmy">${myStore()?gname(myStore()):'정하기'} · 바꾸기</button></div>${updOk()?'<div class="ti-line"><span>바뀐 내용</span><button class="ti-btn" onclick="parent.hubUpd(\'sales\')">업데이트 내역</button></div>':''}<div id="tal"></div><p class="ti-p ti-0">${esc(S.D.meta.note)}</p></div></details>`}
 const _r=render;
 render=function(){

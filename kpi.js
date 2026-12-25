@@ -8,17 +8,18 @@ const hub=()=>{try{return EMB&&parent!==window&&parent.hubGoal||null}catch(x){re
 let D=null,ERR='',busy=false,edit='';
 function load(){const h=hub();if(busy)return;if(!h){ERR='업무 허브에서 열면 볼 수 있습니다.';return}busy=true;
  h.get().then(r=>{busy=false;if(r&&r.ok){D=r;ERR=''}else ERR=r&&r.net?'자료를 받지 못했습니다. 인터넷 연결을 확인해 주세요.':r&&/알 수 없는|지원하지/.test(r.err||'')?'서버를 새 버전으로 배포한 뒤에 보입니다.':(r&&r.err)||'자료를 받지 못했습니다.';if(S.tab==='kpi')render()})}
-const grade=(v,c,over)=>v==null?null:(over?v>c[0]+1e-9:v>=c[0]-1e-9)?'BEST':(over?v>c[1]+1e-9:v>=c[1]-1e-9)?'BETTER':v>=c[2]-1e-9?'GOOD':'NI';
+const low=k=>k==='낮을수록';   // 낮을수록 좋은 항목(슈마커 대비율)
+const grade=(v,c,over,lo)=>v==null?null:lo?(v<=c[0]+1e-9?'BEST':v<=c[1]+1e-9?'BETTER':v<=c[2]+1e-9?'GOOD':'NI'):(over?v>c[0]+1e-9:v>=c[0]-1e-9)?'BEST':(over?v>c[1]+1e-9:v>=c[1]-1e-9)?'BETTER':v>=c[2]-1e-9?'GOOD':'NI';
 const signed=k=>k==='신장률'||k==='%p';
 const pv=(k,v,d)=>(signed(k)&&v>0?'+':'')+(v*100).toFixed(d==null?(k==='%p'?2:1):d)+(k==='%p'?'%p':'%');
 const cv=(k,v)=>(signed(k)&&v>0?'+':'')+String(+(v*100).toFixed(1))+(k==='%p'?'%p':'%');
-function full(x){const o=Object.assign({},x,{c:[x.c0,x.c1,x.c2]}),i=x.inp&&D.inp[x.inp];if(i){o.v=i.v/100;o.at=i.at}o.r=o.e!=null?o.e:o.v;o.g=grade(o.r,o.c,o.n<3);return o}
+function full(x){const o=Object.assign({},x,{c:[x.c0,x.c1,x.c2]}),i=x.inp&&D.inp[x.inp];if(i){o.v=i.v/100;o.at=i.at}o.r=o.e!=null?o.e:o.v;o.g=grade(o.r,o.c,o.n<3,low(o.k));return o}
 const of=s=>D.items.filter(x=>x.s===s).map(full).sort((a,b)=>a.n-b.n);
 const chip=(g,t)=>`<span class="k-g ${g?GC[g]:'z'}">${g||'입력 전'}${t||''}</span>`;
-const LAB={'목표':'달성률','전년비':'전년비','신장률':'신장률','비중':'비중','%p':'전년 대비'};
-function nextG(o){if(o.g==null||o.g==='BEST')return '';const i=GR.indexOf(o.g)-1,d=(o.c[i]-o.r)*100;return `${GR[i]}까지 ${d<0.05?'0.1%p 미만':d.toFixed(1)+'%p'}`}
+const LAB={'목표':'달성률','전년비':'전년비','신장률':'신장률','비중':'비중','낮을수록':'낮을수록 좋음','%p':'전년 대비'};
+function nextG(o){if(o.g==null||o.g==='BEST')return '';const i=GR.indexOf(o.g)-1,d=Math.abs(o.c[i]-o.r)*100;return `${GR[i]}까지 ${d<0.05?'0.1%p 미만':d.toFixed(1)+'%p'}`}
 function card(o,adm){const has=o.v!=null,est=o.e!=null;
- const crit=`BEST ${cv(o.k,o.c[0])} ${o.n<3?'초과':'이상'} · BETTER ${cv(o.k,o.c[1])} ${o.n<3?'초과':'이상'} · GOOD ${cv(o.k,o.c[2])} 이상 · NI 그 아래`;
+ const crit=low(o.k)?`BEST ${cv(o.k,o.c[0])} 이하 · BETTER ${cv(o.k,o.c[1])} 이하 · GOOD ${cv(o.k,o.c[2])} 이하 · NI 그 위`:`BEST ${cv(o.k,o.c[0])} ${o.n<3?'초과':'이상'} · BETTER ${cv(o.k,o.c[1])} ${o.n<3?'초과':'이상'} · GOOD ${cv(o.k,o.c[2])} 이상 · NI 그 아래`;
  const inp=o.inp?(edit===o.inp?`<form class="k-in" data-kf="${e(o.inp)}"><label>${o.k==='목표'?'목표 대비 달성률':o.k} (%)<input type="text" inputmode="decimal" value="${has?+(o.v*100).toFixed(2):''}" aria-label="${e(o.t)} 값(%)"></label><button class="ti-btn k-sv" type="submit">저장</button><button class="ti-btn" type="button" data-ke="">취소</button></form>`
   :adm?`<button class="ti-btn" data-ke="${e(o.inp)}">${has?'값 고치기':'값 입력'}</button>`:''):'';
  return `<article class="k-c ${o.g?GC[o.g]:'z'}"><div class="k-h"><h4>${e(o.t)}</h4>${chip(o.g,est&&o.g?' 예상':'')}</div>

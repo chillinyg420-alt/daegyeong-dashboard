@@ -799,7 +799,7 @@
       var inner = '<span class="ki ' + (m[4] ? m[4] + ' kic' : 't-b') + '">' + ico(m[2]) + '</span><div><b>' + m[1] + '</b><span>' + esc(m[5] || '처음 화면') + '</span></div>';
       return m[0] === 'sales' ? '<a class="tool" href="' + SALES_URL + '">' + inner + '</a>' : '<a class="tool" href="#' + m[0] + '" data-act="go" data-to="' + m[0] + '">' + inner + '</a>';
     }).join('') + (safeUrl(h.folder) ? '<a class="tool" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-y">' + ico('folder') + '</span><div><b>업무 메인 폴더</b><span>가이드·양식·자료 (구글 드라이브)</span></div></a>' : '') +
-      '<a class="tool" href="' + pptUrl(HUB_PPT) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-b">' + ico('file') + '</span><div><b>허브 사용안내</b><span>공지·취합·근무 적는 법 (PPT)</span></div></a>' +
+      '<a class="tool" href="' + pptUrl(HUB_PPT) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-b">' + ico('file') + '</span><div><b>허브 사용안내</b><span>공지·취합·근무 적는 법 (슬라이드)</span></div></a>' +
       '<a class="tool" href="#" data-act="upd"><span class="ki t-b">' + ico('clock') + '</span><div><b>업데이트 내역</b><span>도구의 자료 날짜와 바뀐 내용</span></div></a>' +
       '<a class="tool" href="#" data-act="pw"><span class="ki t-g">' + ico('lock') + '</span><div><b>비밀번호 변경</b><span>내 개인 비밀번호 바꾸기</span></div></a>' +
       '<a class="tool" href="#" data-act="out"><span class="ki t-r">' + ico('out') + '</span><div><b>로그아웃</b><span>이 기기의 로그인 지우기</span></div></a></div>');
@@ -2506,21 +2506,21 @@
   }
   /* 자세한 사용안내 파일 (2026-12-25): 대경 자료 폴더의 원본. 새 창에서 내려받지 않고 바로 봅니다. 같은 파일을 새 판으로 바꾸면 주소는 그대로입니다. */
   var TOOL_PPT = [
-    [/매출\s*대시보드/, '19LizAB5YH6K9mDfrA4SMAzm4IgEhcDoE'],
-    [/허용\s*인시|예상\s*마감/, '1rVtqRymtclXxgthqiHNZ3-L7FTM5IkQI'],
+    [/매출\s*대시보드/, '1wvFJpAYmAuuoPvfXBZnlKEer67-RWm7pL1n5wiQMGDo'],
+    [/허용\s*인시|예상\s*마감/, '1PyQhDioGbJSVYNZ4FGifep_0mrRc60aiG7eb94VBA1Y'],
     [/근무\s*일정|연차/, '1DL6q1qz70xtTdG3ohNTFMjpZ1kt8XjM4', 'PDF'],
-    [/평가표|인사\s*평가/, '1ZEZAql2AdmAOhV6JPVE1uWudQHkQF1pa'],
-    [/점간\s*이동/, '1Xn0wdhZEW8XwFBRFv3FKOH8GhMnO7AZ9'],
-    [/추출/, '1JgbE6vn0H9EkaYHcY6owV2z9Jg5reb2k'],
-    [/재고\s*조사|차이분/, '1XDdj-xr-DMt2YtwnQyJEXKYOKxUAc4lD'],
-    [/인테리어/, '17Y8iIhZq_GrXtVmIn7G6h5ietECmDhsC'],
-    [/POP/, '1bJqc8nI925ychuQQ8NifiGn3XtMWFYAf']
-  ], HUB_PPT = '1uLFONTfvr0_ZmwuBpiJD8Tts2f2OnntQ';
-  function pptUrl(id) { return 'https://drive.google.com/file/d/' + id + '/view'; }
+    [/평가표|인사\s*평가/, '1BVdxTbs2Lt3LKaRrtQjfjknAthXmW-75KrDwV23wYDo'],
+    [/점간\s*이동/, '1x5OBp9d8pLQ47Bb0clnROanBCDOGHZgLNedmlcyQEGg'],
+    [/추출/, '197aiqS9weGhhIBXlW8iLyJac1OXx20zraK1bKZhSeY0'],
+    [/재고\s*조사|차이분/, '1OykLDOt8jRgVtP7t0-MDq1RP0SuAI9uccqNvtMIOLCs'],
+    [/인테리어/, '1BCPEi4eCcrKOXvOBRXVZDeUV2JNcsiNzyM4iVZSilDM'],
+    [/POP/, '14mP4OJd4Lch-cpvCVpp1UAyX_u5QOrQTStZ4N0DLvhA']
+  ], HUB_PPT = '1wrxiOKmLzUXIcrYUzKrM489DxJDFvyRaGCgzWiBnjo0';
+  function pptUrl(id) { return (id.length > 40 ? 'https://docs.google.com/presentation/d/' : 'https://drive.google.com/file/d/') + id + '/view'; }   // 구글 슬라이드(44자)와 드라이브 파일(33자)은 주소가 다름
   window.hubPpt = function (name) { var g = TOOL_PPT.filter(function (x) { return x[0].test(name); })[0]; if (g) window.open(pptUrl(g[1]), '_blank', 'noopener'); };   // 매출 화면(안쪽 틀)의 「자세한 사용안내」 글자가 부름
   function toolPptHtml(name) {
     var g = TOOL_PPT.filter(function (x) { return x[0].test(String(name || '')); })[0];
-    return g ? '<a class="btn tgppt" href="' + pptUrl(g[1]) + '" target="_blank" rel="noopener noreferrer">' + ico('file') + '자세한 사용안내 (' + (g[2] || 'PPT') + ')</a>' : '';
+    return g ? '<a class="btn tgppt" href="' + pptUrl(g[1]) + '" target="_blank" rel="noopener noreferrer">' + ico('file') + '자세한 사용안내 (' + (g[2] || '슬라이드') + ')</a>' : '';
   }
   function toolGuideHtml(m, u) {
     return '<details class="tguide"><summary>' + ico('info') + '사용법·안내</summary><div class="tgb">' + guideHtml(toolGuideTxt(m, u)) + toolPptHtml(m.name) +
