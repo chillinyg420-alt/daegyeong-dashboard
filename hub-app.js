@@ -1812,9 +1812,10 @@
     }
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈<span>›</span>일정·취합<span>›</span>정기 업무</div><h1>일정·취합' + phs(A ? '매달 되풀이하는 업무의 작성 시트 링크와 이번 달 마감일을 관리합니다.' : '매달 챙길 정기 업무의 작성 시트와 마감일을 봅니다.') + '</h1></div>' +
-      '<div class="pha">' + (A && R ? '<button class="btn pri" data-act="regnew">' + ico('plus') + '정기 업무 추가</button>' : '') + '</div></div>' + sxHtml() + body;
+      '<div class="pha">' + (A && R && R.length ? '<button class="btn" id="rgMany">' + ico('cal') + '마감 한꺼번에 넣기</button>' : '') + (A && R ? '<button class="btn pri" data-act="regnew">' + ico('plus') + '정기 업무 추가</button>' : '') + '</div></div>' + sxHtml() + body;
     sxBind();
     $$('#page [data-rgedit]').forEach(function (b) { b.onclick = function () { regEdit(regFind(b.dataset.rgedit)); }; });
+    if ($('#rgMany')) $('#rgMany').onclick = regMany;
     bindPage();
     if (st.rgFocus) { var id = st.rgFocus; st.rgFocus = null; var el = document.getElementById('rg-' + id); if (el) { el.classList.add('flash'); if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { el.classList.remove('flash'); }, 2400); } }
   }
@@ -1872,6 +1873,47 @@
   }
   function regFind(id) { return (regList() || []).filter(function (r) { return r.id === id; })[0] || null; }
   function regFocus(id) { var sx = regIsHq(regFind(id)) && isAdmin() ? 'mine' : 'reg'; st.sx = sx; ls('dg_sx', sx); st.rgFocus = id; if (st.page === 'sched') drawSched(); else go('sched'); }
+  /* 정기 업무 마감일을 여러 건 한 번에 (2026-12-25): 고른 업무에 같은 날짜가 들어가고, 다른 날인 업무만 그 줄에서 따로 고침. 고른 묶음은 이 기기에 기억 */
+  function regMany() {
+    var L = (regList() || []).filter(function (r) { return !regIsHq(r) && r.rep !== REG_WEEKLY; }), mem = String(ls('dg_rgmany') || '').split(','), V = {};
+    L.forEach(function (r) { V[r.id] = { on: mem.indexOf(r.id) >= 0, due: r.setDue || '', was: r.setDue || '', own: false }; });
+    var W = REG_WHEN.filter(function (w) { return L.some(function (r) { return r.when === w; }); });
+    openDlg('마감 한꺼번에 넣기',
+      '<div class="rmt"><label class="fld">같이 넣을 마감일<input type="date" id="rmD"></label><p class="sm mut">아래에서 고른 업무에 이 날짜가 들어갑니다. 다른 날인 업무만 그 줄에서 고치세요.</p></div>' +
+      W.map(function (w) {
+        return '<section class="rmg"><div class="rmh"><b>' + w + '</b><button type="button" class="link" data-rmall="' + w + '"></button></div>' + L.filter(function (r) { return r.when === w; }).map(function (r) {
+          return '<div class="rmr" data-rm="' + esc(r.id) + '"><label><input type="checkbox"><span><b>' + esc(r.title) + '</b><small></small></span></label><input type="date" aria-label="' + esc(r.title) + ' 마감일"></div>';
+        }).join('') + '</section>';
+      }).join('') + '<p class="err" id="rmE"></p>',
+      '<button class="btn" data-close>취소</button><button class="btn pri" id="rmS"></button>');
+    var D = $('#rmD'), paint = function () {
+      var n = 0;
+      L.forEach(function (r) {
+        var v = V[r.id], el = $('[data-rm="' + r.id + '"]'), i = el.querySelectorAll('input'), ch = v.on && v.due !== v.was; if (ch) n++;
+        i[0].checked = v.on; i[1].disabled = !v.on; if (i[1].value !== v.due) i[1].value = v.due; el.classList.toggle('on', v.on);
+        el.querySelector('small').textContent = (v.was ? '지금 ' + md(v.was) : '지금 마감 미정') + (ch ? ' → ' + (v.due ? md(v.due) : '미정') : '') + (v.on && v.own && D.value && v.due !== D.value ? ' · 따로' : '');
+      });
+      W.forEach(function (w) { $('[data-rmall="' + w + '"]').textContent = L.every(function (r) { return r.when !== w || V[r.id].on; }) ? '모두 풀기' : '모두 고르기'; });
+      $('#rmS').innerHTML = ico('check') + (n ? n + '건 저장' : '저장'); $('#rmS').disabled = !n; $('#rmE').textContent = '';
+    };
+    var put = function (v, on) { v.on = on; if (!on) { v.due = v.was; v.own = false; } else if (D.value && !v.own) v.due = D.value; };
+    D.oninput = function () { L.forEach(function (r) { var v = V[r.id]; if (v.on && !v.own) v.due = D.value || v.was; }); paint(); };
+    L.forEach(function (r) {
+      var i = $('[data-rm="' + r.id + '"]').querySelectorAll('input'), v = V[r.id];
+      i[0].onchange = function () { put(v, i[0].checked); paint(); };
+      i[1].onchange = function () { v.due = i[1].value; v.own = v.due !== D.value; paint(); };
+    });
+    $$('[data-rmall]').forEach(function (b) { b.onclick = function () { var G = L.filter(function (r) { return r.when === b.dataset.rmall; }), on = !G.every(function (r) { return V[r.id].on; }); G.forEach(function (r) { put(V[r.id], on); }); paint(); }; });
+    $('#rmS').onclick = function () {
+      var P = L.filter(function (r) { var v = V[r.id]; return v.on && v.due !== v.was; });
+      api('regDueMany', { list: P.map(function (r) { return { id: r.id, due: V[r.id].due }; }) }).then(function (m) {
+        if (!m.ok) { if (!told(m)) $('#rmE').textContent = oldServer(m); return; }
+        ls('dg_rgmany', L.filter(function (r) { return V[r.id].on; }).map(function (r) { return r.id; }).join(','));
+        closeDlg(); toast('마감일 ' + P.length + '건을 넣었습니다.' + (m.cal === 'fail' ? ' 구글 캘린더에는 일부 못 올렸습니다.' : '')); reload();
+      });
+    };
+    paint();
+  }
   function regEdit(r, when0) {
     var h = st.home, isNew = !r, stores = h.stores || [];
     r = r || { title: '', when: when0 || '월초', link: '', note: '', how: '', flow: '', setDue: '', target: '전체', targets: [], pub: true };
@@ -1884,8 +1926,8 @@
         : '<div class="fld">시기<div class="seg">' + REG_WHEN.map(function (w) { return '<label><input type="radio" name="gwhen" value="' + w + '"' + (r.when === w ? ' checked' : '') + '><span>' + w + '</span></label>'; }).join('') + '</div></div>') +
       '<div class="fld" id="gRepW">마감 방식<div class="seg">' + [['', '날짜 직접 넣기'], [REG_WEEKLY, '매주 월요일 자동']].map(function (x) { return '<label><input type="radio" name="grep" value="' + x[0] + '"' + ((r.rep || '') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join('') + '</div>' +
       '<p class="sm mut" style="margin:4px 0 0">매주 월요일 자동은 마감일이 늘 다가오는 월요일로 저절로 넘어갑니다.</p></div>' +
-      '<label class="fld">바로가기 링크 <span class="mut">(작성 시트 주소)</span><input id="gLink" type="url" inputmode="url" placeholder="https://" value="' + esc(r.link) + '"></label>' +
-      '<p class="sm mut" style="margin:-4px 0 8px">시트가 바뀌면 새 주소로 바꿔 넣으면 됩니다. 매장 「바로가기」가 바로 새 주소로 열립니다.</p>' +
+      (r.card ? '<input id="gLink" type="hidden" value=""><div class="fld">제출 방법<p class="cdreg">' + ico('lock') + '<span><b>매장은 허브에서 제출합니다.</b><br>취합 시트는 지역장님만 열 수 있고, 매장에는 주소가 보이지 않습니다.</span></p></div>' : '<label class="fld">바로가기 링크 <span class="mut">(작성 시트 주소)</span><input id="gLink" type="url" inputmode="url" placeholder="https://" value="' + esc(r.link) + '"></label>' +
+      '<p class="sm mut" style="margin:-4px 0 8px">시트가 바뀌면 새 주소로 바꿔 넣으면 됩니다. 매장 「바로가기」가 바로 새 주소로 열립니다.</p>') +
       '<div class="fld" id="gDueW">이번 달 마감일 <span class="mut">(비우면 마감 미정)</span><div class="rgdrow"><input type="date" id="gDue" value="' + esc(r.setDue || '') + '"><button type="button" class="btn sm" id="gDueX">지우기</button></div>' +
       '<p class="sm mut" style="margin:4px 0 0">마감일을 넣으면 홈 화면 마감 요약에도 나옵니다. 지나고 7일 뒤에는 저절로 「마감 미정」으로 돌아갑니다.</p></div>' +
       '<label class="fld">마감 비고 <span class="mut">(카드에 한 줄로 보임)</span><input id="gNote" maxlength="200" value="' + esc(r.note) + '" placeholder="예) 월 마감 후 즉시"></label>' +
