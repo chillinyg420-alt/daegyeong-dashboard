@@ -728,7 +728,7 @@
     $('#av').textContent = isAdmin() ? '지' : nm.replace(/^[A-Z]+\s*/, '').charAt(0) || '점';
     $('#meNm').textContent = nm;
     $('#sbfoot').innerHTML = (safeUrl(st.home.folder) ? '<a class="sb-i" href="' + esc(st.home.folder) + '" target="_blank" rel="noopener noreferrer">' + ico('folder') + '<span>업무 메인 폴더</span></a>' : '') +
-      '<button class="sb-i" data-act="pw">' + ico('lock') + '<span>비밀번호 변경</span></button><button class="sb-i" data-act="out">' + ico('out') + '<span>로그아웃</span></button>';
+      '<button class="sb-i" data-act="upd">' + ico('clock') + '<span>업데이트 내역</span></button><button class="sb-i" data-act="pw">' + ico('lock') + '<span>비밀번호 변경</span></button><button class="sb-i" data-act="out">' + ico('out') + '<span>로그아웃</span></button>';
     drawChrome();
     bindActs(document.querySelector('.sb'));
   }
@@ -756,7 +756,7 @@
       b.onclick = function (e) {
         e.preventDefault();
         var a = b.dataset.act;
-        if (a === 'pw') changePw(); else if (a === 'out') logout(); else if (a === 'more') moreSheet();
+        if (a === 'pw') changePw(); else if (a === 'upd') updDlg(); else if (a === 'out') logout(); else if (a === 'more') moreSheet();
         else if (a === 'new') editItem(null); else if (a === 'promo') promoDlg(); else if (a === 'regnew') regEdit(null); else if (a === 'go') { closeDlg(); go(b.dataset.to); }
       };
     });
@@ -799,6 +799,7 @@
       var inner = '<span class="ki ' + (m[4] ? m[4] + ' kic' : 't-b') + '">' + ico(m[2]) + '</span><div><b>' + m[1] + '</b><span>' + esc(m[5] || '처음 화면') + '</span></div>';
       return m[0] === 'sales' ? '<a class="tool" href="' + SALES_URL + '">' + inner + '</a>' : '<a class="tool" href="#' + m[0] + '" data-act="go" data-to="' + m[0] + '">' + inner + '</a>';
     }).join('') + (safeUrl(h.folder) ? '<a class="tool" href="' + esc(h.folder) + '" target="_blank" rel="noopener noreferrer"><span class="ki t-y">' + ico('folder') + '</span><div><b>업무 메인 폴더</b><span>가이드·양식·자료 (구글 드라이브)</span></div></a>' : '') +
+      '<a class="tool" href="#" data-act="upd"><span class="ki t-b">' + ico('clock') + '</span><div><b>업데이트 내역</b><span>도구의 자료 날짜와 바뀐 내용</span></div></a>' +
       '<a class="tool" href="#" data-act="pw"><span class="ki t-g">' + ico('lock') + '</span><div><b>비밀번호 변경</b><span>내 개인 비밀번호 바꾸기</span></div></a>' +
       '<a class="tool" href="#" data-act="out"><span class="ki t-r">' + ico('out') + '</span><div><b>로그아웃</b><span>이 기기의 로그인 지우기</span></div></a></div>');
     bindActs($('#dlgB'));
@@ -2341,9 +2342,74 @@
     if (/시트|대장|현황/.test(name)) return 'grid';
     return 'ext';
   }
+  /* ---------- 업데이트 내역 (2026-12-25) ----------
+     updates.json 하나에 날짜·도구·종류(자료/개선)·내용 한 줄을 적음. 도구를 고치거나 자료를 바꿔 올릴 때 같이 한 줄 추가할 것.
+     auto에 적힌 것은 그 도구의 자료 파일 맨 앞만 읽어 최신 날짜를 확인(파일을 다 받지 않음) — 지역장이 직접 올려도 날짜가 맞음 */
+  var UPD = null, updAt = 0, UPD_NEW = 7;
+  function updHead(u) {   // 파일 첫 조각만 읽고 끊기
+    return fetch(u, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw 0;
+      if (!r.body || !r.body.getReader) return r.text();
+      var rd = r.body.getReader(); return rd.read().then(function (x) { rd.cancel().catch(function () {}); return new TextDecoder().decode((x.value || new Uint8Array()).slice(0, 2000)); });
+    });
+  }
+  function updLoad() {
+    if (UPD && Date.now() - updAt < 18e5) return Promise.resolve(UPD);
+    return fetch('updates.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      var log = j.log.slice();
+      return Promise.all((j.auto || []).map(function (a) {
+        return updHead(a.u).then(function (t) {
+          var m = t.match(new RegExp(a.p)), last = log.filter(function (x) { return x.t === a.t && x.c === '자료'; }).map(function (x) { return x.d; }).sort().pop() || '';
+          if (m && m[1] > last) log.push({ d: m[1], t: a.t, c: '자료', a: updMd(m[1]), x: a.x });
+        }).catch(function () { /* 못 읽으면 적어 둔 날짜로 보여 줌 */ });
+      })).then(function () {
+        log.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+        UPD = { tools: j.tools, log: log }; updAt = Date.now(); return UPD;
+      });
+    });
+  }
+  function updMd(d) { return (+d.slice(0, 4) === new Date().getFullYear() ? '' : d.slice(2, 4) + '/') + (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); }
+  function updIsNew(d) { return (Date.now() - new Date(d + 'T00:00:00+09:00')) / 864e5 < UPD_NEW; }
+  function updTool(name) { return UPD.tools.filter(function (t) { return t.m && new RegExp(t.m, 'i').test(name); })[0]; }
+  function updPaint() {
+    if (!$('[data-updn]')) return;
+    updLoad().then(function () {
+      $$('[data-updn]').forEach(function (el) {
+        var t = updTool(el.dataset.updn), L = t ? UPD.log.filter(function (x) { return x.t === t.k; }) : []; if (!L.length) return;
+        var a = L.filter(function (x) { return x.c === '자료'; })[0], b = L.filter(function (x) { return x.c === '개선'; })[0];
+        el.innerHTML = '<button type="button" class="updb" aria-label="' + esc(t.n) + ' 업데이트 내역 보기">' + ico('clock') + '<span>' + (a ? '자료 <b>' + esc(a.a || updMd(a.d)) + '</b>' : '') + (a && b ? ' · ' : '') + (b ? '개선 <b>' + updMd(b.d) + '</b>' : '') + '</span>' + (updIsNew(L[0].d) ? '<em>새로 바뀜</em>' : '') + '</button>';
+        el.hidden = false; el.firstChild.onclick = function () { updDlg(t.k); };
+      });
+    }).catch(function () { /* 목록을 못 받으면 카드 줄만 안 보임 */ });
+  }
+  function updDlg(k) {
+    var kind = '', n = 15;
+    openDlg('업데이트 내역', '<div id="updW">' + skel(4) + '</div>');
+    var fail = function () { var w = $('#updW'); if (!w) return; w.innerHTML = '<p class="empty">업데이트 내역을 불러오지 못했습니다.</p><p style="text-align:center"><button class="btn" id="updRe">다시 시도</button></p>'; $('#updRe').onclick = function () { updDlg(k); }; };
+    updLoad().then(function () {
+      if (!$('#updW')) return;
+      var used = UPD.tools.filter(function (t) { return UPD.log.some(function (x) { return x.t === t.k; }); }), nm = {}; UPD.tools.forEach(function (t) { nm[t.k] = t.n; });
+      $('#updW').innerHTML = '<div class="updf"><select class="inp" id="updT" aria-label="도구 고르기"><option value="">모든 도구</option>' + used.map(function (t) { return '<option value="' + t.k + '"' + (t.k === k ? ' selected' : '') + '>' + esc(t.n) + '</option>'; }).join('') + '</select>' +
+        '<div class="updk" role="group" aria-label="종류">' + [['', '전체'], ['자료', '자료'], ['개선', '개선']].map(function (x) { return '<button type="button" data-uk="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div><div id="updL"></div>';
+      var paint = function () {
+        var t = $('#updT').value, L = UPD.log.filter(function (x) { return (!t || x.t === t) && (!kind || x.c === kind); }), d = '', h = '';
+        $$('[data-uk]').forEach(function (b) { var on = b.dataset.uk === kind; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+        L.slice(0, n).forEach(function (x) {
+          if (x.d !== d) { h += (d ? '</ul>' : '') + '<h3 class="updd">' + updMd(x.d) + ' (' + '일월화수목금토'.charAt(new Date(x.d + 'T00:00:00').getDay()) + ')</h3><ul class="updu">'; d = x.d; }
+          h += '<li><span class="badge ' + (x.c === '자료' ? 'bd-link' : 'bd-cal') + '">' + esc(x.c) + '</span><div>' + (t ? '' : '<b>' + esc(nm[x.t] || x.t) + '</b>') + '<span>' + esc(x.x) + '</span></div></li>';
+        });
+        $('#updL').innerHTML = (h ? h + '</ul>' : '<p class="empty">해당하는 업데이트가 없습니다.</p>') + (L.length > n ? '<p style="text-align:center"><button type="button" class="btn" id="updM">더 보기 (' + (L.length - n) + '개 남음)</button></p>' : '');
+        var m = $('#updM'); if (m) m.onclick = function () { n += 15; paint(); };
+      };
+      $('#updT').onchange = function () { n = 15; paint(); };
+      $$('[data-uk]').forEach(function (b) { b.onclick = function () { kind = b.dataset.uk; n = 15; paint(); }; });
+      paint();
+    }).catch(fail);
+  }
+  window.hubUpd = updDlg;   // 매출 화면(안쪽 틀)의 「업데이트 내역」 단추가 부름
   function toolCard(m, feat) {
     var u = m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url);
-    return '<div class="tcell">' + toolCard0(m, feat, u) + '<div class="tfoot">' + toolGuideHtml(m, u) + (u ? favBtn(m.name === '매출 대시보드' ? 'sales' : 'm:' + m.name) : '') + '</div></div>';
+    return '<div class="tcell">' + toolCard0(m, feat, u) + '<div class="upl" data-updn="' + esc(m.name) + '" hidden></div><div class="tfoot">' + toolGuideHtml(m, u) + (u ? favBtn(m.name === '매출 대시보드' ? 'sales' : 'm:' + m.name) : '') + '</div></div>';
   }
   function toolCard0(m, feat, u) {
     var inner = '<span class="ki ' + (feat ? 't-b' : 't-t') + '">' + ico(u ? toolIco(m.name, u) : 'file') + '</span><div><b>' + esc(m.name) + (m.admin ? ' <span class="badge bd-adm">관리자</span>' : '') + (u ? '' : ' <span class="badge bd-off">준비 중</span>') + '</b><span>' + esc(m.desc) + '</span></div>';
@@ -3774,6 +3840,7 @@
     $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>' + m[1] + '</div><h1>' + m[1] + phs(m[5] || '') + '</h1></div></div>' +
       '<section class="card"><h2>' + ico(m[2]) + '도구와 바로가기</h2>' + (items.length ? '<div class="tools">' + items.map(function (x) { return toolCard(x, false); }).join('') + '</div>' : '<p class="empty">아직 연결된 도구가 없습니다.</p>') + '</section>' +
       (p === 'hr' && isAdmin() ? hdCardHtml() : '') + (TOOL_KEYS[p] ? toolCardHtml(p) : '') + (p === 'ops' ? masterCardHtml() : '');
+    updPaint();
     if (p === 'hr' && isAdmin()) hdBind();
     if (p === 'ops') masterLoad();
     if (TOOL_KEYS[p]) loadToolCard();

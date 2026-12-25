@@ -2279,3 +2279,14 @@ html.dk .sk i,html.dk .sk b,html.dk .sk u,html.dk .sk .sk-s{background:#2f2822}h
 .ffp em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:#a15c00;display:inline-flex;align-items:center;gap:4px}.ffp em.ok{color:var(--grn)}.ffp .svi{width:15px;height:15px}
 html.dk .ffp{background:#1d1915}html.dk .ffp .tb{background:#2f2822}html.dk .ffp em{color:#f4d07b}html.dk .ffp em.ok{color:#6fd39a}
 html.dk #page .tabs button.on{background:#3a66d6;color:#fff}
+
+/* 업데이트 내역 (2026-12-25) */
+.upl{margin:2px 0 0}.updb{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;width:100%;min-height:32px;padding:4px 6px;border:0;border-radius:8px;background:none;color:var(--sub);font:500 12.5px/1.4 inherit;font-family:inherit;text-align:left;cursor:pointer}
+.updb:hover{background:var(--blubg)}.updb .svi{width:15px;height:15px;flex:none}.updb b{color:var(--tx);font-weight:700}
+.updb em{font-style:normal;font-size:12px;font-weight:700;line-height:1.3;padding:2px 7px;border-radius:6px;background:var(--blubg);color:var(--blu)}
+.updf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}.updf .inp{flex:1 1 180px;min-width:0;min-height:40px}.updk{display:flex;gap:4px}
+.updk button{min-height:40px;min-width:52px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--sub);font:600 14px/1 inherit;font-family:inherit;cursor:pointer}.updk button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.updd{display:flex;align-items:center;gap:8px;margin:16px 0 2px;font-size:14px}.updu{list-style:none;margin:0;padding:0}
+.updu li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.updu li:last-child{border-bottom:0}.updu .badge{flex:none;margin-top:1px}.updu div{min-width:0}.updu b{display:block;font-size:14px}.updu span:not(.badge){font-size:14px;line-height:1.5}
+html.dk .updb:hover{background:#28221d}html.dk .updk button.on{background:#3a66d6;border-color:#3a66d6}
+@media(max-width:700px){.upl{margin:-8px 0 -6px}.updb,.updf .inp,.updk button{min-height:44px}.updk{flex:1 1 100%}.updk button{flex:1}}
