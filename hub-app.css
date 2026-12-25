@@ -2299,3 +2299,6 @@ html.dk .updb:hover{background:#28221d}html.dk .updk button.on{background:#3a66d
 .plq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px}.plq b{flex-basis:100%}
 html.dk .plt1{color:#9cc0f5}
 @media (max-width:700px){.plq .btn{min-height:44px}}
+/* 자세한 사용안내 단추 (2026-12-25) */
+.tgb .tgppt{display:flex;justify-content:center;align-items:center;gap:6px;width:100%;min-height:40px;margin-top:10px;font-size:13.5px;text-decoration:none}.tgb .tgppt .svi{width:16px;height:16px;flex:none}
+@media (max-width:700px){.tgb .tgppt{min-height:44px}}
