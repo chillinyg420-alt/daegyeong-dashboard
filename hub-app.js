@@ -355,7 +355,7 @@
   }
 
   /* 서버 요청 (2026-12-23): 읽기는 25초, 저장·파일은 2분까지만 기다림. 읽기가 안 되면 아래쪽에 「다시 시도」 줄을 보여 줌 */
-  var READS = { home: 1, dataKey: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1 };
+  var READS = { home: 1, dataKey: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, goalGet: 1 };
   var FILES = { attFile: 1, noticeFile: 1, formPhoto: 1, vaultFile: 1, promoPreview: 1, menuGuide: 1 };   // 읽기지만 오래 걸릴 수 있음
   function api(action, body, quiet) {
     var o = Object.assign({ action: action }, body || {}), read = !!READS[action];
@@ -1031,7 +1031,7 @@
       if (phase(it) === 'past') return isColl(it) && it.dday >= -7;
       return it.dday === null ? !isColl(it) : it.dday <= 7;
     });
-    todo = byD(todo.concat(rDue.filter(function (r) { var n = regD(r); return n >= -7 && n <= 7; }).map(function (r) { return { kind: 'reg', r: r }; }))).slice(0, 8);
+    todo = byD(todo.concat(rDue.filter(function (r) { var n = regD(r); return !r.done && n >= -7 && n <= 7; }).map(function (r) { return { kind: 'reg', r: r }; }))).slice(0, 8);
     var todoHtml = todo.length ? '<ul class="todo">' + todo.map(function (it) {
       if (it.kind === 'reg') return '<li class="' + uc(urgCls(regD(it.r))).trim() + '" data-rgfocus="' + esc(it.r.id) + '">' + regTag(it.r) + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="tr">' + (regGo(it.r) ? '바로가기 ›' : '보기 ›') + '</span></li>';
       var right = isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : it.done + '/' + it.total + '곳') : (it.type === '양식' ? '작성하기 ›' : '바로 이동 ›')) : '일정';
@@ -1511,7 +1511,7 @@
         api('regDone', { id: r.id, done: nv }).then(function (x) {
           r.busy = false;
           if (!x.ok) { r.done = !nv; go(st.page, true); if (!told(x)) toast(oldServer(x)); return; }
-          toast('「' + r.title + '」 ' + (nv ? '제출 완료로 표시했습니다.' : '완료 표시를 풀었습니다.'));
+          toast('「' + r.title + '」 ' + (nv ? regDoneW(r) + '로 표시했습니다.' : '완료 표시를 풀었습니다.'));
         });
       };
     });
@@ -1522,13 +1522,13 @@
         e.stopPropagation(); var r = regFind(b.dataset.rgstep), i = +b.dataset.i; if (!r || r.busy) return;
         var was = { steps: (r.steps || []).slice(), done: r.done }, on = (r.steps || []).indexOf(i) < 0, n = regFlowSteps(r.flow).length;
         r.steps = on ? (r.steps || []).concat([i]) : (r.steps || []).filter(function (x) { return x !== i; });
-        if (regIsHq(r)) { if (r.steps.length >= n) r.done = true; else if (!on) r.done = false; }   // 다 체크하면 제출 완료, 하나 풀면 같이 풀림
+        if (r.steps.length >= n) r.done = true; else if (!on) r.done = false;   // 다 체크하면 완료, 하나 풀면 같이 풀림
         r.busy = true; go(st.page, true);
         api('regStep', { id: r.id, i: i, on: on }).then(function (x) {
           r.busy = false;
           if (!x.ok) { r.steps = was.steps; r.done = was.done; go(st.page, true); if (!told(x)) toast(oldServer(x)); return; }
           r.steps = x.steps || r.steps; if (x.done !== undefined) r.done = x.done;
-          if (regIsHq(r) && r.done && !was.done) toast('「' + r.title + '」 단계를 모두 마쳐 제출 완료로 표시했습니다.');
+          if (r.done && !was.done) toast('「' + r.title + '」 단계를 모두 마쳐 ' + regDoneW(r) + '로 표시했습니다.');
           go(st.page, true);
         });
       };
@@ -1684,12 +1684,21 @@
   function regIsHq(r) { return !!r && r.when === REG_HQ; }
   function regGo(r) { var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
   function schedSx() { var v = st.sx || ls('dg_sx'); return v === 'reg' ? 'reg' : v === 'easy' ? 'easy' : v === 'mine' && isAdmin() ? 'mine' : 'items'; }   // mine = 지역장 「내 업무」(본사 보고)
-  function regList() { return Array.isArray(st.home.reg) ? st.home.reg : null; }
+  function regList() {
+    var R = Array.isArray(st.home.reg) ? st.home.reg : null;
+    if (R) R.forEach(function (r) {   // sd = 서버가 완료를 저장할 수 있음. 예전 서버면 진행 순서를 모두 체크했는지로 판단
+      if (r.sd !== undefined) return;
+      r.sd = r.done !== undefined;
+      if (!r.sd) { var n = regFlowSteps(r.flow).length; r.done = n > 0 && (r.steps || []).filter(function (i) { return i < n; }).length === n; }
+    });
+    return R;
+  }
+  function regDoneW(r) { return regIsHq(r) ? '제출 완료' : '완료'; }
   function regTag(r) { return regIsHq(r) ? '<span class="tag rg hq">본사</span>' : '<span class="tag rg">정기</span>'; }
   function regD(r) { return r.due && r.dday !== null && r.dday !== undefined ? r.dday : null; }
   function regDd(r) { var n = regD(r); return n === null ? '<b class="dd g">마감 미정</b>' : '<b class="dd ' + urgCls(n) + '">' + dLabel(n) + '</b>'; }
   function regHot(r) { var n = regD(r); return !r.done && n !== null && n <= 2; }
-  function regDoneBtn(r) { return '<button class="myc rgck' + (r.done ? ' on' : '') + '" data-rgdone="' + esc(r.id) + '" aria-pressed="' + !!r.done + '" aria-label="' + esc(r.title) + (r.done ? ' 제출 완료 취소' : ' 이번 회차 제출 완료') + '" title="' + (r.done ? '제출 완료 취소' : '이번 회차 제출 완료') + '">' + ico('check') + '</button>'; }   // 본사 보고 제출 완료 체크 (다음 주·다음 달이면 저절로 풀림)
+  function regDoneBtn(r) { return '<button class="myc rgck' + (r.done ? ' on' : '') + '" data-rgdone="' + esc(r.id) + '" aria-pressed="' + !!r.done + '" aria-label="' + esc(r.title) + (r.done ? ' ' + regDoneW(r) + ' 취소' : ' 이번 회차 ' + regDoneW(r)) + '" title="' + (r.done ? regDoneW(r) + ' 취소' : '이번 회차 ' + regDoneW(r)) + '">' + ico('check') + '</button>'; }   // 이번 회차 완료 체크 (다음 주·다음 달이면 저절로 풀림)
   /* 지역장 목록 (2026-12-24): 날짜가 지났는데 완료하지 않은 것 → 진행 중 → 예정. 완료한 것은 접어 둠 */
   function schedGroupsA(all) {
     var by = function (f) { return function (a, b) { return f(a) - f(b); }; }, dd = function (it) { return it.dday === null || it.dday === undefined ? 9999 : it.dday; };
@@ -1748,11 +1757,11 @@
   }
   function regCard(r) {
     var A = isAdmin(), link = safeUrl(r.link), n = regD(r), steps = A ? regFlowSteps(r.flow) : [];
-    var hq = regIsHq(r), wk = hq && r.rep === REG_WEEKLY, dn = hq && A && !!r.done;
+    var hq = regIsHq(r), wk = hq && r.rep === REG_WEEKLY, dn = !!r.done;
     var tg = A && !hq && r.target && r.target !== '전체' ? (r.targets || []).length : 0;
     var sd = (r.steps || []).filter(function (i) { return i < steps.length; }), kids = A ? regKids(r) : [], kd = kids.filter(kidDone).length;
     var chips = (hq ? '<span class="chp c-hq">본사 보고</span>' : '') +
-      (dn ? '<span class="chp c-ok">' + ico('check') + '제출 완료</span>' : dchip(n, r.due)) +
+      (dn ? '<span class="chp c-ok">' + ico('check') + regDoneW(r) + '</span>' : dchip(n, r.due)) +
       (wk ? '<span class="chp">' + ico('swap') + '매주 월</span>' : '') +
       (A && !hq && r.pub === false ? '<span class="chp">비공개</span>' : '') + (tg ? '<span class="chp">' + tg + '곳만</span>' : '');
     var bars = (steps.length ? thinBar(sd.length, steps.length, '단계') : '') + (kids.length ? thinBar(kd, kids.length, '하위 취합', 'kid') : '');
@@ -1777,7 +1786,7 @@
     if (A) more.push('<div class="ia"><button class="btn sm" data-rgedit="' + esc(r.id) + '" aria-label="' + esc(r.title) + ' 고치기">' + ico('edit') + '고치기</button>' + (link ? '' : '<span class="mut sm">링크 없음 · 고치기에서 넣어 주세요</span>') + '</div>');
     var cnt = '';   // 단계·하위 취합 수는 바로 위 막대에 있음
     return '<article class="item rg rg2' + (dn ? ' dn' : '') + (regHot(r) ? ' hot' : '') + '" id="rg-' + esc(r.id) + '">' +
-      '<div class="rgtop">' + (hq && A ? regDoneBtn(r) : '') + '<h3>' + esc(r.title) + '</h3>' +
+      '<div class="rgtop">' + (A && (hq || r.sd) ? regDoneBtn(r) : '') + '<h3>' + esc(r.title) + '</h3>' +
       (link ? '<a class="rggo" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.title) + ' 시트 열기">바로가기' + ico('ext') + '</a>' : '') + '</div>' +
       '<div class="chips">' + chips + '</div>' + bars +
       (more.length ? '<details class="rgmore" data-rgopen="' + esc(r.id) + '"' + (open ? ' open' : '') + '><summary>자세히' + (cnt ? ' <span class="mut">' + cnt + '</span>' : '') + '</summary>' + more.join('') + '</details>' : '') +
@@ -1791,12 +1800,12 @@
     else if (!R.length) body = '<div class="card"><p class="empty">' + (A ? '아직 정기 업무가 없습니다.<br><br><button class="btn pri" data-act="regnew">' + ico('plus') + '정기 업무 추가</button>' : '지금 우리 매장에 해당하는 정기 업무가 없습니다.') + '</p></div>';
     else {
       var byDue = function (a, b) { var x = regD(a), y = regD(b); return (x === null ? 9999 : x) - (y === null ? 9999 : y); };
-      var withDue = R.filter(function (r) { return regD(r) !== null; }).length;
-      body = '<details class="tipd"><summary>' + ico('info') + '쓰는 방법</summary><p class="rghint">' + (A ? '시기별로 모았어요. 시트 주소나 마감일이 바뀌면 카드의 <b>고치기</b>를 눌러 바꿔 주세요. 마감일은 지나고 7일 뒤 저절로 「마감 미정」으로 돌아가요.' : '매달 챙길 정기 업무예요. <b>바로가기</b>로 작성 시트를 열어요.') + ' 마감일이 잡힌 업무 <b>' + withDue + '건</b>은 홈에도 보여요.</p></details>' +
+      var withDue = R.filter(function (r) { return !r.done && regD(r) !== null; }).length;
+      body = '<details class="tipd"><summary>' + ico('info') + '쓰는 방법</summary><p class="rghint">' + (A ? '시기별로 모았어요. 시트 주소나 마감일이 바뀌면 카드의 <b>고치기</b>를 눌러 바꿔 주세요. 끝낸 업무는 <b>진행 순서</b>를 모두 체크하면 완료로 바뀌고 홈 알림에서 빠져요. 마감일은 지나고 7일 뒤 저절로 「마감 미정」으로 돌아가요.' : '매달 챙길 정기 업무예요. <b>바로가기</b>로 작성 시트를 열어요.') + ' 마감일이 잡힌 업무 <b>' + withDue + '건</b>은 홈에도 보여요.</p></details>' +
         REG_WHEN.map(function (w) {
           var g = R.filter(function (r) { return r.when === w; });
           if (!g.length) return '';
-          g = g.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return byDue(a[0], b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+          g = g.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return (a[0].done ? 1 : 0) - (b[0].done ? 1 : 0) || byDue(a[0], b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
           return '<section class="rggrp"><h2 class="rgh">' + w + ' <span>' + g.length + '건</span></h2><div class="items">' + g.map(regCard).join('') + '</div></section>';
         }).join('');
     }
@@ -2407,6 +2416,11 @@
       paint();
     }).catch(fail);
   }
+  window.hubGoal = {   // 매출 화면(안쪽 틀)의 「KPI 목표」가 씀
+    admin: function () { return !!st.home && isAdmin(); },
+    get: function () { return api('goalGet', {}, true); },
+    save: function (key, v) { return api('goalSave', { key: key, v: v }); }
+  };
   window.hubUpd = updDlg;   // 매출 화면(안쪽 틀)의 「업데이트 내역」 단추가 부름
   function toolCard(m, feat) {
     var u = m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url);

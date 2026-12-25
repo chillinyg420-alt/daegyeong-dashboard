@@ -12,8 +12,8 @@ const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v
 S.pm=S.pm||'wk';
 
 // ── 탭
-const GRP=[['sum','요약','res',['sum']],['sto','매장','st',['sto']],['prd','상품','prd',['brd','bun','best','inv']],['ana','분석','why',['tr','why','sb','tz','ins','peer','area']]];
-const NM={sum:'요약',sto:'매장',brd:'브랜드',bun:'분류',best:'베스트',inv:'재고',tr:'추이',why:'원인',sb:'매장×브랜드',tz:'시간대',ins:'인시',peer:'동업계',area:'상권',brief:'월간 브리핑',ai:'AI 분석'};
+const GRP=[['sum','요약','res',['sum','kpi']],['sto','매장','st',['sto']],['prd','상품','prd',['brd','bun','best','inv']],['ana','분석','why',['tr','why','sb','tz','ins','peer','area']]];
+const NM={sum:'요약',kpi:'KPI 목표',sto:'매장',brd:'브랜드',bun:'분류',best:'베스트',inv:'재고',tr:'추이',why:'원인',sb:'매장×브랜드',tz:'시간대',ins:'인시',peer:'동업계',area:'상권',brief:'월간 브리핑',ai:'AI 분석'};
 const subsOf=g=>g[3].filter(x=>!(x==='inv'&&!mon())&&!(x==='sb'&&!isR()));
 const grpOf=t=>GRP.find(g=>g[3].includes(t))||GRP[0];
 NAV.length=0;GRP.forEach(g=>NAV.push([g[0],g[1],g[3]]));
@@ -171,7 +171,7 @@ const monV=f=>()=>monNote()+withP(mP(),f);
 const back=f=>()=>`<a class="ti-back" data-tt="sum">‹ 요약으로</a>`+f();
 Object.keys(VIEWS).forEach(k=>{if(!['brief','ai'].includes(k))delete VIEWS[k]});
 const oBrief=VIEWS.brief,oAi=VIEWS.ai;
-Object.assign(VIEWS,{sum:()=>wk()?sumWeek():yr()?sumYear():sumMonth(),sto:vSto,brd:vP('brd'),bun:vP('bun'),best:vBst,inv:()=>vInv()+detailPanel('brand'),tr:vTr,why:vWhy2,sb:vSb,tz:monV(o1.tz),ins:monV(o1.ins),peer:()=>{const P=mP(),a=(S.D.meta.peer||{}).asof;   // 고른 달의 동업계 자료가 아직 없으면 받은 달까지의 누계로
+Object.assign(VIEWS,{kpi:()=>window.KPIV(),sum:()=>wk()?sumWeek():yr()?sumYear():sumMonth(),sto:vSto,brd:vP('brd'),bun:vP('bun'),best:vBst,inv:()=>vInv()+detailPanel('brand'),tr:vTr,why:vWhy2,sb:vSb,tz:monV(o1.tz),ins:monV(o1.ins),peer:()=>{const P=mP(),a=(S.D.meta.peer||{}).asof;   // 고른 달의 동업계 자료가 아직 없으면 받은 달까지의 누계로
   return !P.startsWith('누계')&&a&&parseInt(P)>a?`<div class="ti-info">${P} 동업계 자료를 아직 받지 못해 <b>받은 달(${a}월)까지의 누계</b>로 보여 줍니다.</div>`+withP(YTD(),o1.peer):monNote()+withP(P,o1.peer)},area:vArea2,brief:back(monV(oBrief)),ai:back(oAi)});
 
 // ── 자료 조각: 화면·기간에 필요한 것만
@@ -227,6 +227,7 @@ render=function(){
  polish(m);heads(m);m.insertAdjacentHTML('beforeend',info());
  // PDF 단추: PC는 위 오른쪽, 휴대폰은 맨 아래(첫 화면을 숫자에 내줌)
  if(pdf){pdf.querySelector('button').textContent=NAR()?'이 화면 PDF로 받기':'PDF';if(NAR())m.lastElementChild.before(pdf);else document.getElementById('tpick').append(pdf)}
+ document.documentElement.classList.toggle('k-on',S.tab==='kpi');   // KPI는 기간·매출 기준을 고르지 않음
  ts.style.display=ts.querySelector('button')?'':'none';
  // 옆으로 넘치는 표: 첫 열을 고정하고 넘친다는 것을 알려 줌
  m.querySelectorAll('.tw').forEach(w=>{const f=()=>w.classList.toggle('ov',w.scrollWidth>w.clientWidth+2&&w.scrollLeft+w.clientWidth<w.scrollWidth-4);if(w.closest('details:not([open])'))w.closest('details').addEventListener('toggle',f,{once:true});f();w.addEventListener('scroll',f,{passive:true})});
