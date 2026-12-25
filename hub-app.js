@@ -286,7 +286,7 @@
       document.execCommand('insertParagraph'); document.execCommand('insertText', false, m[1] + nx + ' ');
     });
   })();
-  function safeUrl(u) { return /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : ''; }
+  function safeUrl(u) { if (u === '#card') return u; return /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : ''; }
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function remembered() { return ls(K_REM) === '1'; }
@@ -458,11 +458,12 @@
   function memoDirty() { var a = $('#mmT'), b = $('#mmD'); return !!((a && a.value.trim()) || (b && b.value.trim())); }
   function leaveOk() {
     var s1 = shiftDirty();
+    if (cdDirty()) { if (!confirm('제출하지 않은 신상명세서 내용이 있습니다. 제출하지 않고 넘어갈까요?')) return false; CD = null; return true; }
     if (!s1 && !memoDirty()) return true;
     if (!confirm(s1 ? '저장하지 않은 근무 내용이 있습니다. 저장하지 않고 넘어갈까요?' : '저장하지 않은 메모가 있습니다. 저장하지 않고 넘어갈까요?')) return false;
     if (s1) st.sh.ed.dirty = false; return true;
   }
-  window.addEventListener('beforeunload', function (e) { if (shiftDirty() || memoDirty() || ($('#dlg').open && dlgDirty())) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (shiftDirty() || memoDirty() || cdDirty() || ($('#dlg').open && dlgDirty())) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- 로그인 ---------- */
   function step(n) {
@@ -560,7 +561,7 @@
   function logout() {
     if (!confirm('로그아웃할까요? 이 기기에 저장된 로그인 정보와 매출 대시보드 열쇠를 지웁니다.')) return;
     var sw = $('#salesWrap'); if (sw) sw.remove(); salesFrame = null; salesBad = false; document.body.classList.remove('in-sales'); $('#page').hidden = false;
-    closeDlg(); clearAll(); st = { idToken: '', who: null, me: null, home: null, page: 'home', lastPw: '', tab: 'all', kind: 'all' };
+    closeDlg(); clearAll(); CD = null; cdPass = ''; st = { idToken: '', who: null, me: null, home: null, page: 'home', lastPw: '', tab: 'all', kind: 'all' };
     if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
     toLogin();
   }
@@ -569,7 +570,7 @@
   /* 다시 열 때 바로 보여 주기 (2026-12-23): 마지막 홈 자료를 이 기기에 두었다가, 같은 날 다시 열면 기다리지 않고 먼저 그려 놓고
    * 뒤에서 최신 자료를 받아 바꿈. 날짜가 바뀌면 D-day가 틀어지므로 쓰지 않음. 보관 방식은 로그인 정보와 같음(로그인 유지 안 하면 그 창에서만). */
   function kstToday() { return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
-  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); st.home = h;
+  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); h.menus.forEach(function (m) { if (m.card) m.url = '#card'; }); st.home = h;
     window.DG_STORE = h.role === 'admin' ? '대경지역' : h.account || ''; }   // 매출 화면이 처음 보여 줄 매장 (app.js myStore)
   function homeKeep(h) { try { save(K_HOMEC, JSON.stringify(h)); } catch (e) { /* 저장 공간이 모자라면 그냥 넘어감 */ } }
   function homeCached() {
@@ -625,7 +626,7 @@
   function fromHash() {
     var want = location.hash.slice(1) || 'home';
     want = ({ week: 'sched', ai: 'home', lib: 'home' })[want] || want;   // 매출 대시보드 왼쪽 메뉴에서 넘어올 때
-    return menus().some(function (m) { return m[0] === want; }) ? want : 'home';
+    return want === 'card' || menus().some(function (m) { return m[0] === want; }) ? want : 'home';
   }
   /* 일정·취합: 휴대폰 ↔ PC 폭이 바뀌면 보기(주간 띠 ↔ 흐름·달력)를 다시 그림 */
   (function () { var mq = window.matchMedia('(max-width:700px)'), f = function () { if (st.home && st.page === 'sched') drawSched(); else if (st.home && st.page === 'shift' && !shiftDirty() && st.sh && st.sh.view !== 'month') drawShift(); };
@@ -899,7 +900,7 @@
         var o = out[+a.dataset.i]; box.hidden = true; $('#sq').value = ''; $('#tbSearch').classList.remove('open');
         if (o.f) o.f();
         else if (o.item) focusItem(o.item);
-        else if (o.url) { if (o.url === SALES_URL) go('sales'); else window.open(o.url, '_blank', 'noopener'); }
+        else if (o.url) { if (o.url === SALES_URL) go('sales'); else if (o.url === '#card') go('card'); else window.open(o.url, '_blank', 'noopener'); }
         else go(o.p);
       };
     });
@@ -907,7 +908,7 @@
 
   function go(p, keepScroll, fromBack) {
     if (!fromBack) {
-      if (p === st.page && keepScroll) { if (shiftDirty() || (p === 'my' && memoDirty())) return; }   // 적는 중이면 다시 그리지 않음
+      if (p === 'card' && p === st.page && keepScroll) return; if (p === st.page && keepScroll) { if (shiftDirty() || (p === 'my' && memoDirty())) return; }   // 적는 중이면 다시 그리지 않음
       else if (!leaveOk()) return;
     }
     if (p !== 'sched') st.kf = '';
@@ -917,7 +918,7 @@
     st.routed = true;
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else if (p === 'vault') drawVault(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else if (p === 'vault') drawVault(); else if (p === 'card') drawCard(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -1503,7 +1504,7 @@
     fitIb(P);
     P.querySelectorAll('[data-goto]').forEach(function (b) { b.onclick = function () { go(b.dataset.goto); }; });
     P.querySelectorAll('[data-item]').forEach(function (b) { b.onclick = function () { focusItem(b.dataset.item); }; if (b.tagName === 'LI') b.onkeydown = function (e) { if (e.key === 'Enter') focusItem(b.dataset.item); }; });
-    P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
+    P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && rr.card) go('card'); else if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
     P.querySelectorAll('[data-rgdone]').forEach(function (b) {
       b.onclick = function (e) {
         e.stopPropagation(); var r = regFind(b.dataset.rgdone); if (!r || r.busy) return;
@@ -1682,7 +1683,7 @@
    * 반복이 「매주 월」이면 마감일이 늘 다가오는 월요일(서버가 계산). */
   var REG_HQ = '본사', REG_WEEKLY = '매주 월';
   function regIsHq(r) { return !!r && r.when === REG_HQ; }
-  function regGo(r) { var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
+  function regGo(r) { if (r.card) return '#card'; var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
   function schedSx() { var v = st.sx || ls('dg_sx'); return v === 'reg' ? 'reg' : v === 'easy' ? 'easy' : v === 'mine' && isAdmin() ? 'mine' : 'items'; }   // mine = 지역장 「내 업무」(본사 보고)
   function regList() {
     var R = Array.isArray(st.home.reg) ? st.home.reg : null;
@@ -1756,7 +1757,7 @@
     return n === null ? '<span class="chp c-g">' + ico('cal') + '마감 미정</span>' : '<span class="chp c-' + urgCls(n) + '">' + ico('cal') + esc(dLabel(n)) + '<i>' + md(due) + (extra || '') + '</i></span>';
   }
   function regCard(r) {
-    var A = isAdmin(), link = safeUrl(r.link), n = regD(r), steps = A ? regFlowSteps(r.flow) : [];
+    var A = isAdmin(), link = r.card ? '#card' : safeUrl(r.link), n = regD(r), steps = A ? regFlowSteps(r.flow) : [];
     var hq = regIsHq(r), wk = hq && r.rep === REG_WEEKLY, dn = !!r.done;
     var tg = A && !hq && r.target && r.target !== '전체' ? (r.targets || []).length : 0;
     var sd = (r.steps || []).filter(function (i) { return i < steps.length; }), kids = A ? regKids(r) : [], kd = kids.filter(kidDone).length;
@@ -1764,7 +1765,7 @@
       (dn ? '<span class="chp c-ok">' + ico('check') + regDoneW(r) + '</span>' : dchip(n, r.due)) +
       (wk ? '<span class="chp">' + ico('swap') + '매주 월</span>' : '') +
       (A && !hq && r.pub === false ? '<span class="chp">비공개</span>' : '') + (tg ? '<span class="chp">' + tg + '곳만</span>' : '');
-    var bars = (steps.length ? thinBar(sd.length, steps.length, '단계') : '') + (kids.length ? thinBar(kd, kids.length, '하위 취합', 'kid') : '');
+    var bars = (steps.length ? thinBar(sd.length, steps.length, '단계') : '') + (kids.length ? thinBar(kd, kids.length, '하위 취합', 'kid') : '') + (r.card && A ? thinBar(r.card.done, r.card.n, '매장 제출', 'kid') : '');
     var open = !!(st.rgOpen || {})[r.id];
     var more = [];
     if (r.note) more.push('<p class="rgnote">' + esc(r.note) + '</p>');
@@ -1787,7 +1788,7 @@
     var cnt = '';   // 단계·하위 취합 수는 바로 위 막대에 있음
     return '<article class="item rg rg2' + (dn ? ' dn' : '') + (regHot(r) ? ' hot' : '') + '" id="rg-' + esc(r.id) + '">' +
       '<div class="rgtop">' + (A && (hq || r.sd) ? regDoneBtn(r) : '') + '<h3>' + esc(r.title) + '</h3>' +
-      (link ? '<a class="rggo" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.title) + ' 시트 열기">바로가기' + ico('ext') + '</a>' : '') + '</div>' +
+      (link ? '<a class="rggo" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.title) + (r.card ? (A ? ' 취합 현황">취합 현황' : r.done ? ' 보기">제출함' : ' 작성하기">작성하기') : ' 시트 열기">바로가기' + ico('ext')) + '</a>' : '') + '</div>' +
       '<div class="chips">' + chips + '</div>' + bars +
       (more.length ? '<details class="rgmore" data-rgopen="' + esc(r.id) + '"' + (open ? ' open' : '') + '><summary>자세히' + (cnt ? ' <span class="mut">' + cnt + '</span>' : '') + '</summary>' + more.join('') + '</details>' : '') +
       '</article>';
@@ -2446,7 +2447,7 @@
     [/근무|연차|휴무/, '근무표와 연차 현황을 볼 때'],
     [/평가/, '평가 기간에 평가표를 쓸 때. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
     [/인사\s*이동/, '인사이동 요청을 적을 때'],
-    [/신상/, '새로 온 직원의 기본 정보를 적을 때. 개인정보라 정해진 칸에만 적습니다.'],
+    [/신상/, '매달 초, 점장·매니저 신상명세서에서 바뀐 내용을 낼 때'],
     [/안전\s*교육/, '안전교육 대상자를 교육하고 결과를 남길 때'],
     [/점간\s*이동/, '다른 매장과 재고를 주고받을 때. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
     [/추출/, '스타일별로 매장 재고와 판매를 뽑아 볼 때'],
@@ -2468,7 +2469,7 @@
     [/주요\s*일정|근무\s*인원/, '■ 언제 쓰나요\n이번 주 지역 주요 일정과 매장별 근무 인원을 한눈에 볼 때\n■ 이렇게 씁니다\n1. 카드를 눌러 시트를 엽니다.\n2. 위쪽에서 이번 주 날짜와 주요 일정을 확인합니다.\n3. 우리 매장 줄에서 날짜별 근무 인원을 보고 행사·방문 날 인원이 맞는지 봅니다.\n■ 주의\n인원이 실제와 다르면 근무일정·연차에서 먼저 고쳐 주세요.'],
   [/근무|연차|휴무/, '■ 언제 쓰나요\n우리 매장 근무 스케줄과 연차를 적고 남은 연차를 볼 때\n■ 이렇게 씁니다\n1. 열리면 우리 매장을 고릅니다.\n2. 날짜마다 직원별 근무·휴무·연차를 적습니다.\n3. 공휴일과 수당일은 22개 매장 공통으로 저절로 반영됩니다.\n4. 적은 내용은 저장되어 다른 기기에서 열어도 그대로 보입니다.\n■ 주의\n매장 이름을 바꾸면 기록이 새로 시작됩니다. 바꾸기 전에 화면의 ⚙️ → 데이터 내보내기로 먼저 받아 두세요.'],
     [/평가/, '■ 언제 쓰나요\n채용 면접 뒤 면접 평가표를 낼 때, 또는 퇴사했던 직원을 다시 뽑을 때(재입사 보고)\n■ 이렇게 씁니다\n1. 면접 평가: 평가자, 지원자, 입사유형, 면접일자, 출근예정일, 출근매장을 적습니다.\n2. 10개 항목마다 점수와 의견을 적으면 총점이 나옵니다. 다 적었으면 제출합니다.\n3. 지역장이 검토하고 합격 여부를 정하면 결과가 발송됩니다.\n4. 재입사 보고: 이름, 기존 사번, 퇴사 매장, 퇴사일, 퇴사 사유, 재입사 예정 매장, 입사 희망일을 적고 제출합니다.\n■ 주의\n생년월일 같은 개인정보는 정해진 칸에만 적습니다. 진행 단계(접수 → 검토 → 발송완료)는 아래 「도구 진행 현황」에서 봅니다.'],
-    [/신상/, '■ 언제 쓰나요\n매달 1회, 점장·매니저 신상명세서를 낼 때\n■ 이렇게 씁니다\n1. 시트 아래 「점장 양식_(복사해서 사용)」이나 「매니저 양식_(복사해서 사용)」 탭을 오른쪽 클릭 → 「복사」를 누릅니다.\n2. 복사된 탭 이름을 「매장명_이름 직책」으로 바꿉니다. 예: ST 대구○○점_홍길동 점장\n3. 양식의 칸을 채웁니다.\n4. 이미 내 탭이 있으면 새로 만들지 말고, 내 탭에서 바뀐 내용만 고칩니다.\n■ 주의\n개인정보가 담긴 문서입니다. 다른 사람의 탭은 열거나 고치지 마세요.'],
+    [/신상/, '■ 언제 쓰나요\n매달 초, 점장·매니저 신상명세서를 낼 때\n■ 이렇게 씁니다\n1. 카드를 누르고 비밀번호를 한 번 더 넣습니다. 지난 내용이 채워진 채로 열립니다.\n2. 바뀐 칸만 고칩니다. 고친 칸은 노란색으로 보입니다.\n3. 매니저가 있으면 위쪽 이름을 눌러 매니저 것도 확인하고, 「점장 종합의견」을 적습니다.\n4. 맨 아래 「제출」을 누릅니다. 바뀐 것이 없으면 「변경 없음으로 제출」을 누르면 끝납니다.\n■ 주의\n우리 매장 것만 보입니다. 낸 뒤에도 바꿔서 다시 낼 수 있습니다.'],
     [/안전\s*교육/, '■ 언제 쓰나요\n매달 산업재해 고위험 직책자 안전교육을 한 뒤 결과를 남길 때\n■ 이렇게 씁니다\n1. 이번 달 탭을 엽니다. 예: 「2026년12월」\n2. 표에서 우리 매장 줄을 찾습니다.\n3. 교육을 마친 뒤 「교육 인원수」와 「교육 일자」를 적습니다.\n4. 특이사항이 있으면 「비고」에 적습니다.\n■ 주의\n교육하기 전에 미리 적지 마세요. 실제로 교육한 날짜와 인원만 적습니다.'],
     [/점간\s*이동/, '■ 언제 쓰나요\n우리 매장에 없는 사이즈를 다른 매장 재고에서 받아오고 싶을 때, 안 팔리는 재고를 필요한 매장에 보낼 때\n■ 이렇게 씁니다\n1. 오른쪽 위에서 내 매장을 고릅니다.\n2. 목록에서 상품을 누르고, 필요한 사이즈 칸을 눌러 담습니다. 한 번 누를 때마다 1족씩 담깁니다.\n3. 오른쪽 아래 「예약 목록」에서 확인하고 「예약 완료」를 누르면 끝입니다. ARS 요청은 하지 않아도 됩니다.\n4. 지역장이 모아서 본부에 요청하고, 본부 이동 지시에 따라 출고·입고합니다.\n5. 안 팔리는 재고는 위쪽 「보낼 재고」에서 확인하고 「보내기 확정」을 누릅니다.\n■ 주의\n필요 없어진 예약은 본부에 요청되기 전에 「예약내역」에서 취소해 주세요. 요청된 뒤에는 지역장에게 말해 주세요.'],
     [/추출/, '■ 언제 쓰나요\n우리 매장에 무엇이 몇 개 있고 얼마나 팔렸는지, 다른 매장은 파는데 우리에겐 없는 상품이 무엇인지 볼 때\n■ 이렇게 씁니다\n1. ARS에서 엑셀을 받습니다. 꼭 필요한 것은 점재고 하나입니다(스타일별 입출고실적조회(점) 또는 바코드 출력).\n2. 「파일 넣기」에 받은 파일을 끌어다 놓습니다. 어떤 파일인지는 도구가 알아서 알아봅니다.\n3. 「매장 고르기」에서 우리 매장을 고릅니다.\n4. 알고 싶은 것에 맞는 버튼을 누릅니다: 🔵 재고·판매 정리 / 🟢 타매장 판매·내 재고없음 / 🟣 상품 리스트 중 미보유\n5. 「엑셀 받기」로 결과를 내려받습니다.\n■ 주의\n🟢 버튼은 판매현황(스타일별 판매현황상세) 파일도 있어야 합니다. 처음이면 화면의 「📖 사용 방법」을 펼쳐 보세요.'],
@@ -2557,7 +2558,7 @@
     qrLoad = new Promise(function (ok) { var sc = document.createElement('script'); sc.src = 'qrcode.js?v=20261217k'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); })
       .then(function () { var b = $('.qrbig[data-u]'); if (b && !b.innerHTML) b.innerHTML = qrSvg(b.dataset.u); });
   }
-  function qrUrl(u) { try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
+  function qrUrl(u) { if (u === '#card') return ''; try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
   function qrSvg(text) {
     if (!window.qrcode) { needQr(); return ''; }
     if (!text) return '';
@@ -3879,6 +3880,214 @@
     if (TOOL_KEYS[p]) loadToolCard();
   }
 
+  /* ---------- 신상명세서 (2026-12-25): 점장은 지난 내용에서 바뀐 것만 고쳐 제출 → 취합 시트에 자동 기입. 지역장은 취합 현황 ----------
+     평가 이력·지역장 종합의견·현재 등급은 서버가 점장에게 보내지 않음. 적던 내용은 이 기기에 저장하지 않음(개인정보) */
+  var CD = null, cdPass = '';   // CD: {ym, due, cards:[{id, who, mgr, f, t, F(고친 값), T(고친 표), pic, sub}], i(보는 카드)}
+  var CD_SEC = [   // [제목, 칸들] 칸: [이름, 표시, 고를 것 | 보기 글, 넓게]
+    ['기본 정보', [['no', '사번', '숫자'], ['join', '입사일자', '예: 2024.03.02'], ['birth', '생년월일', '예: 2000.01.02'], ['marry', '혼인 여부', ['미혼', '기혼']], ['home', '본가 주소', '예: 대구광역시 달서구 ○○동', 1, '부모님·가족이 함께 사는 주소입니다. 상세주소(동·호수)는 생략합니다.'], ['live', '현 거주지', '예: 대구광역시 달서구 ○○동', 1, '본가가 아니라 <b>지금 본인이 실제로 살고 있는 주소</b>입니다. 상세주소는 생략합니다. 회사숙소를 지원받고 있으면 끝에 [회사숙소]라고 적습니다.'], ['up1', '점장(인턴) 승급일', '예: 2026.01'], ['up2', '점장(연봉) 승급일', '예: 2026.01'], ['upm', '매니저 승급일', '예: 2026.01']]],
+    ['근무 조건', [['car', '차량 보유', ['보유', '미보유']], ['drive', '운전 가능', ['가능', '불가']], ['hope', '점장 승급 희망', ['희망', '미희망']], ['nohope', '미희망 사유', '승급을 희망하지 않는 까닭', 1], ['away', '타지역 근무 가능', ['가능', '불가'], 1, '<b>타지역</b>은 출퇴근이 안 되는 거리라 숙소 지원이 필요한 지역입니다.'], ['noaway', '타지역 이동 불가 사유', '이동이 어려운 까닭', 1]]],
+    ['자사 근무 이력', 'hist', ['근무 매장', '근무기간', '비고'], ['ST 대구○○점', '2024.03~현재', '2026.01 승급'], '처음 근무한 매장부터 지금 매장까지 적습니다. 승급한 달은 비고에 적습니다.'],
+    ['타지역 근무 경험', 'far', ['근무 매장', '근무기간'], ['ST 부산○○점', '2022.03~2023.02'], '출퇴근이 어려운 거리라 <b>회사 숙소를 지원받아 근무한 매장</b>만 적습니다.'],
+    ['자사 재입사 경력', 're', ['퇴사 시 최종직책', '재입사 전 근무기간'], ['매니저', '2019.03~2021.05'], '퇴사했다가 다시 입사한 사람만 적습니다.'],
+    ['동종업계 근무 이력', 'peer', ['근무처', '직책', '근무기간'], ['회사·매장', '매니저', '2018.01~2019.02']],
+    ['어학능력', 'lang', ['외국어', '회화 수준', '시험·점수'], ['영어', ['상', '중', '하'], 'TOEIC 800']],
+    ['보유 자격증', 'cert', ['자격증명', '등급', '취득연도'], ['유통관리사', '2급', '2023']],
+    ['점장 종합의견', [['opinion', '매니저에 대한 점장 의견', '강점, 보완할 점, 승급 준비 정도', 2]]],
+    ['기타·특이사항', [['etc', '알릴 내용이 있으면 적어 주세요', '예: 휴직 예정, 일본연수 가능', 2]]]
+  ];
+  function cdDirty() { return !!(CD && st.page === 'card' && CD.cards && CD.cards.some(function (c) { return cdDiff(c).length; })); }
+  function cdRows(L) { return (L || []).map(function (r) { return r.map(function (x) { return String(x || '').trim(); }); }).filter(function (r) { return r.join(''); }); }
+  function cdDiff(c) {   // 바뀐 항목 이름들
+    var o = [];
+    CD_SEC.forEach(function (s) {
+      if (Array.isArray(s[1])) s[1].forEach(function (f) { if (f[0] in c.F && String(c.F[f[0]]).trim() !== c.f[f[0]]) o.push(s[1].length === 1 ? s[0] : f[1]); });
+      else if (c.T[s[1]] && JSON.stringify(cdRows(c.T[s[1]])) !== JSON.stringify(c.t[s[1]])) o.push(s[0]);
+    });
+    if (c.pic) o.push('사진'); return o;
+  }
+  function cdVal(c, k) { return k in c.F ? c.F[k] : c.f[k]; }
+  function cdHead() {
+    return '<div class="ph"><div><div class="crumb"><a href="#hr" data-cdback>인사·근태</a><span>›</span>신상명세서</div><h1>신상명세서' + phs(isAdmin() ? '매장이 낸 신상명세서를 한눈에 봅니다' : '지난 내용에서 바뀐 것만 고쳐서 냅니다') + '</h1></div></div>';
+  }
+  function cdYm(ym) { return +String(ym).slice(5) + '월'; }
+  function cdDue(r) { if (!r.due) return ''; var n = dDiff(st.home.today, r.due); return dchip(n, r.due); }
+  function drawCard() {
+    $$('#sbnav [data-p="hr"], #mbar [data-p="hr"]').forEach(function (b) { b.classList.add('on'); });
+    if (isAdmin()) return cdAdmin();
+    if (CD && Date.now() - CD.t0 > 18e5) { CD = null; cdPass = ''; }   // 30분 지나면 다시 비밀번호
+    if (CD) return cdDraw();
+    if (cdPass) return cdOpen({ pass: cdPass });
+    cdGate('');
+  }
+  function cdPaint(h) { $('#page').innerHTML = cdHead() + h; var b = $('[data-cdback]'); if (b) b.onclick = function (e) { e.preventDefault(); go('hr'); }; }
+  function cdGate(err) {
+    CD = null; cdPass = '';
+    cdPaint('<form class="card cdgate" id="cdG"><h2>' + ico('lock') + '비밀번호 확인</h2><p class="mut sm">개인정보가 있어 한 번 더 확인합니다. 허브에 들어올 때 쓰는 비밀번호입니다.</p>' +
+      '<label class="fld">비밀번호<input type="password" id="cdPw" autocomplete="current-password" maxlength="60"></label>' + (err ? '<p class="hb-alert r" role="alert">' + ico('alert') + '<span>' + esc(err) + '</span></p>' : '') +
+      '<button class="btn pri" type="submit">열기</button></form>');
+    var f = $('#cdG'), i = $('#cdPw'); if (window.matchMedia('(hover:hover)').matches || err) i.focus();
+    f.onsubmit = function (e) { e.preventDefault(); if (!i.value) { i.focus(); return; } cdOpen({ pw: i.value }); };
+  }
+  function cdOpen(q, done) {
+    if (!done) cdPaint('<section class="card">' + skel(6) + '</section>');
+    api('cardOpen', q).then(function (r) {
+      if (r.code === 'AUTH') return;
+      if (!r.ok) { cdPass = ''; if (st.page === 'card') cdGate(q.pw || r.code !== 'PW' ? oldServer(r) : ''); return; }
+      cdPass = r.pass; var i = CD ? CD.i : 0; r.i = Math.min(i, Math.max(0, r.cards.length - 1)); r.cards.forEach(function (c) { c.F = {}; c.T = {}; }); r.t0 = Date.now(); CD = r;
+      if (st.page === 'card') cdDraw();
+    });
+  }
+  /* 비어 있는 꼭 필요한 칸 (서버 cardMiss_와 같은 기준) */
+  function cdMiss(c) {
+    var o = [], v = function (k) { return String(cdVal(c, k) || '').trim(); }, has = function (k) { return k in c.f; };
+    [['no', '사번'], ['join', '입사일자'], ['birth', '생년월일'], ['marry', '혼인 여부'], ['home', '본가 주소'], ['live', '현 거주지'], ['upm', '매니저 승급일'], ['car', '차량 보유'], ['drive', '운전 가능'], ['hope', '점장 승급 희망'], ['away', '타지역 근무 가능'], ['opinion', '점장 종합의견']].forEach(function (x) { if (has(x[0]) && !v(x[0])) o.push(x[1]); });
+    if (has('up1') && !v('up1') && !/부점장/.test(c.f.job)) o.push('점장(인턴) 승급일');
+    if (v('hope') === '미희망' && !v('nohope')) o.push('미희망 사유');
+    if (v('away') === '불가' && !v('noaway')) o.push('타지역 이동 불가 사유');
+    if (!cdRows(c.T.hist || c.t.hist).length) o.push('자사 근무 이력');
+    if (!c.photo && !c.pic) o.push('사진');
+    return o;
+  }
+  function cdField(c, f) {
+    var k = f[0], v = cdVal(c, k), ch = k in c.F && String(v).trim() !== c.f[k], h = f[2];
+    if ((k === 'nohope' && cdVal(c, 'hope') !== '미희망' && !v) || (k === 'noaway' && cdVal(c, 'away') !== '불가' && !v)) return '';   // 해당할 때만 보임
+    var tip = f[4] ? '<p class="cdtip" id="cdh_' + k + '">' + f[4] + (k === 'away' && c.mgr ? ' 점장으로 승급하고 숙소를 지원받는 경우를 기준으로 고릅니다.' : '') + '</p>' : '';
+    var cls = 'cdf' + (f[3] ? ' w' : '') + (ch ? ' ch' : ''), tag = ch ? '<em class="cdt y">바뀜</em>' : v ? '' : '<em class="cdt">비어 있음</em>', was = ch && c.f[k] ? '<small>전: ' + esc(c.f[k]) + '</small>' : '';
+    if (Array.isArray(h)) {
+      var L = v && h.indexOf(v) < 0 ? h.concat(v) : h;
+      return '<fieldset class="' + cls + '"><legend>' + f[1] + tag + '</legend>' + tip + '<div class="cdseg">' + L.map(function (x) { return '<button type="button" data-cdk="' + k + '" data-v="' + esc(x) + '" aria-pressed="' + (x === v) + '"' + (x === v ? ' class="on"' : '') + '>' + esc(x) + '</button>'; }).join('') + '</div>' + was + '</fieldset>';
+    }
+    var dorm = k === 'live' ? '<button type="button" class="btn sm cddorm" data-cddorm aria-pressed="' + /회사숙소/.test(v) + '">' + ico('home') + '회사숙소 지원받고 있어요</button>' : '';
+    return '<div class="cdw' + (f[3] ? ' w' : '') + '"><label class="' + cls + '"><span>' + f[1] + tag + '</span>' + tip + (f[3] === 2 ? '<textarea rows="3" maxlength="1000" data-cdi="' + k + '" placeholder="' + h + '">' + esc(v) + '</textarea>' : '<input data-cdi="' + k + '" maxlength="200" value="' + esc(v) + '" placeholder="' + h + '">') + was + '</label>' + dorm + '</div>';
+  }
+  function cdTable(c, s) {
+    var k = s[1], L = c.T[k] || c.t[k], n = s[2].length;
+    return (L.length ? '<div class="cdtb n' + n + '"><div class="cdth" aria-hidden="true">' + s[2].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '<i></i></div>' + L.map(function (r, i) {
+      return '<div class="cdtr">' + s[2].map(function (nm, j) {
+        var p = s[3][j], a = ' data-cdr="' + k + '" data-r="' + i + '" data-c="' + j + '" aria-label="' + nm + ' ' + (i + 1) + '번째 줄"';
+        if (Array.isArray(p)) return '<select' + a + '><option value="">' + nm + '</option>' + (r[j] && p.indexOf(r[j]) < 0 ? p.concat(r[j]) : p).map(function (x) { return '<option' + (x === r[j] ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+        return '<input' + a + ' maxlength="200" value="' + esc(r[j]) + '" placeholder="' + p + '">';
+      }).join('') + '<button type="button" class="cdx" data-cddel="' + k + '" data-r="' + i + '" aria-label="' + (i + 1) + '번째 줄 지우기">' + ico('trash') + '</button></div>';
+    }).join('') + '</div>' : '<p class="mut sm cdno">없음</p>') +
+      '<button type="button" class="btn sm" data-cdadd="' + k + '">' + ico('plus') + '줄 추가</button>';
+  }
+  function cdDraw() {
+    if (!CD.cards.length) { cdPaint('<section class="card"><p class="empty">취합 시트에 우리 매장 카드가 아직 없습니다. 지역장에게 알려 주세요.</p></section>'); return; }
+    var c = CD.cards[CD.i], all = CD.cards.every(function (x) { return x.sub; });
+    var at = CD.cards.map(function (x) { return x.sub ? x.sub.at : ''; }).sort().pop();
+    cdPaint('<div class="cdtop">' + (all ? '<p class="hb-alert b">' + ico('check') + '<span><b>' + cdYm(CD.ym) + ' 제출 완료</b> · ' + esc(at) + '<br>고칠 것이 생기면 바꿔서 다시 내면 됩니다.</span></p>'
+        : '<p class="cdlead"><b>' + cdYm(CD.ym) + ' 신상명세서</b>' + cdDue(CD) + '<span>바뀐 내용만 고치고 아래 단추를 누르면 끝납니다.</span></p>') +
+      (CD.cards.length > 1 ? '<div class="cdtabs" role="tablist">' + CD.cards.map(function (x, i) { return '<button type="button" role="tab" aria-selected="' + (i === CD.i) + '" data-cdt="' + i + '"' + (i === CD.i ? ' class="on"' : '') + '><b>' + esc(x.who) + '</b><span>' + esc(x.f.job || (x.mgr ? '매니저' : '점장')) + '</span><em data-cdn="' + i + '"></em></button>'; }).join('') + '</div>' : '') + '</div>' +
+      '<div class="cdg">' + CD_SEC.map(function (s, si) {
+        var F = Array.isArray(s[1]) ? s[1].filter(function (f) { return f[0] in c.f; }) : null; if (F && !F.length) return '';
+        var body = F ? '<div class="cdfs">' + F.map(function (f) { return cdField(c, f); }).join('') + '</div>' : cdTable(c, s);
+        if (!si) body = '<div class="cdp">' + (c.pic ? '<img src="' + c.pic + '" alt="새 사진">' : '<span class="cdph">' + ico(c.photo ? 'check' : 'people') + '</span>') + '<div><b>' + esc(c.who) + ' <small>' + esc(c.f.job || '') + '</small></b><span class="mut sm">사진 ' + (c.pic ? '새로 고름' : c.photo ? '있음' : '없음') + '</span></div><label class="btn sm">' + (c.photo || c.pic ? '사진 바꾸기' : '사진 넣기') + '<input type="file" accept="image/*" id="cdPic" class="vh"></label></div>' + body;
+        return '<section class="card cds' + (!F && !(c.T[s[1]] || c.t[s[1]]).length ? ' no' : '') + '" data-si="' + si + '"><h2>' + s[0] + '</h2>' + (!F && s[4] ? '<p class="cdtip">' + s[4] + '</p>' : '') + body + '</section>';
+      }).join('') + '</div><div class="cdbar"><span id="cdSum"></span><button class="btn pri" id="cdGo"></button></div>');
+    cdBind(); cdBarUp();
+  }
+  function cdBarUp() {
+    var n = 0, w = []; CD.cards.forEach(function (c, i) { var d = cdDiff(c), e = $('[data-cdn="' + i + '"]'); n += d.length; if (d.length) w.push((CD.cards.length > 1 ? c.who + ': ' : '') + d.join(', ')); if (e) e.textContent = d.length ? d.length + '건 바뀜' : ''; });
+    var again = CD.cards.every(function (x) { return x.sub; }), b = $('#cdGo'); if (!b) return;
+    var ms = CD.cards.reduce(function (a, c) { return a + cdMiss(c).length; }, 0);
+    $('#cdSum').innerHTML = (ms ? '<b class="cdmb">빈칸 ' + ms + '</b> ' : '') + esc(n ? w.join(' / ') : again ? '이번 달은 이미 냈습니다.' : '바뀐 것이 없으면 그대로 누르세요.');
+    b.textContent = n ? '바뀐 ' + n + '건 제출' : '변경 없음으로 제출'; b.hidden = !n && again;
+  }
+  function cdSec(el) {   // 그 칸 묶음만 다시 그림
+    var sc = el.closest('.cds'), y = window.scrollY; if (!sc) return; var si = +sc.dataset.si; cdDraw(); window.scrollTo(0, y); return $('.cds[data-si="' + si + '"]');
+  }
+  function cdBind() {
+    var c = CD.cards[CD.i], P = $('#page');
+    $$('[data-cdt]').forEach(function (b) { b.onclick = function () { CD.i = +b.dataset.cdt; cdDraw(); }; });
+    P.querySelectorAll('[data-cdk]').forEach(function (b) { b.onclick = function () { var k = b.dataset.cdk, v = b.dataset.v; c.F[k] = cdVal(c, k) === v ? c.f[k] === v ? v : '' : v; var s = cdSec(b), x = s && s.querySelector('[data-cdk="' + k + '"][data-v="' + v + '"]'); if (x) x.focus({ preventScroll: true }); }; });
+    P.querySelectorAll('[data-cdi]').forEach(function (i) {
+      i.oninput = function () { var k = i.dataset.cdi, w = i.closest('.cdf'), ch = i.value.trim() !== c.f[k], e = w.querySelector('.cdt'), s; c.F[k] = i.value; w.classList.toggle('ch', ch);
+        if (e) e.remove(); if (ch || !i.value.trim()) { s = document.createElement('em'); s.className = 'cdt' + (ch ? ' y' : ''); s.textContent = ch ? '바뀜' : '비어 있음'; w.querySelector('span').appendChild(s); }
+        cdBarUp(); };
+    });
+    var dm = $('[data-cddorm]'); if (dm) dm.onclick = function () { var i = $('[data-cdi="live"]'), v = i.value, on = /회사숙소/.test(v); i.value = on ? v.replace(/\s*\[?회사숙소\]?\s*/g, ' ').trim() : (v.trim() + ' [회사숙소]').trim(); dm.setAttribute('aria-pressed', !on); i.oninput(); };
+    var T = function (k) { return c.T[k] || (c.T[k] = c.t[k].map(function (r) { return r.slice(); })); };
+    P.querySelectorAll('[data-cdr]').forEach(function (i) { i.oninput = i.onchange = function () { T(i.dataset.cdr)[+i.dataset.r][+i.dataset.c] = i.value; cdBarUp(); }; });
+    P.querySelectorAll('[data-cddel]').forEach(function (b) { b.onclick = function () {
+      var k = b.dataset.cddel, i = +b.dataset.r, r = T(k).splice(i, 1)[0]; cdSec(b);
+      if (r.join('').trim()) toastUndo('한 줄을 지웠습니다.', function (x, end) { T(k).splice(i, 0, r); end(); if (st.page === 'card' && CD) cdDraw(); });
+    }; });
+    P.querySelectorAll('[data-cdadd]').forEach(function (b) { b.onclick = function () {
+      var k = b.dataset.cdadd, n = CD_SEC.filter(function (s) { return s[1] === k; })[0][2].length, r = []; while (r.length < n) r.push(''); T(k).push(r);
+      var s = cdSec(b), x = s && s.querySelectorAll('.cdtr'); if (x && x.length) x[x.length - 1].querySelector('input').focus();
+    }; });
+    var p = $('#cdPic'); if (p) p.onchange = function () {
+      if (!p.files[0]) return; cdShrink(p.files[0]).then(function (d) { c.pic = d; cdDraw(); }, function (e) { toast(e.message || '사진을 읽지 못했습니다.'); });
+    };
+    $('#cdGo').onclick = cdTry;
+  }
+  function cdShrink(file) {   // 증명사진 비율(3:4)로 가운데를 잘라 480×640
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var w = im.naturalWidth, h = im.naturalHeight, cw = Math.min(w, h * 3 / 4), ch = cw * 4 / 3, c = document.createElement('canvas'); c.width = 480; c.height = 640;
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 480, 640); g.drawImage(im, (w - cw) / 2, (h - ch) * .3, cw, ch, 0, 0, 480, 640); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .85));
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); no(new Error('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.')); }; im.src = u;
+    });
+  }
+  function cdTry() {   // 빈칸이 있으면 한 번 알려 주고, 없으면 바로 제출
+    var L = CD.cards.map(function (c, i) { return [c, i, cdMiss(c)]; }).filter(function (x) { return x[2].length; }); if (!L.length) return cdSend();
+    openDlg('빈칸이 남아 있습니다', L.map(function (x) { return '<div class="cdms"><b>' + esc(x[0].who) + '</b><span>' + x[2].map(esc).join(', ') + '</span></div>'; }).join('') + '<p class="mut sm">해당 없는 칸이면 그대로 내도 됩니다. 지역장 화면에 빈칸으로 표시됩니다.</p>',
+      '<button class="btn" id="cdSkip">그대로 제출</button><button class="btn pri" id="cdFill">빈칸 채우기</button>');
+    $('#cdSkip').onclick = function () { closeDlg(); cdSend(); };
+    $('#cdFill').onclick = function () {
+      closeDlg(); CD.i = L[0][1]; cdDraw(); var e = $$('#page .cds .cdt').filter(function (x) { return !x.classList.contains('y') && L[0][2].some(function (n) { return x.parentElement.textContent.indexOf(n) === 0; }); })[0];
+      if (e) { e.scrollIntoView({ block: 'center' }); var q = e.closest('.cdf').querySelector('input,textarea,button'); if (q) q.focus({ preventScroll: true }); }
+    };
+  }
+  function cdSend() {
+    var n = 0, body = CD.cards.map(function (c) {
+      var o = { id: c.id, f: {}, t: {} }; n += cdDiff(c).length;
+      Object.keys(c.F).forEach(function (k) { if (String(c.F[k]).trim() !== c.f[k]) o.f[k] = [c.f[k], c.F[k]]; });
+      Object.keys(c.T).forEach(function (k) { var L = cdRows(c.T[k]); if (JSON.stringify(L) !== JSON.stringify(c.t[k])) o.t[k] = [c.t[k], L]; });
+      if (c.pic) o.photo = c.pic.split(',')[1]; return o;
+    });
+    api('cardSave', { pass: cdPass, cards: body }).then(function (r) {
+      if (!r.ok) {
+        if (r.code === 'PW') { toast('시간이 지나 저장하지 못했습니다. 비밀번호를 넣으면 이어서 낼 수 있습니다.'); cdAgain(); return; }
+        if (!told(r)) toast(oldServer(r)); return;
+      }
+      (st.home.reg || []).forEach(function (x) { if (x.card) { x.done = true; x.card.done = x.card.n; } });
+      CD.cards.forEach(function (c) { c.F = {}; c.T = {}; c.pic = ''; });
+      toast(n ? '제출했습니다. 바뀐 ' + n + '건이 시트에 저장됐습니다.' : '「변경 없음」으로 제출했습니다.'); window.scrollTo(0, 0); cdOpen({ pass: cdPass }, 1);
+    });
+  }
+  function cdAgain() {   // 30분이 지났을 때: 적은 내용은 그대로 두고 비밀번호만 다시
+    openDlg('비밀번호 확인', '<label class="fld">비밀번호<input type="password" id="cdPw2" autocomplete="current-password" maxlength="60"></label>', '<button class="btn" data-close>닫기</button><button class="btn pri" id="cdPwGo">확인하고 제출</button>');
+    var f = function () { var v = $('#cdPw2').value; if (!v) return; api('cardOpen', { pw: v }).then(function (r) { if (!r.ok) { if (!told(r)) toast(r.err); return; } cdPass = r.pass; closeDlg(); cdSend(); }); };
+    $('#cdPwGo').onclick = f; $('#cdPw2').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#cdPwGo').click(); } }; $('#cdPw2').focus();
+  }
+  /* 지역장: 취합 현황 */
+  function cdAdmin() {
+    cdPaint('<section class="card">' + skel(6) + '</section>');
+    api('cardOpen', {}).then(function (r) {
+      if (st.page !== 'card' || r.code === 'AUTH') return;
+      if (!r.ok) { cdPaint('<div class="hb-alert r">' + ico('alert') + '<span>' + esc(oldServer(r)) + '</span></div>'); return; }
+      var ok = function (s) { return s.cards.every(function (c) { return c.sub; }); }, D = r.stores.filter(ok), W = r.stores.filter(function (s) { return !ok(s); });
+      var chg = D.filter(function (s) { return s.cards.some(function (c) { return c.sub.diff.length; }); }), same = D.filter(function (s) { return chg.indexOf(s) < 0; });
+      cdPaint('<section class="card cdsum"><div class="cdl"><b>' + cdYm(r.ym) + ' 취합</b>' + (W.length ? cdDue(r) : '<span class="chp c-ok">' + ico('check') + '모두 제출</span>') + '<a class="btn sm" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '취합 시트 열기</a></div>' +
+        '<div class="cdnum"><div><b>' + D.length + '</b><small>/ ' + r.stores.length + '곳</small><span>제출</span></div><div class="' + (W.length ? 'w' : '') + '"><b>' + W.length + '</b><small>곳</small><span>아직</span></div><div><b>' + chg.length + '</b><small>곳</small><span>바뀐 내용 있음</span></div></div>' +
+        '<div class="cdpg"><i style="width:' + (r.stores.length ? D.length / r.stores.length * 100 : 0) + '%"></i></div></section><div class="cda">' +
+        (W.length ? '<section class="card"><h2>' + ico('hglass') + '아직 안 낸 매장 <span class="cnt">' + W.length + '</span></h2><div class="cdch">' + W.map(function (s) { var n = s.cards.filter(function (c) { return !c.sub; }); return '<span>' + esc(s.store) + (n.length < s.cards.length ? ' <small>' + esc(n[0].who) + ' 남음</small>' : '') + '</span>'; }).join('') + '</div></section>' : '') +
+        (function () { var B = []; r.stores.forEach(function (s) { s.cards.forEach(function (c) { if (c.sub && c.sub.miss) B.push('<li><b>' + esc(s.store) + '</b> ' + esc(c.who) + '<span>' + esc(c.sub.miss) + '</span></li>'); }); }); return B.length ? '<section class="card"><h2>' + ico('alert') + '빈칸이 남은 사람 <span class="cnt">' + B.length + '</span></h2><ul class="cdbl">' + B.join('') + '</ul></section>' : ''; })() +
+        '<section class="card cdc"><h2>' + ico('edit') + '바뀐 내용 <span class="cnt">' + chg.length + '</span></h2>' + (chg.length ? chg.map(function (s) {
+          return s.cards.filter(function (c) { return c.sub.diff.length; }).map(function (c) {
+            var K = []; c.sub.diff.forEach(function (d) { if (K.indexOf(d[0]) < 0) K.push(d[0]); });
+            return '<details class="cdd"><summary><b>' + esc(s.store) + '</b><span>' + esc(c.who) + '</span><em>' + esc(K.join(', ')) + '</em></summary><ul>' + c.sub.diff.map(function (d) {
+              return '<li><b>' + esc(d[0]) + '</b><div>' + (d[1] ? '<s>' + esc(d[1]).replace(/\n/g, '<br>') + '</s>' : '') + (d[2] ? '<ins>' + esc(d[2]).replace(/\n/g, '<br>') + '</ins>' : '<ins class="x">지움</ins>') + '</div></li>'; }).join('') + '</ul><p class="mut sm">' + esc(c.sub.at) + ' 제출 · 시트에 저장됨</p></details>'; }).join('');
+        }).join('') : '<p class="empty">아직 바뀐 내용을 낸 매장이 없습니다.</p>') + '</section>' +
+        '<section class="card"><h2>' + ico('check') + '변경 없음 <span class="cnt">' + same.length + '</span></h2>' + (same.length ? '<div class="cdch ok">' + same.map(function (s) { return '<span>' + esc(s.store) + '</span>'; }).join('') + '</div>' : '<p class="empty">아직 없습니다.</p>') +
+        (r.none.length ? '<p class="cdnote">' + ico('info') + '<span><b>' + esc(r.none.join(', ')) + '</b>은 시트에 카드가 없어 취합에서 빠져 있습니다. 시트에 카드 탭을 추가하면 10분 안에 저절로 들어옵니다.</span></p>' : '') +
+        (r.lost.length ? '<p class="cdnote y">' + ico('alert') + '<span>탭 이름의 매장명을 확인해 주세요: <b>' + esc(r.lost.join(', ')) + '</b></span></p>' : '') + '</section></div>');
+    });
+  }
+
   /* ---------- 계정 관리 (지역장) ---------- */
   function drawAcct() {
     var head = '<div class="ph"><div><div class="crumb">홈<span>›</span>계정 관리</div><h1>계정 관리' + phs('매장 계정의 비밀번호 발급·초기화와 잠금 해제') + '</h1></div></div>';
@@ -4631,6 +4840,7 @@
     }
     enterApp();   // 예전엔 로그인 확인(me)을 먼저 따로 물어봤음 → 홈 자료 요청 하나로 합침 (로그인이 끝났으면 홈 요청이 알려 줌)
   }
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#card"]'); if (!a) return; e.preventDefault(); if ($('#dlg').open) closeDlg(); go('card'); });
   window.__hubTest = { regEdit: regEdit, regFocus: regFocus, editNotice: editNotice, noticeReads: noticeReads, drawHome: drawHome,  st: st, go: go, drawShell: drawShell, show: show, editItem: editItem, results: results, fillForm: fillForm, find: find, drawShift: drawShift, holDlg: holDlg, shiftEditor: shiftEditor, edMount: edMount, edRows: edRows, openEdit: openEdit, loadAtt: loadAtt, attHtml: attHtml };
   start();
 })();
