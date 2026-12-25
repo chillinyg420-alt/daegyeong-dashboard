@@ -4122,7 +4122,8 @@
     if (half) p.text = p.text ? p.text + '(' + status + ')' : status;
     return p;
   }
-  function planChanged(o) { return o.status !== o.p0.status || String(o.note || '').trim() !== o.p0.note; }
+  function planFail(v) { try { if (v) localStorage.setItem('dg_planFail', JSON.stringify(v)); return JSON.parse(localStorage.getItem('dg_planFail') || '[]'); } catch (e) { return []; } }
+  function planChanged(o) { return o.pf || o.status !== o.p0.status || String(o.note || '').trim() !== o.p0.note; }
   function planHtml(ed, dd) {   // 고친 날만 「저장하면 시트에 무엇이 들어가는지」 미리 보여 줌
     var o = ed.m[dd]; if (!ed.plan || !planChanged(o)) return '';
     var p = planOf(o.status, o.note, ed.d.allStores), h = '';
@@ -4140,6 +4141,7 @@
       m[dd] = { status: o.status || '', staff: o.staff == null || o.staff === '' ? null : Number(o.staff), send: (o.send || []).map(function (x) { return { to: x.to, n: x.n }; }),
         etc: Number(o.etc) || 0, note: o.note || '', had: !!(d.pend[k] || d.rows[k]), tag: d.pend[k] ? d.pend[k].state : d.rows[k] ? '반영' : '' };
       m[dd].p0 = { status: m[dd].status, note: String(m[dd].note).trim() };
+      m[dd].pf = s === '지역장' && planFail().indexOf(dd) >= 0;   // 지난번에 시트에 넣지 못한 날: 고치지 않아도 다시 보냄
     });
     var cur = days.indexOf(st.home.today) >= 0 ? st.home.today : days[0];
     return { d: d, s: s, self: s === '지역장', plan: s === '지역장' && !!d.plan, days: days, m: m, sel: '근무', cur: cur, dirty: false };
@@ -4370,7 +4372,8 @@
     api('shiftSave', body).then(function (r) {
       btn.disabled = false;
       if (!r.ok) { if (!told(r)) alert(oldServer(r)); return; }
-      var pl = r.plan;
+      var pl = r.plan, sent = (body.plan || []).map(function (x) { return x.date; });
+      if (pl) planFail(planFail().filter(function (x) { return sent.indexOf(x) < 0; }).concat(pl.err ? sent : []));
       if (pl && pl.err) { st.shHome = null; alert('허브에는 저장했지만 「지역장 일정 등록」 시트에는 넣지 못했습니다.\n「저장」을 한 번 더 눌러 주세요.\n\n이유: ' + pl.err); return; }
       ed.dirty = false;
       if (pl && (pl.miss.length || pl.old.length)) alert('저장했습니다.' + (pl.old.length ? '\n\n시트에 있던 글을 바꿨습니다:\n' + pl.old.map(function (x) { return md(x.date) + ' 「' + x.text + '」'; }).join('\n') : '') +
