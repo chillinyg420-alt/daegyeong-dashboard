@@ -1011,12 +1011,12 @@
     var k = A ? [
       ['t-b', 'list', '진행 중 취합', s.live.length, '건', '마감 전 취합', 'live'],
       ['t-r', 'alert', '미제출', s.miss, '곳', '진행 중 취합 합계', 'miss'],
-      ['t-y', 'clock', '오늘·내일 마감', s.soon.length, '건', '아직 안 끝난 것', 'soon'],
+      ['t-y', 'clock', '오늘·내일 마감', s.soon.length + regNear().length, '건', '아직 안 끝난 것', 'soon'],
       ['t-g', 'cal', '이번 주 일정', s.week, '건', '일정과 취합 모두', 'week']
     ] : [
       ['t-r', 'list', '안 낸 취합', s.todo.length, '건', '아직 안 낸 취합', 'todo'],
       ['t-g', 'check', '이번 달 제출', s.mine.length ? s.sent : '–', s.mine.length ? '/' + s.mine.length + '건' : '', '마감이 이번 달인 취합 중 낸 것', 'mine'],
-      ['t-y', 'clock', '마감 임박', s.urgent.length, '건', '3일 안 또는 지난 것', 'urg'],
+      ['t-y', 'clock', '마감 임박', s.urgent.length + regNear().length, '건', '3일 안 또는 지난 것', 'urg'],
       ['t-b', 'cal', '이번 주 일정', s.week, '건', '일정과 취합 모두', 'week']
     ];
     var kpis = k.map(function (x) {   // 누르면 그 숫자에 해당하는 목록으로 바로 (2026-12-23)
@@ -1034,7 +1034,7 @@
     });
     todo = byD(todo.concat(rDue.filter(function (r) { var n = regD(r); return !r.done && n >= -7 && n <= 7; }).map(function (r) { return { kind: 'reg', r: r }; }))).slice(0, 8);
     var todoHtml = todo.length ? '<ul class="todo">' + todo.map(function (it) {
-      if (it.kind === 'reg') return '<li class="' + uc(urgCls(regD(it.r))).trim() + '" data-rgfocus="' + esc(it.r.id) + '">' + regTag(it.r) + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="tr">' + (regGo(it.r) ? '바로가기 ›' : '보기 ›') + '</span></li>';
+      if (it.kind === 'reg') return '<li class="' + uc(urgCls(regD(it.r))).trim() + '" data-rgfocus="' + esc(it.r.id) + '">' + regTag(it.r) + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="trw"><span class="tr">' + (regGo(it.r) ? regLb(it.r) + ' ›' : '보기 ›') + '</span>' + regMineBtn(it.r) + '</span></li>';
       var right = isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : it.done + '/' + it.total + '곳') : (it.type === '양식' ? '작성하기 ›' : '바로 이동 ›')) : '일정';
       return '<li class="' + uc(tagOf(it)[0]).trim() + '" data-item="' + esc(it.id) + '">' + ctag(it) + '<div><div class="tt">' + esc(it.title) + '</div><div class="ts">' + ddTxt(it) + ' · ' + period(it) + (!A && isColl(it) && isOpen(it) ? ' · 해당 매장만' : '') + '</div></div><span class="tr">' + right + '</span></li>';
     }).join('') + '</ul>' : '<p class="empty">이번 주에 챙길 업무가 없습니다.</p>';
@@ -1505,6 +1505,7 @@
     P.querySelectorAll('[data-goto]').forEach(function (b) { b.onclick = function () { go(b.dataset.goto); }; });
     P.querySelectorAll('[data-item]').forEach(function (b) { b.onclick = function () { focusItem(b.dataset.item); }; if (b.tagName === 'LI') b.onkeydown = function (e) { if (e.key === 'Enter') focusItem(b.dataset.item); }; });
     P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && rr.card) go('card'); else if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
+    P.querySelectorAll('[data-rgmine]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); regMineSet(b.dataset.rgmine, !b.dataset.on); }; });
     P.querySelectorAll('[data-rgdone]').forEach(function (b) {
       b.onclick = function (e) {
         e.stopPropagation(); var r = regFind(b.dataset.rgdone); if (!r || r.busy) return;
@@ -1635,7 +1636,9 @@
       return '<button data-kind="' + t[0] + '" class="' + (st.kind === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('');
 
-    var cards = list.length ? '<div class="items">' + list.map(itemCard).join('') + '</div>'
+    var near = kf && (st.kf === 'urg' || st.kf === 'soon') ? regNear() : [];
+    var cards = near.length ? '<div class="items">' + list.map(function (it) { return [dOf(it), itemCard(it)]; }).concat(near.map(function (r) { return [regD(r), regCard(r)]; })).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; }).join('') + '</div>'
+      : list.length ? '<div class="items">' + list.map(itemCard).join('') + '</div>'
       : '<div class="card"><p class="empty">' + (st.tab === 'now' ? '진행 중인 항목이 없습니다.' : st.tab === 'soon' ? '예정된 항목이 없습니다.' : '항목이 없습니다.') + (A && st.tab !== 'past' ? '<br><br><button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합 만들기</button>' : '') + '</p></div>';
 
     /* 매장 휴대폰 (2026-12-24): 처음엔 목록으로 열고, 안 낸 취합 → 해당 매장만 → 일정·예정 순서로 묶음. 낸 것·지난 것은 접어 둠 */
@@ -1651,7 +1654,7 @@
     var kinds = [['all', '모두'], ['cal', '일정'], ['col', '취합']].map(function (t) {
       return '<button data-kind="' + t[0] + '" class="' + (st.kind === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
     }).join('');
-    if (kf) { tabs = '<span class="kfbar">' + ico('list') + '<b>' + KF[st.kf] + '</b><em>' + list.length + '건</em></span><span style="flex:1"></span><button class="btn sm" data-kfoff>' + ico('undo') + '전체 보기</button>'; }
+    if (kf) { tabs = '<span class="kfbar">' + ico('list') + '<b>' + KF[st.kf] + '</b><em>' + (list.length + near.length) + '건</em></span><span style="flex:1"></span><button class="btn sm" data-kfoff>' + ico('undo') + '전체 보기</button>'; }
     if (grpd && mob) tabs = (A ? '' : '<span style="flex:1"></span>') + kinds;   // PC 지역장은 한 줄에 다 들어가므로 그대로
     var body = sv === 'list' ? '<div class="tabs">' + tabs + '</div>' + cards
       : '<div class="tabs sk"><span class="slg"><i class="lg-ev"></i>일정<i class="lg-co"></i>취합 · 진한 만큼 제출<i class="lg-bad"></i>챙길 것<b>◆</b>마감</span><span style="flex:1"></span>' + kinds + '</div>' +
@@ -1662,6 +1665,7 @@
       '<div class="pha">' + vsw + (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div></div>' + sxHtml() +
       (tools.length ? '<div class="sclk">' + tools.map(function (m) { var u = safeUrl(m.url); return u ? '<a class="btn sm" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" title="' + esc(m.desc || '') + '">' + ico(toolIco(m.name, u)) + esc(m.name) + ' ›</a>' : ''; }).join('') + '</div>' : '') + body;
     sxBind();
+    $$('#page [data-rgedit]').forEach(function (b) { b.onclick = function () { regEdit(regFind(b.dataset.rgedit)); }; });
     $$('#page [data-tab]').forEach(function (b) { b.onclick = function () { st.kf = ''; st.tab = b.dataset.tab; drawSched(); }; });
     $$('#page [data-kind]').forEach(function (b) { b.onclick = function () { st.kf = ''; st.kind = b.dataset.kind; drawSched(); }; });
     $$('#page [data-sv]').forEach(function (b) { b.onclick = function () { st.kf = ''; st.sv = b.dataset.sv; drawSched(); }; });
@@ -1698,7 +1702,20 @@
   function regTag(r) { return regIsHq(r) ? '<span class="tag rg hq">본사</span>' : '<span class="tag rg">정기</span>'; }
   function regD(r) { return r.due && r.dday !== null && r.dday !== undefined ? r.dday : null; }
   function regDd(r) { var n = regD(r); return n === null ? '<b class="dd g">마감 미정</b>' : '<b class="dd ' + urgCls(n) + '">' + dLabel(n) + '</b>'; }
-  function regHot(r) { var n = regD(r); return !r.done && n !== null && n <= 2; }
+  function regMineBtn(r) { return isAdmin() || r.mine === undefined || (r.done && !r.mine) ? '' : r.mine ? '<button class="btn sm rgmn" data-rgmine="' + esc(r.id) + '" data-on="1">제출 취소</button>' : '<button class="btn sm rgmn" data-rgmine="' + esc(r.id) + '" aria-label="' + esc(r.title) + ' 제출 완료로 표시">' + ico('check') + '제출했어요</button>'; }
+  function regMineSet(id, on, quiet) {   // 매장이 냈다고 표시 → 우리 매장 홈에서 빠짐, 지역장 화면에 낸 곳으로
+    var r = regFind(id); if (!r) return;
+    api('regMine', { id: id, on: on }).then(function (m) {
+      if (!m.ok) { if (!told(m)) toast(oldServer(m)); return; }
+      r.mine = on; r.done = on; var y = window.scrollY; if (st.page === 'home') drawHome(); else if (st.page === 'sched') drawSched(); window.scrollTo(0, y);
+      if (on) toastUndo('「' + r.title + '」 제출 완료로 표시했습니다.', function (x, end) { end(); regMineSet(id, false); }); else toast('제출 표시를 취소했습니다.');
+    });
+  }
+  function regLb(r) { return !r.card ? '바로가기' : isAdmin() ? '취합 현황' : '작성하기'; }
+  function regHot(r) { var n = regD(r); return !r.done && n !== null && n <= (isAdmin() ? 2 : 3); }   // 매장은 취합과 똑같이 3일 전부터
+  function regNear() {   // 홈 「마감 임박」(매장: 3일 안·지난 것) · 「오늘·내일 마감」(지역장)에 같이 세는 정기 업무
+    return regDueList().filter(function (r) { var n = regD(r); return !regIsHq(r) && (isAdmin() ? !r.done && (n === 0 || n === 1) : regHot(r)); });
+  }
   function regDoneBtn(r) { return '<button class="myc rgck' + (r.done ? ' on' : '') + '" data-rgdone="' + esc(r.id) + '" aria-pressed="' + !!r.done + '" aria-label="' + esc(r.title) + (r.done ? ' ' + regDoneW(r) + ' 취소' : ' 이번 회차 ' + regDoneW(r)) + '" title="' + (r.done ? regDoneW(r) + ' 취소' : '이번 회차 ' + regDoneW(r)) + '">' + ico('check') + '</button>'; }   // 이번 회차 완료 체크 (다음 주·다음 달이면 저절로 풀림)
   /* 지역장 목록 (2026-12-24): 날짜가 지났는데 완료하지 않은 것 → 진행 중 → 예정. 완료한 것은 접어 둠 */
   function schedGroupsA(all) {
@@ -1765,11 +1782,12 @@
       (dn ? '<span class="chp c-ok">' + ico('check') + regDoneW(r) + '</span>' : dchip(n, r.due)) +
       (wk ? '<span class="chp">' + ico('swap') + '매주 월</span>' : '') +
       (A && !hq && r.pub === false ? '<span class="chp">비공개</span>' : '') + (tg ? '<span class="chp">' + tg + '곳만</span>' : '');
-    var bars = (steps.length ? thinBar(sd.length, steps.length, '단계') : '') + (kids.length ? thinBar(kd, kids.length, '하위 취합', 'kid') : '') + (r.card && A ? thinBar(r.card.done, r.card.n, '매장 제출', 'kid') : '');
+    var bars = (steps.length ? thinBar(sd.length, steps.length, '단계') : '') + (kids.length ? thinBar(kd, kids.length, '하위 취합', 'kid') : '') + (r.card && A ? thinBar(r.card.done, r.card.n, '매장 제출', 'kid') : A && r.sub ? thinBar(r.sub.done, r.sub.n, '매장 제출', 'kid') : '');
     var open = !!(st.rgOpen || {})[r.id];
     var more = [];
     if (r.note) more.push('<p class="rgnote">' + esc(r.note) + '</p>');
     if (tg) more.push('<p class="rgtg"><b>대상 ' + tg + '곳</b>' + esc((r.targets || []).join(', ')) + '</p>');
+    if (A && r.sub && r.sub.done && r.sub.left.length) more.push('<p class="rgtg"><b>아직 안 낸 ' + r.sub.left.length + '곳</b>' + esc(r.sub.left.join(', ')) + '</p>');
     if (A && r.how) more.push('<p class="rghow"><b>작성 방식</b>' + esc(r.how) + '</p>');
     if (steps.length) more.push('<div class="rgsec"><h4>' + ico('flow') + '진행 순서 <span class="mut">이번 회차 · 다음 주·다음 달이면 처음부터</span></h4><ul class="rgsteps">' + steps.map(function (x, i) {
       var on = sd.indexOf(i) >= 0;
@@ -1789,7 +1807,7 @@
     return '<article class="item rg rg2' + (dn ? ' dn' : '') + (regHot(r) ? ' hot' : '') + '" id="rg-' + esc(r.id) + '">' +
       '<div class="rgtop">' + (A && (hq || r.sd) ? regDoneBtn(r) : '') + '<h3>' + esc(r.title) + '</h3>' +
       (link ? '<a class="rggo" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.title) + (r.card ? (A ? ' 취합 현황">취합 현황' : r.done ? ' 보기">제출함' : ' 작성하기">작성하기') : ' 시트 열기">바로가기' + ico('ext')) + '</a>' : '') + '</div>' +
-      '<div class="chips">' + chips + '</div>' + bars +
+      '<div class="chips">' + chips + '</div>' + bars + (A ? '' : regMineBtn(r)) +
       (more.length ? '<details class="rgmore" data-rgopen="' + esc(r.id) + '"' + (open ? ' open' : '') + '><summary>자세히' + (cnt ? ' <span class="mut">' + cnt + '</span>' : '') + '</summary>' + more.join('') + '</details>' : '') +
       '</article>';
   }
@@ -1993,7 +2011,7 @@
   function regAlertRow(r) {
     var n = regD(r), lv = urgCls(n) === 'y' ? 'y' : 'r', link = regGo(r);
     return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + dLabel(n) + '</b><span>[' + (regIsHq(r) ? '본사' : '정기') + '] ' + esc(r.title) + ' · 마감 ' + md(r.due) + (r.note ? ' · ' + esc(r.note) : '') + '</span>' +
-      (link ? '<a class="btn sm warn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">바로가기</a>' : '<button class="btn sm warn" data-rgfocus="' + esc(r.id) + '">정기 업무 보기</button>') + '</div>';
+      (link ? '<a class="btn sm warn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + regLb(r) + '</a>' : '<button class="btn sm warn" data-rgfocus="' + esc(r.id) + '">정기 업무 보기</button>') + '</div>';
   }
 
   /* ---------- 일정·취합 캘린더 (흐름 · 달력 · 휴대폰 주간) ---------- */
