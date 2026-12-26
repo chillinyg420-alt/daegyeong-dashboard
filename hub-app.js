@@ -458,7 +458,7 @@
   function memoDirty() { var a = $('#mmT'), b = $('#mmD'); return !!((a && a.value.trim()) || (b && b.value.trim())); }
   function leaveOk() {
     var s1 = shiftDirty();
-    if (cdDirty()) { if (!confirm('제출하지 않은 신상명세서 내용이 있습니다. 제출하지 않고 넘어갈까요?')) return false; CD = null; return true; }
+    if (cdDirty()) { if (!confirm('제출하지 않은 관리자 카드 내용이 있습니다. 제출하지 않고 넘어갈까요?')) return false; CD = null; return true; }
     if (!s1 && !memoDirty()) return true;
     if (!confirm(s1 ? '저장하지 않은 근무 내용이 있습니다. 저장하지 않고 넘어갈까요?' : '저장하지 않은 메모가 있습니다. 저장하지 않고 넘어갈까요?')) return false;
     if (s1) st.sh.ed.dirty = false; return true;
@@ -1977,7 +1977,7 @@
     var pick = r.target && r.target !== '전체', sel = pick ? (r.targets || []).slice() : stores.slice();
     var steps = regFlowSteps(r.flow), hqMode = r.when === REG_HQ;
     var body =
-      '<label class="fld">업무 이름<input id="gTitle" maxlength="100" value="' + esc(r.title) + '" placeholder="예) 신상명세서"></label>' +
+      '<label class="fld">업무 이름<input id="gTitle" maxlength="100" value="' + esc(r.title) + '" placeholder="예) 관리자 카드"></label>' +
       (hqMode   // 내 업무(본사 보고)는 「내 업무」 탭에서만 추가·고침 → 시기 고르기 없이 고정. 정기 업무 창에는 본사 보고 선택지를 두지 않음
         ? '<div class="fld" hidden><input type="radio" name="gwhen" value="' + REG_HQ + '" checked></div><p class="sm mut" id="gHqTip" style="margin:-4px 0 10px">본사 보고는 지역장님 화면에만 보이고 매장에는 보이지 않습니다.</p>'
         : '<div class="fld">시기<div class="seg">' + REG_WHEN.map(function (w) { return '<label><input type="radio" name="gwhen" value="' + w + '"' + (r.when === w ? ' checked' : '') + '><span>' + w + '</span></label>'; }).join('') + '</div></div>') +
@@ -2546,7 +2546,7 @@
     [/근무|연차|휴무/, '근무표와 연차 현황을 볼 때'],
     [/평가/, '평가 기간에 평가표를 쓸 때. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
     [/인사\s*이동/, '인사이동 요청을 적을 때'],
-    [/신상/, '매달 초, 점장·매니저 신상명세서에서 바뀐 내용을 낼 때'],
+    [/신상|관리자\s*카드/, '매달 초, 점장·매니저 관리자 카드에서 바뀐 내용을 낼 때'],
     [/안전\s*교육/, '안전교육 대상자를 교육하고 결과를 남길 때'],
     [/점간\s*이동/, '다른 매장과 재고를 주고받을 때. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
     [/추출/, '스타일별로 매장 재고와 판매를 뽑아 볼 때'],
@@ -2568,7 +2568,7 @@
     [/주요\s*일정|근무\s*인원/, '■ 언제 쓰나요\n이번 주 지역 주요 일정과 매장별 근무 인원을 한눈에 볼 때\n■ 이렇게 씁니다\n1. 카드를 눌러 시트를 엽니다.\n2. 위쪽에서 이번 주 날짜와 주요 일정을 확인합니다.\n3. 우리 매장 줄에서 날짜별 근무 인원을 보고 행사·방문 날 인원이 맞는지 봅니다.\n■ 주의\n인원이 실제와 다르면 근무일정·연차에서 먼저 고쳐 주세요.'],
   [/근무|연차|휴무/, '■ 언제 쓰나요\n우리 매장 근무 스케줄과 연차를 적고 남은 연차를 볼 때\n■ 이렇게 씁니다\n1. 열리면 우리 매장을 고릅니다.\n2. 날짜마다 직원별 근무·휴무·연차를 적습니다.\n3. 공휴일과 수당일은 22개 매장 공통으로 저절로 반영됩니다.\n4. 적은 내용은 저장되어 다른 기기에서 열어도 그대로 보입니다.\n■ 주의\n매장 이름을 바꾸면 기록이 새로 시작됩니다. 바꾸기 전에 화면의 ⚙️ → 데이터 내보내기로 먼저 받아 두세요.'],
     [/평가/, '■ 들어가기\n허브에서 누르면 비밀번호 없이 바로 열립니다.\n■ 언제 쓰나요\n채용 면접 뒤 면접 평가표를 낼 때, 또는 퇴사했던 직원을 다시 뽑을 때(재입사 보고)\n■ 이렇게 씁니다\n1. 면접 평가: 평가자, 지원자, 입사유형, 면접일자, 출근예정일, 출근매장을 적습니다.\n2. 10개 항목마다 점수와 의견을 적으면 총점이 나옵니다. 다 적었으면 제출합니다.\n3. 지역장이 검토하고 합격 여부를 정하면 결과가 발송됩니다.\n4. 재입사 보고: 이름, 기존 사번, 퇴사 매장, 퇴사일, 퇴사 사유, 재입사 예정 매장, 입사 희망일을 적고 제출합니다.\n■ 주의\n생년월일 같은 개인정보는 정해진 칸에만 적습니다. 진행 단계(접수 → 검토 → 발송완료)는 아래 「도구 진행 현황」에서 봅니다.'],
-    [/신상/, '■ 언제 쓰나요\n매달 초, 점장·매니저 신상명세서를 낼 때\n■ 이렇게 씁니다\n1. 카드를 누르고 비밀번호를 한 번 더 넣습니다. 지난 내용이 채워진 채로 열립니다.\n2. 바뀐 칸만 고칩니다. 고친 칸은 노란색으로 보입니다.\n3. 매니저가 있으면 위쪽 이름을 눌러 매니저 것도 확인하고, 「점장 종합의견」을 적습니다.\n4. 맨 아래 「제출」을 누릅니다. 바뀐 것이 없으면 「변경 없음으로 제출」을 누르면 끝납니다.\n■ 주의\n우리 매장 것만 보입니다. 낸 뒤에도 바꿔서 다시 낼 수 있습니다.'],
+    [/신상|관리자\s*카드/, '■ 언제 쓰나요\n매달 초, 점장·매니저 관리자 카드를 낼 때\n■ 이렇게 씁니다\n1. 카드를 누르고 비밀번호를 한 번 더 넣습니다. 지난 내용이 채워진 채로 열립니다.\n2. 바뀐 칸만 고칩니다. 고친 칸은 노란색으로 보입니다.\n3. 매니저가 있으면 위쪽 이름을 눌러 매니저 것도 확인하고, 「점장 종합의견」을 적습니다.\n4. 맨 아래 「제출」을 누릅니다. 바뀐 것이 없으면 「변경 없음으로 제출」을 누르면 끝납니다.\n■ 사람이 바뀌었을 때\n새 관리자는 「관리자 추가」, 옮기거나 승급하거나 그만둔 사람은 「매장 이동」·「승급」·「퇴사」를 누르면 시트에 바로 적용됩니다. 잘못 눌렀으면 2주 안에 「되돌리기」를 누릅니다.\n■ 주의\n우리 매장 것만 보입니다. 낸 뒤에도 바꿔서 다시 낼 수 있습니다.'],
     [/안전\s*교육/, '■ 언제 쓰나요\n매달 산업재해 고위험 직책자 안전교육을 한 뒤 결과를 남길 때\n■ 이렇게 씁니다\n1. 이번 달 탭을 엽니다. 예: 「2026년12월」\n2. 표에서 우리 매장 줄을 찾습니다.\n3. 교육을 마친 뒤 「교육 인원수」와 「교육 일자」를 적습니다.\n4. 특이사항이 있으면 「비고」에 적습니다.\n■ 주의\n교육하기 전에 미리 적지 마세요. 실제로 교육한 날짜와 인원만 적습니다.'],
     [/점간\s*이동/, '■ 들어가기\n허브에서 누르면 비밀번호 없이 우리 매장으로 바로 열립니다.\n■ 언제 쓰나요\n우리 매장에 없는 사이즈를 다른 매장 재고에서 받아오고 싶을 때, 안 팔리는 재고를 필요한 매장에 보낼 때\n■ 이렇게 씁니다\n1. 오른쪽 위에 우리 매장 이름이 맞는지 봅니다.\n2. 목록에서 상품을 누르고, 필요한 사이즈 칸을 눌러 담습니다. 한 번 누를 때마다 1족씩 담깁니다.\n3. 오른쪽 아래 「예약 목록」에서 확인하고 「예약 완료」를 누르면 끝입니다. ARS 요청은 하지 않아도 됩니다.\n4. 지역장이 모아서 본부에 요청하고, 본부 이동 지시에 따라 출고·입고합니다.\n5. 안 팔리는 재고는 위쪽 「보낼 재고」에서 확인하고 「보내기 확정」을 누릅니다.\n■ 주의\n필요 없어진 예약은 본부에 요청되기 전에 「예약내역」에서 취소해 주세요. 요청된 뒤에는 지역장에게 말해 주세요.'],
     [/추출/, '■ 언제 쓰나요\n우리 매장에 무엇이 몇 개 있고 얼마나 팔렸는지, 다른 매장은 파는데 우리에겐 없는 상품이 무엇인지 볼 때\n■ 이렇게 씁니다\n1. ARS에서 엑셀을 받습니다. 꼭 필요한 것은 점재고 하나입니다(스타일별 입출고실적조회(점) 또는 바코드 출력).\n2. 「파일 넣기」에 받은 파일을 끌어다 놓습니다. 어떤 파일인지는 도구가 알아서 알아봅니다.\n3. 「매장 고르기」에서 우리 매장을 고릅니다.\n4. 알고 싶은 것에 맞는 버튼을 누릅니다: 🔵 재고·판매 정리 / 🟢 타매장 판매·내 재고없음 / 🟣 상품 리스트 중 미보유\n5. 「엑셀 받기」로 결과를 내려받습니다.\n■ 주의\n🟢 버튼은 판매현황(스타일별 판매현황상세) 파일도 있어야 합니다. 처음이면 화면의 「📖 사용 방법」을 펼쳐 보세요.'],
@@ -3979,7 +3979,7 @@
     if (TOOL_KEYS[p]) loadToolCard();
   }
 
-  /* ---------- 신상명세서 (2026-12-25): 점장은 지난 내용에서 바뀐 것만 고쳐 제출 → 취합 시트에 자동 기입. 지역장은 취합 현황 ----------
+  /* ---------- 관리자 카드 (2026-12-25): 점장은 지난 내용에서 바뀐 것만 고쳐 제출 → 취합 시트에 자동 기입. 지역장은 취합 현황 ----------
      평가 이력·지역장 종합의견·현재 등급은 서버가 점장에게 보내지 않음. 적던 내용은 이 기기에 저장하지 않음(개인정보) */
   var CD = null, cdPass = '';   // CD: {ym, due, cards:[{id, who, mgr, f, t, F(고친 값), T(고친 표), pic, sub}], i(보는 카드)}
   var CD_SEC = [   // [제목, 칸들] 칸: [이름, 표시, 고를 것 | 보기 글, 넓게]
@@ -4006,7 +4006,7 @@
   }
   function cdVal(c, k) { return k in c.F ? c.F[k] : c.f[k]; }
   function cdHead() {
-    return '<div class="ph"><div><div class="crumb"><a href="#hr" data-cdback>인사·근태</a><span>›</span>신상명세서</div><h1>신상명세서' + phs(isAdmin() ? '매장이 낸 신상명세서를 한눈에 봅니다' : '지난 내용에서 바뀐 것만 고쳐서 냅니다') + '</h1></div></div>';
+    return '<div class="ph"><div><div class="crumb"><a href="#hr" data-cdback>인사·근태</a><span>›</span>관리자 카드</div><h1>관리자 카드' + phs(isAdmin() ? '매장이 낸 관리자 카드를 한눈에 봅니다' : '지난 내용에서 바뀐 것만 고쳐서 냅니다') + '</h1></div></div>';
   }
   function cdYm(ym) { return +String(ym).slice(5) + '월'; }
   function cdDue(r) { if (!r.due) return ''; var n = dDiff(st.home.today, r.due); return dchip(n, r.due); }
@@ -4032,7 +4032,7 @@
     api('cardOpen', q).then(function (r) {
       if (r.code === 'AUTH') return;
       if (!r.ok) { cdPass = ''; if (st.page === 'card') cdGate(q.pw || r.code !== 'PW' ? oldServer(r) : ''); return; }
-      cdPass = r.pass; var i = CD ? CD.i : 0; r.i = Math.min(i, Math.max(0, r.cards.length - 1)); r.cards.forEach(function (c) { c.F = {}; c.T = {}; }); r.t0 = Date.now(); CD = r;
+      cdPass = r.pass; var i = CD ? CD.i : 0; r.i = Math.min(i, Math.max(0, r.cards.length - 1)); r.cards.forEach(function (c) { c.F = {}; c.T = {}; }); r.t0 = Date.now(); var w = CD && CD.want; CD = r; if (w) r.cards.forEach(function (c, i) { if (c.id === w) r.i = i; });
       if (st.page === 'card') cdDraw();
     });
   }
@@ -4071,17 +4071,17 @@
       '<button type="button" class="btn sm" data-cdadd="' + k + '">' + ico('plus') + '줄 추가</button>';
   }
   function cdDraw() {
-    if (!CD.cards.length) { cdPaint('<section class="card"><p class="empty">취합 시트에 우리 매장 카드가 아직 없습니다. 지역장에게 알려 주세요.</p></section>'); return; }
+    if (!CD.cards.length) { cdPaint(cdMoves() + '<section class="card"><p class="empty">' + (CD.others ? '아직 우리 매장 관리자 카드가 없습니다.' : '취합 시트에 우리 매장 카드가 아직 없습니다. 지역장에게 알려 주세요.') + '</p>' + (CD.others ? '<p class="cdemp"><button type="button" class="btn pri" data-cdnew>' + ico('plus') + '관리자 추가</button></p>' : '') + '</section>'); cdMvBind(); return; }
     var c = CD.cards[CD.i], all = CD.cards.every(function (x) { return x.sub; });
     var at = CD.cards.map(function (x) { return x.sub ? x.sub.at : ''; }).sort().pop();
-    cdPaint('<div class="cdtop">' + (all ? '<p class="hb-alert b">' + ico('check') + '<span><b>' + cdYm(CD.ym) + ' 제출 완료</b> · ' + esc(at) + '<br>고칠 것이 생기면 바꿔서 다시 내면 됩니다.</span></p>'
-        : '<p class="cdlead"><b>' + cdYm(CD.ym) + ' 신상명세서</b>' + cdDue(CD) + '<span>바뀐 내용만 고치고 아래 단추를 누르면 끝납니다.</span></p>') +
-      (CD.cards.length > 1 ? '<div class="cdtabs" role="tablist">' + CD.cards.map(function (x, i) { return '<button type="button" role="tab" aria-selected="' + (i === CD.i) + '" data-cdt="' + i + '"' + (i === CD.i ? ' class="on"' : '') + '><b>' + esc(x.who) + '</b><span>' + esc(x.f.job || (x.mgr ? '매니저' : '점장')) + '</span><em data-cdn="' + i + '"></em></button>'; }).join('') + '</div>' : '') + '</div>' +
+    cdPaint('<div class="cdtop">' + cdMoves() + (all ? '<p class="hb-alert b">' + ico('check') + '<span><b>' + cdYm(CD.ym) + ' 제출 완료</b> · ' + esc(at) + '<br>고칠 것이 생기면 바꿔서 다시 내면 됩니다.</span></p>'
+        : '<p class="cdlead"><b>' + cdYm(CD.ym) + ' 관리자 카드</b>' + cdDue(CD) + '<span>바뀐 내용만 고치고 아래 단추를 누르면 끝납니다.</span></p>') +
+      (CD.cards.length > 1 || CD.others ? '<div class="cdtabs" role="tablist">' + CD.cards.map(function (x, i) { return '<button type="button" role="tab" aria-selected="' + (i === CD.i) + '" data-cdt="' + i + '"' + (i === CD.i ? ' class="on"' : '') + '><b>' + esc(x.who) + '</b><span>' + esc(x.f.job || (x.mgr ? '매니저' : '점장')) + '</span><em data-cdn="' + i + '"></em></button>'; }).join('') + (CD.others ? '<button type="button" class="cdnew" data-cdnew>' + ico('plus') + '관리자 추가</button>' : '') + '</div>' : '') + '</div>' +
       '<div class="cdg">' + CD_SEC.map(function (s, si) {
         var F = Array.isArray(s[1]) ? s[1].filter(function (f) { return f[0] in c.f; }) : null; if (F && !F.length) return '';
         var body = F ? '<div class="cdfs">' + F.map(function (f) { return cdField(c, f); }).join('') + '</div>' : cdTable(c, s);
         if (!si) body = '<div class="cdp">' + (c.pic ? '<img src="' + c.pic + '" alt="새 사진">' : '<span class="cdph">' + ico(c.photo ? 'check' : 'people') + '</span>') + '<div><b>' + esc(c.who) + ' <small>' + esc(c.f.job || '') + '</small></b><span class="mut sm">사진 ' + (c.pic ? '새로 고름' : c.photo ? '있음' : '없음') + '</span></div><label class="btn sm">' + (c.photo || c.pic ? '사진 바꾸기' : '사진 넣기') + '<input type="file" accept="image/*" id="cdPic" class="vh"></label></div>' + body;
-        return '<section class="card cds' + (!F && !(c.T[s[1]] || c.t[s[1]]).length ? ' no' : '') + '" data-si="' + si + '"><h2>' + s[0] + '</h2>' + (!F && s[4] ? '<p class="cdtip">' + s[4] + '</p>' : '') + body + '</section>';
+        return '<section class="card cds' + (!F && !(c.T[s[1]] || c.t[s[1]]).length ? ' no' : '') + '" data-si="' + si + '"><h2>' + s[0] + (!si && CD.others ? '<span class="cdmv">' + (c.up && c.up.length ? '<button type="button" class="btn sm" data-cdmv="승급">승급</button>' : '') + '<button type="button" class="btn sm" data-cdmv="이동">매장 이동</button><button type="button" class="btn sm" data-cdmv="퇴사">퇴사</button></span>' : '') + '</h2>' + (!F && s[4] ? '<p class="cdtip">' + s[4] + '</p>' : '') + body + '</section>';
       }).join('') + '</div><div class="cdbar"><span id="cdSum"></span><button class="btn pri" id="cdGo"></button></div>');
     cdBind(); cdBarUp();
   }
@@ -4118,7 +4118,68 @@
     var p = $('#cdPic'); if (p) p.onchange = function () {
       if (!p.files[0]) return; cdShrink(p.files[0]).then(function (d) { c.pic = d; cdDraw(); }, function (e) { toast(e.message || '사진을 읽지 못했습니다.'); });
     };
-    $('#cdGo').onclick = cdTry;
+    $('#cdGo').onclick = cdTry; cdMvBind();
+  }
+  /* ---------- 관리자 추가 · 매장 이동 · 승급 · 퇴사 (2026-12-26): 점장이 누르면 취합 시트에 바로 적용 ---------- */
+  function cdMvText(m) { return m.kind === '추가' ? '새로 추가' : m.kind === '퇴사' ? '퇴사' : m.to + '으로 ' + m.kind; }
+  function cdMoves() {   // 최근 처리한 것과 되돌리기
+    var L = (CD.moves || []).filter(function (m) { return m.undo; }).slice(0, 3); if (!L.length) return '';
+    return '<ul class="cdmvs">' + L.map(function (m) { return '<li><span><b>' + esc(m.who) + '</b> ' + esc(cdMvText(m)) + (m.kind === '추가' ? '' : ' · ' + md(m.day)) + '</span><button type="button" class="link" data-cdundo="' + esc(m.id) + '">' + (m.kind === '추가' ? '추가 취소' : '되돌리기') + '</button></li>'; }).join('') + '</ul>';
+  }
+  function cdMvBind() {
+    $$('#page [data-cdnew]').forEach(function (b) { b.onclick = function () { if (cdFree()) cdNew(); }; });
+    $$('#page [data-cdmv]').forEach(function (b) { b.onclick = function () { if (cdFree()) (b.dataset.cdmv === '승급' ? cdUp : cdLeave)(b.dataset.cdmv, CD.cards[CD.i]); }; });
+    $$('#page [data-cdundo]').forEach(function (b) { b.onclick = function () {
+      if (!cdFree()) return; var m = CD.moves.filter(function (x) { return x.id === b.dataset.cdundo; })[0], add = m.kind === '추가';
+      openDlg(add ? '추가 취소' : '되돌리기', '<p class="cdq"><b>' + esc(m.who) + '</b> ' + (add ? '카드를 지울까요? 방금 만든 빈 카드가 시트에서 없어집니다.' : '카드를 ' + esc(m.kind) + ' 처리하기 전으로 되돌릴까요?') + '</p>', '<button class="btn" data-close>닫기</button><button class="btn pri" id="cdUd">' + (add ? '추가 취소' : '되돌리기') + '</button>');
+      $('#cdUd').onclick = function () { cdMove({ kind: '되돌리기', id: m.id }, add ? '추가를 취소했습니다.' : '되돌렸습니다.'); };
+    }; });
+  }
+  function cdFree() { if (!cdDirty()) return true; toast('적은 내용을 먼저 제출한 뒤 눌러 주세요.'); return false; }
+  function cdErr(t) { var e = $('#cdE'); e.innerHTML = t ? '<p class="hb-alert r" role="alert">' + ico('alert') + '<span>' + t + '</span></p>' : ''; if (t) e.scrollIntoView({ block: 'nearest' }); }
+  function cdMove(q, msg) {
+    q.pass = cdPass;
+    api('cardMove', q).then(function (r) {
+      if (!r.ok) {
+        if (r.code === 'PW') { closeDlg(); cdGate('시간이 지나 닫혔습니다. 비밀번호를 다시 넣고 한 번 더 해 주세요.'); return; }
+        if (!told(r)) { if ($('#dlg').open && $('#cdE')) cdErr(esc(oldServer(r))); else toast(oldServer(r)); } return;
+      }
+      if (r.code === 'DUP') { cdErr('<b>' + esc(r.err) + '</b><br>' + (r.same ? '직책이 오른 것이면 추가하지 말고, 그 사람 카드에서 「승급」을 누르면 내용이 그대로 옮겨집니다.' : '우리 매장으로 옮겨 온 사람이면 추가하지 말고, ' + esc(r.store) + '에서 「매장 이동」을 누르면 내용이 그대로 넘어옵니다.')); var g = $('#cdMk'); if (g) { g.textContent = '다른 사람입니다. 추가'; g.dataset.force = '1'; } return; }
+      closeDlg(); toast(msg); window.scrollTo(0, 0); if (r.id) CD.want = r.id; cdOpen({ pass: cdPass }, 1);
+    });
+  }
+  function cdPick(id, L, on) { return '<div class="cdseg" id="' + id + '">' + L.map(function (x) { return '<button type="button" data-v="' + x + '" aria-pressed="' + (x === on) + '"' + (x === on ? ' class="on"' : '') + '>' + x + '</button>'; }).join('') + '</div>'; }
+  function cdPickOn(id, f) { $$('#' + id + ' button').forEach(function (b) { b.onclick = function () { $$('#' + id + ' button').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); f(b.dataset.v); }; }); }
+  function cdUp(kind, c) {
+    var job = c.up.length === 1 ? c.up[0] : '', nm = c.who + ' ' + (c.f.job || '');
+    openDlg('승급', '<p class="cdq"><b>' + esc(nm) + '</b></p><fieldset class="cdf cdjb"><legend>승급한 직책</legend>' + cdPick('cdJb', c.up, job) + '</fieldset><label class="fld">승급일<input type="date" id="cdDy" value="' + esc(st.home.today) + '"></label><div class="cdeff"><b>누르면 시트에 바로 적용됩니다</b><ul id="cdEf"></ul></div><div id="cdE"></div>', '<button class="btn" data-close>닫기</button><button class="btn pri" id="cdLv">승급 처리</button>');
+    var eff = function () { cdErr(''); $('#cdEf').innerHTML = (c.mgr ? ['적어 둔 내용을 새 양식으로 옮깁니다. 매니저 카드는 지우지 않고 지역장 시트에 남깁니다.', '근무 이력 비고' + (job === '점장' ? '와 점장(인턴) 승급일' : '') + '에 승급한 달을 적습니다.', '사진은 옮겨지지 않을 수 있습니다. 비어 있으면 다시 넣어 주세요.'] : ['직책이 점장으로 바뀝니다.', '근무 이력 비고와 점장(인턴) 승급일에 승급한 달을 적습니다.']).map(function (x) { return '<li>' + x + '</li>'; }).join(''); };
+    cdPickOn('cdJb', function (v) { job = v; eff(); }); eff();
+    $('#cdLv').onclick = function () { var d = $('#cdDy').value; if (!job) { cdErr('승급한 직책을 골라 주세요.'); return; } if (!d) { cdErr('날짜를 넣어 주세요.'); return; } cdMove({ kind: kind, id: c.id, job: job, day: d }, c.who + ' ' + job + '으로 승급 처리했습니다. 빈칸을 확인하고 제출해 주세요.'); };
+  }
+  function cdNew() {
+    var job = '';
+    openDlg('관리자 추가', '<label class="fld">이름<input id="cdNm" maxlength="20" autocomplete="off" placeholder="예: 홍길동"></label><fieldset class="cdf cdjb"><legend>직책</legend>' + cdPick('cdJb', ['점장', '부점장', '매니저'], '') + '</fieldset>' +
+      '<p class="mut sm">우리 매장에 새로 온 관리자의 빈 카드를 만듭니다. 다른 대경 매장에서 옮겨 온 사람은 이전 매장에서 「매장 이동」을 누르면 됩니다.</p><div id="cdE"></div>', '<button class="btn" data-close>닫기</button><button class="btn pri" id="cdMk">추가하고 작성하기</button>');
+    cdPickOn('cdJb', function (v) { job = v; reset(); });
+    var g = $('#cdMk'), reset = function () { cdErr(''); g.textContent = '추가하고 작성하기'; g.dataset.force = ''; };
+    $('#cdNm').oninput = reset; $('#cdNm').focus();
+    g.onclick = function () { var n = $('#cdNm').value.replace(/\s+/g, ' ').trim(); if (n.length < 2) { cdErr('이름을 적어 주세요.'); $('#cdNm').focus(); return; } if (!job) { cdErr('직책을 골라 주세요.'); return; } cdMove({ kind: '추가', name: n, job: job, force: g.dataset.force === '1' }, n + ' ' + job + ' 카드를 만들었습니다. 이어서 작성해 주세요.'); };
+  }
+  function cdLeave(kind, c) {
+    var out = kind === '퇴사', nm = c.who + (/\s/.test(c.who) || !c.f.job ? '' : ' ' + c.f.job);
+    openDlg(out ? '퇴사 처리' : '매장 이동', '<p class="cdq"><b>' + esc(nm) + '</b></p>' + (out ? '' : '<label class="fld">옮길 매장<select id="cdTo"><option value="">고르세요</option>' + CD.others.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '<option value="*">다른 지역 매장 (직접 적기)</option></select></label><label class="fld" id="cdFar" hidden>다른 지역 매장 이름<input id="cdFn" maxlength="30" placeholder="예: ST 부산○○점"></label>') +
+      '<label class="fld">' + (out ? '퇴사일' : '이동일') + '<input type="date" id="cdDy" value="' + esc(st.home.today) + '"></label><div class="cdeff"><b>누르면 시트에 바로 적용됩니다</b><ul id="cdEf"></ul></div><div id="cdE"></div>', '<button class="btn" data-close>닫기</button><button class="btn pri" id="cdLv">' + (out ? '퇴사 처리' : '이동 처리') + '</button>');
+    var far = function () { return !out && $('#cdTo').value === '*'; }, eff = function () {
+      cdErr(''); if (!out) $('#cdFar').hidden = !far(); var to = out ? '' : far() ? '' : $('#cdTo').value;
+      $('#cdEf').innerHTML = (out ? ['이번 취합부터 빠집니다.', '카드는 지우지 않고 지역장 시트에 「퇴사」로 남깁니다.'] : far() ? ['대경지역 취합에서 빠집니다.', '카드는 지우지 않고 지역장 시트에 「타지역이동」으로 남깁니다.'] : ['카드가 ' + (to ? '<b>' + esc(to) + '</b>' : '새 매장') + '으로 그대로 넘어가고, 우리 매장에서는 안 보입니다.', '근무 이력에 옮긴 매장이 한 줄 추가됩니다.']).map(function (x) { return '<li>' + x + '</li>'; }).join('');
+    };
+    if (!out) $('#cdTo').onchange = function () { eff(); if (far()) $('#cdFn').focus(); }; eff();
+    $('#cdLv').onclick = function () {
+      var f = far(), to = out ? '' : f ? $('#cdFn').value.trim() : $('#cdTo').value, d = $('#cdDy').value;
+      if (!out && !to) { cdErr(f ? '옮길 매장 이름을 적어 주세요.' : '옮길 매장을 골라 주세요.'); return; } if (!d) { cdErr('날짜를 넣어 주세요.'); return; }
+      cdMove({ kind: kind, id: c.id, to: to, far: f, day: d }, nm + ' ' + (out ? '퇴사' : '이동') + ' 처리했습니다.');
+    };
   }
   function cdShrink(file) {   // 증명사진 비율(3:4)로 가운데를 잘라 480×640
     return new Promise(function (ok, no) {
@@ -4175,6 +4236,7 @@
         '<div class="cdpg"><i style="width:' + (r.stores.length ? D.length / r.stores.length * 100 : 0) + '%"></i></div></section><div class="cda">' +
         (W.length ? '<section class="card"><h2>' + ico('hglass') + '아직 안 낸 매장 <span class="cnt">' + W.length + '</span></h2><div class="cdch">' + W.map(function (s) { var n = s.cards.filter(function (c) { return !c.sub; }); return '<span>' + esc(s.store) + (n.length < s.cards.length ? ' <small>' + esc(n[0].who) + ' 남음</small>' : '') + '</span>'; }).join('') + '</div></section>' : '') +
         (function () { var B = []; r.stores.forEach(function (s) { s.cards.forEach(function (c) { if (c.sub && c.sub.miss) B.push('<li><b>' + esc(s.store) + '</b> ' + esc(c.who) + '<span>' + esc(c.sub.miss) + '</span></li>'); }); }); return B.length ? '<section class="card"><h2>' + ico('alert') + '빈칸이 남은 사람 <span class="cnt">' + B.length + '</span></h2><ul class="cdbl">' + B.join('') + '</ul></section>' : ''; })() +
+        (r.moves && r.moves.length ? '<section class="card"><h2>' + ico('people') + '추가·이동·승급·퇴사 <span class="cnt">' + r.moves.length + '</span></h2><ul class="cdbl cdml">' + r.moves.map(function (m) { return '<li><em class="' + (m.kind === '추가' || m.kind === '승급' ? 'a' : m.kind === '퇴사' ? 'x' : 'm') + '">' + esc(m.kind) + '</em><b>' + esc(m.store) + '</b> ' + esc(m.who) + '<span>' + (m.to ? esc(m.to) + '으로 · ' : '') + md(m.day) + '</span></li>'; }).join('') + '</ul></section>' : '') +
         '<section class="card cdc"><h2>' + ico('edit') + '바뀐 내용 <span class="cnt">' + chg.length + '</span></h2>' + (chg.length ? chg.map(function (s) {
           return s.cards.filter(function (c) { return c.sub.diff.length; }).map(function (c) {
             var K = []; c.sub.diff.forEach(function (d) { if (K.indexOf(d[0]) < 0) K.push(d[0]); });
@@ -4182,7 +4244,7 @@
               return '<li><b>' + esc(d[0]) + '</b><div>' + (d[1] ? '<s>' + esc(d[1]).replace(/\n/g, '<br>') + '</s>' : '') + (d[2] ? '<ins>' + esc(d[2]).replace(/\n/g, '<br>') + '</ins>' : '<ins class="x">지움</ins>') + '</div></li>'; }).join('') + '</ul><p class="mut sm">' + esc(c.sub.at) + ' 제출 · 시트에 저장됨</p></details>'; }).join('');
         }).join('') : '<p class="empty">아직 바뀐 내용을 낸 매장이 없습니다.</p>') + '</section>' +
         '<section class="card"><h2>' + ico('check') + '변경 없음 <span class="cnt">' + same.length + '</span></h2>' + (same.length ? '<div class="cdch ok">' + same.map(function (s) { return '<span>' + esc(s.store) + '</span>'; }).join('') + '</div>' : '<p class="empty">아직 없습니다.</p>') +
-        (r.none.length ? '<p class="cdnote">' + ico('info') + '<span><b>' + esc(r.none.join(', ')) + '</b>은 시트에 카드가 없어 취합에서 빠져 있습니다. 시트에 카드 탭을 추가하면 10분 안에 저절로 들어옵니다.</span></p>' : '') +
+        (r.none.length ? '<p class="cdnote">' + ico('info') + '<span><b>' + esc(r.none.join(', ')) + '</b>' + (r.moves ? '은 관리자 카드가 없어 취합에서 빠져 있습니다. 그 매장이 허브에서 「관리자 추가」를 누르면 들어옵니다.' : '은 시트에 카드가 없어 취합에서 빠져 있습니다. 시트에 카드 탭을 추가하면 10분 안에 저절로 들어옵니다.') + '</span></p>' : '') +
         (r.lost.length ? '<p class="cdnote y">' + ico('alert') + '<span>탭 이름의 매장명을 확인해 주세요: <b>' + esc(r.lost.join(', ')) + '</b></span></p>' : '') + '</section></div>');
     });
   }

@@ -2303,7 +2303,7 @@ html.dk .plt1{color:#9cc0f5}
 .tgb .tgppt{display:flex;justify-content:center;align-items:center;gap:6px;width:100%;min-height:40px;margin-top:10px;font-size:13.5px;text-decoration:none}.tgb .tgppt .svi{width:16px;height:16px;flex:none}
 @media (max-width:700px){.tgb .tgppt{min-height:44px}}
 
-/* ===== 신상명세서 취합 (2026-12-25) ===== */
+/* ===== 관리자 카드 취합 (2026-12-25) ===== */
 .pg-card{--cdy:#fff9e3;--cdyb:#e2b93b}html.dk .pg-card{--cdy:#332a12;--cdyb:#8a6d1f}
 .cdgate{max-width:420px;margin:24px auto 0}.cdgate .btn{width:100%;padding:12px;margin-top:4px;font-size:15px}.cdgate p{margin:0 0 6px}
 .cdlead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px}.cdlead b{font-size:16px;color:var(--ink)}.cdlead span:last-child{color:var(--sub);font-size:14px}
@@ -2349,3 +2349,11 @@ body:has(.cdbar) .toast{bottom:100px}@media(max-width:700px){body:has(.cdbar) .t
 @media(max-width:700px){.rmr input[type=date]{width:134px;font-size:13.5px;padding:8px 6px}}
 .rgmn{white-space:nowrap}.todo .trw{display:flex;align-items:center;gap:14px;flex:none;margin-left:auto}@media(max-width:700px){.todo .trw{flex-direction:column;align-items:flex-end;gap:6px}}.rg .rgmn{margin-top:10px}.rgmn .svi{width:15px;height:15px}
 .cpguide{margin:-4px 0 12px;font-size:12.5px;line-height:1.55;color:var(--sub)}.cpguide b{color:var(--ink)}
+/* ===== 관리자 추가·매장 이동·퇴사 (2026-12-26) ===== */
+.cdtabs{flex-wrap:wrap}.cdtabs .cdnew{flex:0 0 auto;align-items:center;align-content:center;gap:4px;border-style:dashed;border-color:var(--acc);color:var(--blu);font-weight:700;font-size:14px}.cdnew .svi{width:18px;height:18px}
+.cds h2:has(.cdmv){display:flex;flex-wrap:wrap;align-items:center;gap:8px}.cdmv{margin-left:auto;display:flex;gap:6px}.cdmv .btn{min-height:36px}
+.cdmvs{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}.cdmvs li{display:flex;align-items:center;gap:10px;background:var(--bg2,var(--card));border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:14px;color:var(--sub)}.cdmvs li span{flex:1;min-width:0}.cdmvs b{color:var(--ink)}.cdmvs .link{min-height:36px;padding:0 6px;font-weight:700}
+.cdemp{text-align:center;margin:0 0 8px}.cdq{margin:0 0 12px;font-size:15px;color:var(--tx)}.cdq b{color:var(--ink)}.cdjb{margin:0 0 12px}#dlg .cdseg button{min-height:44px}
+.cdeff{background:var(--blubg);border-radius:12px;padding:10px 14px;margin:12px 0;font-size:14px;color:var(--tx)}.cdeff>b{color:var(--blu)}.cdeff ul{margin:4px 0 0;padding-left:18px}.cdeff li{margin:3px 0}
+.cdml em{font-style:normal;font-size:12px;font-weight:700;border-radius:7px;padding:2px 7px;margin-right:6px;background:var(--blubg);color:var(--blu)}.cdml em.x{background:var(--redbg);color:var(--red)}.cdml em.m{background:var(--yelbg);color:var(--yel)}
+@media(max-width:700px){.cdtabs .cdnew{flex:1 1 100%;justify-content:center;min-height:44px}}
