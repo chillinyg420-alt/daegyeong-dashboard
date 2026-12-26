@@ -355,7 +355,7 @@
   }
 
   /* 서버 요청 (2026-12-23): 읽기는 25초, 저장·파일은 2분까지만 기다림. 읽기가 안 되면 아래쪽에 「다시 시도」 줄을 보여 줌 */
-  var READS = { home: 1, dataKey: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, goalGet: 1 };
+  var READS = { home: 1, dataKey: 1, toolPass: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, goalGet: 1 };
   var FILES = { attFile: 1, noticeFile: 1, formPhoto: 1, vaultFile: 1, promoPreview: 1, menuGuide: 1 };   // 읽기지만 오래 걸릴 수 있음
   function api(action, body, quiet) {
     var o = Object.assign({ action: action }, body || {}), read = !!READS[action];
@@ -597,7 +597,7 @@
       }
       if (h.key) note = keyIn({ ok: true, key: h.key }) || note;
       else api('dataKey').then(function (k) { var m = keyIn(k); if (m) toast(m); });   // 서버가 예전 버전이면 열쇠만 뒤에서 따로 받음
-      delete h.key; homeKeep(h); homeIn(h); st.me = { account: h.account, role: h.role, mustChange: false }; loadAttAll();
+      delete h.key; homeKeep(h); homeIn(h); st.me = { account: h.account, role: h.role, mustChange: false }; loadAttAll(); passFromLink();
       if (fast) {   // 먼저 그려 둔 화면을 최신 자료로 바꿈 (보던 화면 유지, 글을 쓰는 중이면 화면은 그대로 두고 다음 이동 때 반영)
         syncTag(0); drawShell();
         if (!document.body.classList.contains('in-sales') && !typing()) go(st.page, true);
@@ -608,6 +608,45 @@
       if (note) toast(note);
     });
   }
+  /* ---------- 로그인 통합: 허브 로그인으로 도구 바로 열기 (2026-12-26) ----------
+     서버 메뉴에 pass 표시가 있는 도구는 누를 때 3분짜리 1회용 입장권을 받아 붙여 연다. 도구 쪽은 Hub.gs가 허브 서버에 물어 확인 */
+  function passKey(u) {
+    var b = String(u || '').split('?')[0], m = b && ((st.home || {}).menus || []).filter(function (x) { return x.pass && String(x.url).split('?')[0] === b; })[0];
+    return m ? m.pass : '';
+  }
+  var passBusy = 0;
+  function passOpen(k, url, same) {
+    if (passBusy > Date.now() - 1500) return; passBusy = Date.now();   // 두 번 눌러도 창은 하나
+    var w = same ? window : window.open('', '_blank');   // 누른 순간 창을 먼저 열어야 막히지 않음
+    if (w && !same) try {
+      w.opener = null; w.document.title = '여는 중…';
+      w.document.body.innerHTML = '<p style="font:600 17px/1.6 sans-serif;text-align:center;margin-top:38vh;color:#34383F">도구를 여는 중입니다…</p>';
+    } catch (e) { /* 창 안에 글을 못 써도 여는 데는 지장 없음 */ }
+    if (same) toast('도구를 여는 중입니다…');
+    api('toolPass', { tool: k }, true).then(function (r) {
+      if (!r.ok) {
+        if (w && !same) try { w.close(); } catch (e) { /* 이미 닫힘 */ }
+        if (r.code !== 'AUTH') toast('도구를 열지 못했습니다. ' + (r.err || '') + ' 다시 눌러 주세요.');
+        return;
+      }
+      var to = url.split('?')[0] + '?t=' + r.ticket;
+      if (w) { w.location.replace(to); return; }
+      openDlg('도구 열기', '<p>브라우저가 새 창을 막았습니다. 아래 단추를 눌러 열어 주세요.</p>', '<a class="btn pri" href="' + esc(to) + '" target="_blank" rel="noopener noreferrer" data-passgo>열기</a>');
+      $('#dlgF [data-passgo]').onclick = function () { setTimeout(closeDlg, 0); };
+    });
+  }
+  /** 도구 주소로 바로 들어온 사람이 「허브로 가기」를 누르면 hub.html?open=eval 로 옴 → 로그인만 되면 그 도구로 이어 줌 */
+  function passFromLink() {
+    var k = new URLSearchParams(location.search).get('open'); if (!k) return;
+    history.replaceState(history.state, '', location.pathname + location.hash);   // 뒤로 오면 허브에 머물게
+    var m = (st.home.menus || []).filter(function (x) { return x.pass === k; })[0];
+    if (m) passOpen(k, m.url, true);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="https://script.google.com/"]'); if (!a || a.hasAttribute('data-passgo')) return;
+    var k = passKey(a.href); if (k) { e.preventDefault(); passOpen(k, a.href); }
+  });
+
   var homeAt = 0;
   function reload(quiet) {
     homeAt = Date.now();
@@ -900,7 +939,7 @@
         var o = out[+a.dataset.i]; box.hidden = true; $('#sq').value = ''; $('#tbSearch').classList.remove('open');
         if (o.f) o.f();
         else if (o.item) focusItem(o.item);
-        else if (o.url) { if (o.url === SALES_URL) go('sales'); else if (o.url === '#card') go('card'); else window.open(o.url, '_blank', 'noopener'); }
+        else if (o.url) { if (o.url === SALES_URL) go('sales'); else if (o.url === '#card') go('card'); else if (passKey(o.url)) passOpen(passKey(o.url), o.url); else window.open(o.url, '_blank', 'noopener'); }
         else go(o.p);
       };
     });
@@ -2528,7 +2567,7 @@
     [/인시|예상\s*마감/, '■ 언제 쓰나요\n이번 달 쓸 수 있는 근무 시간(허용인시)과 예상 마감 매출을 확인할 때\n■ 이렇게 씁니다\n1. 「전체 매장 현황」에서 우리 매장 줄의 목표와 잔여인시를 봅니다.\n2. 「🏬 내 매장 확인」에서 우리 매장을 고릅니다.\n3. 「📤 매출 파일 올리기」로 우리 매장 「일자별 매출현황(금액)」 엑셀을 올립니다. 몰입점은 「재고통합 매출」도 파일이나 직접 입력으로 넣습니다.\n4. 예상 진도율, 예상 마감금액, 85% 기준 대비 과부족이 바로 나옵니다.\n■ 주의\n올린 파일은 이 기기 안에서만 계산되고 밖으로 보내지지 않습니다. 인원수 칸을 바꾸면 잔여인시가 다시 계산됩니다.'],
     [/주요\s*일정|근무\s*인원/, '■ 언제 쓰나요\n이번 주 지역 주요 일정과 매장별 근무 인원을 한눈에 볼 때\n■ 이렇게 씁니다\n1. 카드를 눌러 시트를 엽니다.\n2. 위쪽에서 이번 주 날짜와 주요 일정을 확인합니다.\n3. 우리 매장 줄에서 날짜별 근무 인원을 보고 행사·방문 날 인원이 맞는지 봅니다.\n■ 주의\n인원이 실제와 다르면 근무일정·연차에서 먼저 고쳐 주세요.'],
   [/근무|연차|휴무/, '■ 언제 쓰나요\n우리 매장 근무 스케줄과 연차를 적고 남은 연차를 볼 때\n■ 이렇게 씁니다\n1. 열리면 우리 매장을 고릅니다.\n2. 날짜마다 직원별 근무·휴무·연차를 적습니다.\n3. 공휴일과 수당일은 22개 매장 공통으로 저절로 반영됩니다.\n4. 적은 내용은 저장되어 다른 기기에서 열어도 그대로 보입니다.\n■ 주의\n매장 이름을 바꾸면 기록이 새로 시작됩니다. 바꾸기 전에 화면의 ⚙️ → 데이터 내보내기로 먼저 받아 두세요.'],
-    [/평가/, '■ 언제 쓰나요\n채용 면접 뒤 면접 평가표를 낼 때, 또는 퇴사했던 직원을 다시 뽑을 때(재입사 보고)\n■ 이렇게 씁니다\n1. 면접 평가: 평가자, 지원자, 입사유형, 면접일자, 출근예정일, 출근매장을 적습니다.\n2. 10개 항목마다 점수와 의견을 적으면 총점이 나옵니다. 다 적었으면 제출합니다.\n3. 지역장이 검토하고 합격 여부를 정하면 결과가 발송됩니다.\n4. 재입사 보고: 이름, 기존 사번, 퇴사 매장, 퇴사일, 퇴사 사유, 재입사 예정 매장, 입사 희망일을 적고 제출합니다.\n■ 주의\n생년월일 같은 개인정보는 정해진 칸에만 적습니다. 진행 단계(접수 → 검토 → 발송완료)는 아래 「도구 진행 현황」에서 봅니다.'],
+    [/평가/, '■ 들어가기\n허브에서 누르면 비밀번호 없이 바로 열립니다.\n■ 언제 쓰나요\n채용 면접 뒤 면접 평가표를 낼 때, 또는 퇴사했던 직원을 다시 뽑을 때(재입사 보고)\n■ 이렇게 씁니다\n1. 면접 평가: 평가자, 지원자, 입사유형, 면접일자, 출근예정일, 출근매장을 적습니다.\n2. 10개 항목마다 점수와 의견을 적으면 총점이 나옵니다. 다 적었으면 제출합니다.\n3. 지역장이 검토하고 합격 여부를 정하면 결과가 발송됩니다.\n4. 재입사 보고: 이름, 기존 사번, 퇴사 매장, 퇴사일, 퇴사 사유, 재입사 예정 매장, 입사 희망일을 적고 제출합니다.\n■ 주의\n생년월일 같은 개인정보는 정해진 칸에만 적습니다. 진행 단계(접수 → 검토 → 발송완료)는 아래 「도구 진행 현황」에서 봅니다.'],
     [/신상/, '■ 언제 쓰나요\n매달 초, 점장·매니저 신상명세서를 낼 때\n■ 이렇게 씁니다\n1. 카드를 누르고 비밀번호를 한 번 더 넣습니다. 지난 내용이 채워진 채로 열립니다.\n2. 바뀐 칸만 고칩니다. 고친 칸은 노란색으로 보입니다.\n3. 매니저가 있으면 위쪽 이름을 눌러 매니저 것도 확인하고, 「점장 종합의견」을 적습니다.\n4. 맨 아래 「제출」을 누릅니다. 바뀐 것이 없으면 「변경 없음으로 제출」을 누르면 끝납니다.\n■ 주의\n우리 매장 것만 보입니다. 낸 뒤에도 바꿔서 다시 낼 수 있습니다.'],
     [/안전\s*교육/, '■ 언제 쓰나요\n매달 산업재해 고위험 직책자 안전교육을 한 뒤 결과를 남길 때\n■ 이렇게 씁니다\n1. 이번 달 탭을 엽니다. 예: 「2026년12월」\n2. 표에서 우리 매장 줄을 찾습니다.\n3. 교육을 마친 뒤 「교육 인원수」와 「교육 일자」를 적습니다.\n4. 특이사항이 있으면 「비고」에 적습니다.\n■ 주의\n교육하기 전에 미리 적지 마세요. 실제로 교육한 날짜와 인원만 적습니다.'],
     [/점간\s*이동/, '■ 언제 쓰나요\n우리 매장에 없는 사이즈를 다른 매장 재고에서 받아오고 싶을 때, 안 팔리는 재고를 필요한 매장에 보낼 때\n■ 이렇게 씁니다\n1. 오른쪽 위에서 내 매장을 고릅니다.\n2. 목록에서 상품을 누르고, 필요한 사이즈 칸을 눌러 담습니다. 한 번 누를 때마다 1족씩 담깁니다.\n3. 오른쪽 아래 「예약 목록」에서 확인하고 「예약 완료」를 누르면 끝입니다. ARS 요청은 하지 않아도 됩니다.\n4. 지역장이 모아서 본부에 요청하고, 본부 이동 지시에 따라 출고·입고합니다.\n5. 안 팔리는 재고는 위쪽 「보낼 재고」에서 확인하고 「보내기 확정」을 누릅니다.\n■ 주의\n필요 없어진 예약은 본부에 요청되기 전에 「예약내역」에서 취소해 주세요. 요청된 뒤에는 지역장에게 말해 주세요.'],
@@ -2618,7 +2657,7 @@
     qrLoad = new Promise(function (ok) { var sc = document.createElement('script'); sc.src = 'qrcode.js?v=20261217k'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); })
       .then(function () { var b = $('.qrbig[data-u]'); if (b && !b.innerHTML) b.innerHTML = qrSvg(b.dataset.u); });
   }
-  function qrUrl(u) { if (u === '#card') return ''; try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
+  function qrUrl(u) { if (u === '#card') return ''; if (passKey(u)) return location.origin + location.pathname + '?open=' + passKey(u); try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
   function qrSvg(text) {
     if (!window.qrcode) { needQr(); return ''; }
     if (!text) return '';
