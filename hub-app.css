@@ -2421,3 +2421,40 @@ html.dk .csbar,html.dk .cstabs button i{background:#332c26}html.dk .cstabs butto
 html.dk .cmi.adm{border-color:#2d4576}
 html.dk .cmf textarea{border:1px solid #3a322b;background:#1d1915}
 html.dk .cmf textarea:focus{outline:2px solid #2d4376}
+/* 실비정산 계정 버튼: 휴대폰에서는 2줄 2칸으로 (기타소모품비 글자가 잘리지 않게) */
+@media (max-width:700px){#csA{display:grid;grid-template-columns:1fr 1fr}}
+/* 실비정산 3번 신청·대조: 고정 3줄 / 현금·다른 카드 작은 제목 */
+.cssub{margin:12px 0 2px;font-size:13px;font-weight:800;color:var(--sub)}
+/* 실비정산 운행 탭 거리표 (접어 두는 카드) */
+.csdt summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.csdt summary::-webkit-details-marker{display:none}
+.csdt summary h2{margin:0;flex:1;display:flex;align-items:center;gap:8px}
+.csdt summary h2 .tag{margin-left:0}
+.csdt summary h2::after{content:'펼치기';margin-left:auto;font-size:13px;font-weight:700;color:var(--acc)}
+.csdt[open] summary h2::after{content:'접기'}
+.csdt[open] summary{margin-bottom:6px}
+.csdl .csn{flex:0 0 74px}
+.csdl .csn small{font-size:12px;font-weight:600;color:var(--sub);margin-left:1px}
+.csdl li.hd{min-height:0;padding:4px 4px 6px;font-size:12px;font-weight:700;color:var(--sub)}
+.csdl li.hd .csn span,.csdl li.hd .csr span{font-size:12px}
+/* 실비정산 운행 고치기: 구간마다 이동 방법 (내 차 / 지원초과 / 차 안 씀) */
+.csmode{display:flex;gap:6px;width:100%;margin-top:6px}
+.csmode button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-size:13.5px;font-weight:700;color:var(--sub);cursor:pointer}
+.csmode button.on{border-color:var(--acc);background:var(--blubg);color:var(--blu);box-shadow:inset 0 0 0 1px var(--acc)}
+.csmh{width:100%;margin:4px 0 0;font-size:12.5px;color:var(--sub)}
+.csoc{width:100%;display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;font-weight:600;color:var(--ink);min-height:40px}
+.csoc input{width:20px;height:20px;flex:none}
+html.dk .csmode button{border-color:#3a322b}
+/* 실비정산 영수증 사진 (현금·다른 카드) */
+.cspic{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.cspic .btn{min-height:44px}
+.cspic img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+/* 실비정산: 좁은 화면에서 2칸 입력이 밖으로 튀어나가지 않게 (입력칸의 기본 너비 때문에 칸이 넘침) */
+.cs2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.cs2>*{min-width:0}
+.csdt summary h2{flex-wrap:wrap;row-gap:4px;min-width:0}
+.csdl .csr span{overflow-wrap:anywhere}
+.cspic span{min-width:0;overflow-wrap:anywhere}
+.cspc{margin:6px 0 0;font-weight:500}
+#csPicW.dz{outline:2px dashed var(--acc);outline-offset:4px;border-radius:10px}
+@media (max-width:700px){.cspc{display:none}}
