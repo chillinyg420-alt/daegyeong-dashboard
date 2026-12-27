@@ -76,6 +76,7 @@
     book: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h12v4H6a2 2 0 0 1-2-2M8 7h6"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    won: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
   };
   function ico(k, cls) { return '<svg class="svi ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (IC[k] || '') + '</svg>'; }
@@ -92,6 +93,7 @@
     ['ops', '매장 운영', 'store', 0, 'g5', '인테리어·VMD·POP 등 매장 운영'],
     ['vmd', '연출·VMD 가이드', 'img', 0, 'g9', '채널별 진열·연출 가이드 모아 보기'],
     ['vault', '공용 보관함', 'folder', 0, 'g8', '매장끼리 함께 쓰는 가이드·매뉴얼·연락처·사이트'],
+    ['cost', '실비정산', 'won', 1, 'g1', '운행·식대를 적으면 정산 양식에 자동 기입'],
     ['acct', '계정 관리', 'key', 1, 'g6', '매장 계정 발급·초기화']
   ];
   /* 왼쪽 메뉴 색 (네이비 바탕에서 보이도록 밝은 톤, 칩 바탕은 옅게) */
@@ -292,7 +294,7 @@
   function remembered() { return ls(K_REM) === '1'; }
   function save(k, v) { ss(k, v); if (remembered()) ls(k, v); }
   function load(k) { return ss(k) || ls(k); }
-  function clearAll() { [K_TOK, K_KEY, K_EXP, K_HOMEC].forEach(function (k) { ss(k, null); ls(k, null); }); ls(K_REM, null); ls('dg_pw', null); }
+  function clearAll() { [K_TOK, K_KEY, K_EXP, K_HOMEC].forEach(function (k) { ss(k, null); ls(k, null); }); ls(K_REM, null); ls('dg_pw', null); CS = null; }
   function show(id) { ['#v-login', '#v-app', '#loading'].forEach(function (s) { $(s).hidden = s !== id; }); }
   function isAdmin() { return st.home && st.home.role === 'admin'; }
   function toast(msg) {
@@ -355,7 +357,7 @@
   }
 
   /* 서버 요청 (2026-12-23): 읽기는 25초, 저장·파일은 2분까지만 기다림. 읽기가 안 되면 아래쪽에 「다시 시도」 줄을 보여 줌 */
-  var READS = { home: 1, dataKey: 1, toolPass: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, goalGet: 1 };
+  var READS = { home: 1, dataKey: 1, toolPass: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, goalGet: 1, costGet: 1 };
   var FILES = { attFile: 1, noticeFile: 1, formPhoto: 1, vaultFile: 1, promoPreview: 1, menuGuide: 1 };   // 읽기지만 오래 걸릴 수 있음
   function api(action, body, quiet) {
     var o = Object.assign({ action: action }, body || {}), read = !!READS[action];
@@ -957,7 +959,7 @@
     st.routed = true;
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else if (p === 'vault') drawVault(); else if (p === 'card') drawCard(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else if (p === 'vault') drawVault(); else if (p === 'card') drawCard(); else if (p === 'cost') drawCost(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -4247,6 +4249,308 @@
         (r.none.length ? '<p class="cdnote">' + ico('info') + '<span><b>' + esc(r.none.join(', ')) + '</b>' + (r.moves ? '은 관리자 카드가 없어 취합에서 빠져 있습니다. 그 매장이 허브에서 「관리자 추가」를 누르면 들어옵니다.' : '은 시트에 카드가 없어 취합에서 빠져 있습니다. 시트에 카드 탭을 추가하면 10분 안에 저절로 들어옵니다.') + '</span></p>' : '') +
         (r.lost.length ? '<p class="cdnote y">' + ico('alert') + '<span>탭 이름의 매장명을 확인해 주세요: <b>' + esc(r.lost.join(', ')) + '</b></span></p>' : '') + '</section></div>');
     });
+  }
+
+  /* ---------- 실비정산 (2026-12-27, 지역장만): 운행·식대만 적으면 회사 양식 시트에 자동 기입하고, 카드 내역과 저절로 대조 ----------
+     자료는 달별 구글 시트가 원본. 개인 정보(이름·주소·차량)는 모두 서버가 보내며 이 공개 파일에는 적지 않음 */
+  var CS = null, csYm = '', csTab = 'trip';   // CS: 서버가 보낸 그 달 자료 (costGet)
+  var CS_TABS = [['trip', '운행'], ['exp', '식대·지출'], ['chk', '신청·대조'], ['fin', '결의서']];
+  function won(n) { return n === null || n === undefined ? '–' : Math.round(n).toLocaleString('ko-KR'); }
+  function csDays(ym) { return new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate(); }
+  function csMove(ym, n) { return ymdOf(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1 + n, 1))).slice(0, 7); }
+  function csKey(p) { return String(p || '').replace(/\([^)]*\)/g, '').replace(/^\s*[A-Za-z]{2}\s+/, '').replace(/\s/g, '').replace(/(구역|점)$/, ''); }   // 서버 costKey_와 같은 기준
+  function csDist(a, b) {   // 거리표: 같은 방향 먼저, 없으면 반대 방향 거리만
+    var f = function (x, y) { return CS.dist.filter(function (d) { return csKey(d.from) === csKey(x) && csKey(d.to) === csKey(y); })[0]; }, d = f(a, b), r = d ? null : f(b, a);
+    return d ? { km: d.km, t1: d.t1, t2: d.t2 } : r ? { km: r.km, t1: '', t2: '' } : { km: null, t1: '', t2: '' };
+  }
+  function csLeg(d, a, b, why) { var x = csDist(a, b); return { d: d, from: a, to: b, why: why, km: x.km, t1: x.t1, t2: x.t2, over: false, x: [null, null, null, ''] }; }
+  function csBack(to) { return to === CS.home ? '퇴근 자가이동' : to === CS.stay ? '퇴근 숙소이동' : '퇴근 이동'; }
+  function csFix(k) { return CS.exps.filter(function (e) { return e.fix === k; })[0] || null; }
+  function csMeal() { return CS.exps.reduce(function (a, e) { return a + (e.acct === '복리-업무식대' ? e.amt || 0 : 0); }, 0); }
+  function csTotal() { return CS.exps.reduce(function (a, e) { return a + (e.amt || 0); }, 0); }
+  /* 자가 왕복 한도: 가는 길·오는 길을 따로 세어 한도를 넘으면 0원 (서버 costCap_과 같은 기준) */
+  function csCap(L) {
+    var n = { a: 0, b: 0 };
+    L.slice().sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }).forEach(function (t) {
+      var k = t.to === CS.home ? 'a' : t.from === CS.home ? 'b' : ''; if (!k) { t.over = false; return; }
+      t.over = ++n[k] > CS.homeMax; if (t.over) t.km = null; else if (t.km === null) t.km = csDist(t.from, t.to).km;
+    });
+    return L;
+  }
+  /* 그날 간 곳: 근무현황 비고 → 없으면 그날 식대 내용에서 매장 이름을 찾음 */
+  function csPlaces(d) {
+    var S = st.home.stores || [], sh = CS.shift[d] || {}, one = function (t) { var p = planPlaces(t, S); return p.ask.length || !p.text ? [] : p.text.split(/,(?![^(]*\))/).map(function (x) { var m = x.match(/^(.*?)\s*(?:\((.*)\))?$/); return { p: m[1].trim(), why: /폐점/.test(m[2] || '') ? '폐점작업' : '매장방문' }; }); };
+    var L = one(sh.n || ''); if (L.length) return { L: L, by: '근무현황' };
+    var e = CS.exps.filter(function (x) { return x.date === d && !x.fix; }); for (var i = 0; i < e.length; i++) { L = one(e[i].text.replace(/\([^)]*,[^)]*\)/g, '')); if (L.length) return { L: L.slice(0, 1), by: '식대 내역' }; }
+    return { L: [], by: '' };
+  }
+  function csOn(d) { var s = (CS.shift[d] || {}).s; return !!s && (isWork(s) || /반차$/.test(s)); }
+  /* 이틀 넘게 쉬기 전날은 자가로 가고, 쉬고 나서는 자가에서 출발. 하루만 쉬면 숙소에 머무는 것으로 봄 */
+  function csRest(d, dir) { var n = 0, x = addDays(d, dir); while (CS.shift[x] && !csOn(x) && n < 9) { n++; x = addDays(x, dir); } return n > 1 ? CS.home : CS.stay; }
+  function csLegs(d, P) {
+    var a = csRest(d, -1), z = csRest(d, 1), L = [], at = a;
+    P.forEach(function (p, i) { L.push(csLeg(d, at, p.p, i ? '매장 이동' : '출근 ' + p.why)); at = p.p; });
+    L.push(csLeg(d, at, z, csBack(z))); return L;
+  }
+  function csDrafts() {   // 근무일인데 운행이 없는 날 (오늘까지)
+    var out = [], n = csDays(CS.ym);
+    for (var i = 1; i <= n; i++) {
+      var d = CS.ym + '-' + ('0' + i).slice(-2); if (d > st.home.today) break;
+      if (!csOn(d) || CS.no.indexOf(d) >= 0 || CS.trips.some(function (t) { return t.d === d; })) continue;
+      var P = csPlaces(d); out.push({ d: d, by: P.by, legs: P.L.length ? csLegs(d, P.L) : [] });
+    }
+    var all = CS.trips.map(function (t) { return Object.assign({}, t); }); out.forEach(function (o) { all = all.concat(o.legs); }); csCap(all); return out;
+  }
+  function csReady(o) { return o.legs.length && o.legs.every(function (t) { return t.over || t.km; }); }
+
+  function csSure(o) { return csReady(o) && o.by === '근무현황'; }   // 식대로 짐작한 날은 차를 썼는지 알 수 없어 「모두 맞아요」에서 뺌
+
+  /* 카드 내역과 대조: 금액+날짜 → 금액 → 날짜+계정 순으로 짝을 찾음 */
+  function csMatch() {
+    var A = CS.exps.filter(function (e) { return e.amt; }), B = CS.cards.filter(function (c) { return c.state !== '기안취소'; }), ub = {}, ua = {}, bad = [], ok = 0;
+    var amt = function (c) { return c.req === null ? c.sale : c.req; };
+    var pass = function (f, why) { A.forEach(function (e, i) { if (ua[i]) return; for (var j = 0; j < B.length; j++) if (!ub[j] && f(e, B[j])) { ua[i] = ub[j] = 1; var w = why(e, B[j]); if (w) bad.push({ k: w, e: e, c: B[j] }); else ok++; return; } }); };
+    var acct = function (e, c) { return e.acct === c.acct ? '' : '계정 다름'; };
+    pass(function (e, c) { return amt(c) === e.amt && c.date === e.date && c.acct === e.acct; }, function () { return ''; });
+    pass(function (e, c) { return amt(c) === e.amt && c.date === e.date; }, acct);
+    pass(function (e, c) { return amt(c) === e.amt && c.acct === e.acct && (e.fix || Math.abs(dDiff(c.date, e.date)) <= 3); }, function (e) { return e.fix ? '' : '날짜 다름'; });
+    pass(function (e, c) { return c.date === e.date && c.acct === e.acct; }, function () { return '금액 다름'; });
+    A.forEach(function (e, i) { if (!ua[i]) bad.push({ k: '카드 내역에 없음', e: e }); });
+    B.forEach(function (c, j) { if (!ub[j]) bad.push({ k: '내 기록에 없음', c: c }); });
+    return { ok: ok, bad: bad, sum: B.reduce(function (a, c) { return a + (amt(c) || 0); }, 0), part: B.filter(function (c) { return c.req !== null && c.sale !== null && c.req !== c.sale; }), n: B.length };
+  }
+
+  /* ----- 화면 ----- */
+  function csHead() {
+    var ym = csYm || st.home.today.slice(0, 7);
+    return '<div class="ph"><div><div class="crumb">홈<span>›</span>실비정산</div><h1>실비정산' + phs('운행과 식대만 적으면 회사 양식 시트에 자동으로 들어갑니다. 지역장만 볼 수 있습니다') + '</h1></div>' +
+      '<div class="csnav"><button class="btn sm" data-csm="-1" aria-label="지난달">' + ico('left') + '</button><b>' + ym.slice(0, 4) + '년 ' + +ym.slice(5) + '월</b><button class="btn sm" data-csm="1" aria-label="다음 달">' + ico('right') + '</button></div></div>';
+  }
+  function drawCost() {
+    if (!isAdmin()) return go('home');
+    if (!csYm) csYm = st.home.today.slice(0, 7);
+    if (CS && CS.ym === csYm) return csPaint();
+    $('#page').innerHTML = csHead() + '<section class="card">' + skel(6) + '</section>'; csNavBind();
+    var ym = csYm; api('costGet', { ym: ym }).then(function (r) { if (st.page !== 'cost' || csYm !== ym) return; if (!r.ok) { if (r.code !== 'AUTH') { $('#page').innerHTML = csHead() + '<section class="card"><p class="hb-alert r" role="alert">' + ico('alert') + '<span>' + esc(oldServer(r)) + '</span></p></section>'; csNavBind(); } return; } CS = r; csPaint(); });
+  }
+  function csNavBind() { $$('[data-csm]').forEach(function (b) { b.onclick = function () { csYm = csMove(csYm, +b.dataset.csm); drawCost(); }; }); }
+  function csPaint() {
+    if (!CS.file) {
+      $('#page').innerHTML = csHead() + '<section class="card csnew">' + ico('file') + '<b>' + +CS.ym.slice(5) + '월 정산 파일이 아직 없습니다</b><p class="muted sm">' + (CS.prev ? +CS.prev.slice(5) + '월 파일의 양식과 차량 정보를 복사하고 내용은 비워서 새로 만듭니다.' : '복사할 지난 파일을 찾지 못했습니다.') + '</p>' + (CS.prev ? '<button class="btn pri" id="csNew">' + ico('plus') + +CS.ym.slice(5) + '월 정산 시작</button>' : '') + '</section>';
+      csNavBind(); var nb = $('#csNew'); if (nb) nb.onclick = function () { nb.disabled = true; api('costNew', { ym: CS.ym }).then(function (r) { if (!r.ok) { nb.disabled = false; if (!told(r)) alert(oldServer(r)); return; } CS = r; csTab = 'trip'; toast('새 정산 파일을 만들었습니다.'); csPaint(); }); };
+      return;
+    }
+    var dr = csDrafts(), m = CS.cards.length ? csMatch() : null, meal = csMeal(), left = CS.mealMax - meal, p = Math.min(100, Math.round(meal / CS.mealMax * 100)), lv = left < 0 ? 'r' : p >= 90 ? 'y' : 'b';
+    var one = function (t, v, s, c) { return '<div class="csk' + (c ? ' ' + c : '') + '"><span>' + t + '</span><b>' + v + '</b><small>' + s + '</small></div>'; };
+    var F = csFix('fuel'), T = csFix('toll'), U = csFix('sub'), cnt = { trip: dr.length, chk: m ? m.bad.length : 0 };
+    $('#page').innerHTML = csHead() +
+      '<section class="card cssum"><div class="cstot"><span>이번 달 합계</span><b>' + won(csTotal()) + '<small>원</small></b><a class="btn sm" href="' + esc(safeUrl(CS.file.url)) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '정산 시트</a></div>' +
+      '<div class="csmeal ' + lv + '"><div><span>업무식대</span><b>' + won(meal) + '</b><small>/ ' + won(CS.mealMax) + '원</small><em>' + (left < 0 ? won(-left) + '원 초과 · 블럭장 승인 필요' : won(left) + '원 남음') + '</em></div><div class="csbar"><i style="width:' + p + '%"></i></div></div>' +
+      '<div class="csks">' + one('유류비', won(F && F.amt), won(CS.km) + 'km') + one('자가운전보조금', won(U && U.amt), '운행거리로 자동') + one('통행료', won(T && T.amt), T && T.amt ? '하이패스 합계' : '하이패스 엑셀 전', T && T.amt ? '' : 'y') + '</div></section>' +
+      '<div class="cstabs" role="tablist">' + CS_TABS.map(function (t, i) { return '<button role="tab" aria-selected="' + (t[0] === csTab) + '" class="' + (t[0] === csTab ? 'on' : '') + '" data-cst="' + t[0] + '"><i>' + (i + 1) + '</i>' + t[1] + (cnt[t[0]] ? '<span class="cnt">' + cnt[t[0]] + '</span>' : '') + '</button>'; }).join('') + '</div>' +
+      '<div id="csB">' + (csTab === 'trip' ? csTripHtml(dr) : csTab === 'exp' ? csExpHtml() : csTab === 'chk' ? csChkHtml(m) : csFinHtml(m, dr)) + '</div>';
+    csNavBind(); csBind(dr);
+  }
+  function csRoute(L) { return L.map(function (t, i) { return (i ? '' : '<span>' + esc(t.from) + '</span>') + '<i>→</i><span>' + esc(t.to) + '</span>'; }).join(''); }
+  function csLegKm(L) { return L.reduce(function (a, t) { return a + (t.km || 0); }, 0); }
+  function csOdd() {   // 같은 구간인데 이 달 안에서 거리가 다른 것
+    var m = {}, o = []; CS.trips.forEach(function (t) { if (t.over || !t.km) return; var k = csKey(t.from) + '>' + csKey(t.to); (m[k] = m[k] || []).push(t); });
+    Object.keys(m).forEach(function (k) { var c = {}; m[k].forEach(function (t) { (c[t.km] = c[t.km] || []).push(t); }); var v = Object.keys(c); if (v.length < 2) return; v.sort(function (a, b) { return c[a].length - c[b].length; }); o.push({ t: c[v[0]][0], km: +v[0], usual: +v[v.length - 1] }); }); return o;
+  }
+  function csTripHtml(dr) {
+    var ready = dr.filter(csSure), odd = csOdd(), days = [], h = '';
+    CS.trips.forEach(function (t) { var x = days[days.length - 1]; if (!x || x.d !== t.d) days.push(x = { d: t.d, L: [] }); x.L.push(t); });
+    if (CS.unitAsk) h += '<p class="hb-alert y">' + ico('alert') + '<b>유류 단가 확인</b><span>지난달 단가 ' + won(CS.unit) + '원이 들어 있습니다. 이번 달 공지 단가로 바꿔 주세요.</span><button class="btn sm" data-csu>단가 바꾸기</button></p>';
+    odd.forEach(function (o) { h += '<p class="hb-alert y">' + ico('alert') + '<b>거리가 다릅니다</b><span>' + md(o.t.d) + ' ' + esc(o.t.from) + ' → ' + esc(o.t.to) + '이 ' + o.km + 'km입니다. 다른 날은 ' + o.usual + 'km입니다.</span><button class="btn sm" data-csed="' + o.t.d + '">고치기</button></p>'; });
+    if (dr.length) h += '<section class="card"><h2>' + ico('cal') + '운행을 확인할 날 <span class="mut sm">' + dr.length + '일</span>' + (ready.length > 1 ? '<button class="btn sm pri" data-csall>' + ico('check') + ready.length + '일 모두 맞아요</button>' : '') + '</h2><p class="hint csh">근무현황에 적은 곳과 지난번 거리·시각으로 만든 초안입니다. 실제와 다르면 고쳐 주세요.' + (dr.some(function (o) { return o.by === '식대 내역'; }) ? ' 「식대 내역 기준」인 날은 차를 썼는지 알 수 없으니 하루씩 골라 주세요.' : '') + '</p><ul class="csl">' + dr.map(function (o) {
+      var ok = csReady(o), over = o.legs.some(function (t) { return t.over; });
+      return '<li class="dr"><div class="csd"><b>' + md(o.d) + '</b><small>' + (o.by ? o.by + ' 기준' : '간 곳 모름') + '</small></div><div class="csr">' + (o.legs.length ? csRoute(o.legs) + '<em>' + (ok ? csLegKm(o.legs) + 'km' + (over ? ' · 자가 왕복 ' + CS.homeMax + '회 초과분 0원' : '') : '처음 가는 구간이라 거리를 적어야 합니다') + '</em>' : '<em>어디로 갔는지 근무현황에 적혀 있지 않습니다</em>') + '</div>' +
+        '<div class="csa">' + (ok ? '<button class="btn sm pri" data-csok="' + o.d + '">맞아요</button>' : '') + '<button class="btn sm' + (ok ? '' : ' pri') + '" data-csed="' + o.d + '">' + (o.legs.length ? '고치기' : '간 곳 고르기') + '</button><button class="btn sm" data-csno="' + o.d + '">차 안 씀</button></div></li>';
+    }).join('') + '</ul></section>';
+    h += '<section class="card"><h2>' + ico('swap') + '운행 기록 <span class="mut sm">' + days.length + '일 · ' + won(CS.km) + 'km</span><button class="btn sm" data-csed="">' + ico('plus') + '운행 추가</button></h2><p class="csunit">유류 단가 <b>' + won(CS.unit) + '원/km</b><button class="link" data-csu>바꾸기</button></p>' +
+      (days.length ? '<ul class="csl">' + days.map(function (x) {
+        var km = csLegKm(x.L), over = x.L.filter(function (t) { return t.over; }).length;
+        return '<li data-csed="' + x.d + '" role="button" tabindex="0"><div class="csd"><b>' + md(x.d) + '</b></div><div class="csr">' + csRoute(x.L) + (over ? '<em>자가 왕복 ' + CS.homeMax + '회 초과분 ' + over + '구간 0원</em>' : '') + '</div><div class="csn"><b>' + won(km * CS.unit) + '원</b><small>' + won(km) + 'km</small></div></li>';
+      }).join('') + '</ul>' : '<p class="empty">아직 적은 운행이 없습니다.</p>') + '</section>';
+    if (CS.no.length) h += '<p class="hint">차를 쓰지 않은 날: ' + CS.no.map(function (d) { return md(d) + ' <button class="link" data-csyes="' + d + '">되돌리기</button>'; }).join(', ') + '</p>';
+    return h;
+  }
+  function csExpHtml() {
+    var L = CS.exps.map(function (e, i) { return [e, i]; }).filter(function (x) { return !x[0].fix; });
+    return '<section class="card"><h2>' + ico('list') + '식대·교통비·비품 <span class="mut sm">' + L.length + '건</span><button class="btn sm pri" data-cse="-1">' + ico('plus') + '내역 추가</button></h2>' +
+      (L.length ? '<ul class="csl">' + L.map(function (x) {
+        var e = x[0];
+        return '<li data-cse="' + x[1] + '" role="button" tabindex="0"><div class="csd"><b>' + md(e.date) + '</b></div><div class="csr one"><span>' + esc(e.text) + '</span><em>' + esc(e.acct) + (e.r ? ' · 현금·타카드' : '') + (e.note ? ' · ' + esc(e.note.replace(/\s+/g, ' ')) : '') + '</em></div><div class="csn">' + (e.amt === null ? '<b class="cy">금액 없음</b>' : '<b>' + won(e.amt) + '원</b>') + '</div></li>';
+      }).join('') + '</ul>' : '<p class="empty">아직 적은 내역이 없습니다.</p>') + '</section>';
+  }
+  function csAsk() {   // Nobill에 직접 넣을 현금경비신청 목록
+    return CS.exps.filter(function (e) { return e.amt && (e.fix || e.r); });
+  }
+  function csCopyRow(e, i) { return '<li><div class="csr one"><span>' + esc(e.text) + '</span><em>' + esc(e.acct) + ' · ' + md(e.date) + '</em></div><div class="csa"><button class="btn sm" data-csc="t' + i + '">' + ico('copy') + '적요</button><button class="btn sm" data-csc="a' + i + '">' + ico('copy') + won(e.amt) + '</button></div></li>'; }
+  function csChkHtml(m) {
+    var A = csAsk(), T = csFix('toll');
+    var h = '<section class="card"><h2><i class="csno">1</i>하이패스 엑셀 올리기' + (CS.tollRows ? '<span class="tag ok">올림</span>' : '') + '</h2><p class="hint csh">하이패스 사이트에서 받은 엑셀을 그대로 올리면 증빙 시트에 들어가고 합계가 계산됩니다.</p><div class="csup"><label class="btn' + (CS.tollRows ? '' : ' pri') + '">' + ico('file') + (CS.tollRows ? '다시 올리기' : '엑셀 고르기') + '<input type="file" accept=".xls,.xlsx,.csv" data-csf="toll" hidden></label>' + (T && T.amt ? '<span>통행료 <b>' + won(T.amt) + '원</b></span>' : '') + '</div></section>' +
+      '<section class="card"><h2><i class="csno">2</i>경비카드 사이트에서 현금경비신청 <span class="mut sm">' + A.length + '건</span><a class="btn sm" href="https://www.nobill.co.kr" target="_blank" rel="noopener noreferrer">' + ico('ext') + 'Nobill 열기</a></h2><p class="hint csh">신청은 직접 하셔야 합니다. 단추를 누르면 적요와 금액이 복사됩니다.</p>' + (A.length ? '<ul class="csl">' + A.map(csCopyRow).join('') + '</ul>' : '<p class="empty">신청할 내역이 없습니다.</p>') + '</section>' +
+      '<section class="card"><h2><i class="csno">3</i>경비카드 내역 올리고 대조' + (m ? '<span class="tag ' + (m.bad.length ? 'r' : 'ok') + '">' + (m.bad.length ? '확인 ' + m.bad.length + '건' : '모두 일치') + '</span>' : '') + '</h2><p class="hint csh">신청을 마친 뒤 Nobill에서 받은 엑셀을 올리면 「1. 요약」 시트가 채워지고, 직접 적은 내역과 맞는지 바로 보여 줍니다.</p><div class="csup"><label class="btn' + (m ? '' : ' pri') + '">' + ico('file') + (m ? '다시 올리기' : '엑셀 고르기') + '<input type="file" accept=".xls,.xlsx,.csv" data-csf="card" hidden></label>' + (m ? '<span>카드 내역 <b>' + won(m.sum) + '원</b> · 내 기록 <b>' + won(csTotal()) + '원</b></span>' : '') + '</div>';
+    if (m) {
+      h += '<p class="csok">' + ico('check') + '일치 ' + m.ok + '건</p>' + (m.bad.length ? '<ul class="csl">' + m.bad.map(function (b) {
+        var e = b.e, c = b.c, ca = c ? (c.req === null ? c.sale : c.req) : null;
+        return '<li class="bad"><div class="csd"><span class="tag r">' + b.k + '</span></div><div class="csr one"><span>' + esc(e ? e.text : c.text || c.shop) + '</span><em>' + (e ? '내 기록 ' + md(e.date) + ' ' + won(e.amt) + '원 ' + esc(e.acct) : '') + (e && c ? ' / ' : '') + (c ? '카드 ' + (dt(c.date) ? md(c.date) : esc(c.date)) + ' ' + won(ca) + '원 ' + esc(c.acct) : '') + '</em></div>' + (e && !e.fix ? '<div class="csa"><button class="btn sm" data-cse="' + CS.exps.indexOf(e) + '">내 기록 고치기</button></div>' : '') + '</li>';
+      }).join('') + '</ul>' : '');
+      if (m.part.length) h += '<p class="hb-alert y">' + ico('alert') + '<b>신청금액이 결제금액과 다른 건 ' + m.part.length + '건</b><span>회사 양식의 요약 시트는 결제금액(매출금액)을 가져옵니다. 결의서 금액과 다를 수 있으니 확인해 주세요.</span></p>';
+      if (CS.cards.length > 47) h += '<p class="hb-alert r">' + ico('alert') + '<span>요약 시트는 47줄까지만 가져옵니다. 카드 내역이 ' + CS.cards.length + '줄이라 뒤쪽은 빠집니다.</span></p>';
+    }
+    return h + '</section>';
+  }
+  function csKind(c) { return c.cash ? '현금' : /버스|기차|철도|ktx|srt|코레일|항공|택시|고속/i.test(c.text + ' ' + c.shop + ' ' + c.biz) ? '불공' : '개인'; }
+  function csFinHtml(m, dr) {
+    var S = {}, T = csFix('toll'); CS.cards.forEach(function (c) { var k = c.state || '상태 없음'; S[k] = (S[k] || 0) + 1; });
+    var ck = [[!dr.length, '운행 확인', dr.length ? '확인할 날 ' + dr.length + '일' : '모두 확인함'], [!!(T && T.amt), '통행료', T && T.amt ? won(T.amt) + '원' : '하이패스 엑셀 전'], [!!m && !m.bad.length, '카드 내역 대조', !m ? '경비카드 엑셀 전' : m.bad.length ? '확인할 것 ' + m.bad.length + '건' : '모두 일치'], [csMeal() <= CS.mealMax, '업무식대 한도', csMeal() <= CS.mealMax ? '한도 안' : '초과 · 블럭장 승인 필요']];
+    var h = '<section class="card"><h2>' + ico('clist') + '상신 전 확인</h2><ul class="csck">' + ck.map(function (c) { return '<li class="' + (c[0] ? 'ok' : 'no') + '">' + ico(c[0] ? 'check' : 'alert') + '<b>' + c[1] + '</b><span>' + c[2] + '</span></li>'; }).join('') + (m ? '<li class="info">' + ico('info') + '<b>결재 상태</b><span>' + Object.keys(S).map(function (k) { return esc(k) + ' ' + S[k] + '건'; }).join(' · ') + '. Nobill에서 최종 승인된 건만 결의서에 불러올 수 있습니다.</span></li>' : '') + '</ul>' +
+      '<div class="csup"><a class="btn pri" href="' + esc(safeUrl(CS.file.xlsx)) + '" target="_blank" rel="noopener noreferrer">' + ico('down') + '첨부할 엑셀 받기</a><a class="btn" href="https://erp.abcmartkorea.com/" target="_blank" rel="noopener noreferrer">' + ico('ext') + '결의서 입력 열기</a></div></section>';
+    if (!m) return h + '<p class="hint">경비카드 엑셀을 올리면 결의서 증빙유형별 목록이 여기에 나옵니다.</p>';
+    var G = { '개인': [], '현금': [], '불공': [] }; CS.cards.forEach(function (c, i) { if (c.state !== '기안취소') G[csKind(c)].push([c, i]); });
+    var tip = { '개인': '사용내역 불러오기 → 적요 붙여넣기 → 예산계정', '현금': '거래처에 ABC-MART 본사 → 적요 → 공급가액에 신청금액', '불공': '버스·기차·항공·택시처럼 부가세 공제가 안 되는 것' };
+    Object.keys(G).forEach(function (k) {
+      if (!G[k].length) return;
+      h += '<section class="card"><h2>경비카드(' + k + ') <span class="mut sm">' + G[k].length + '건 · ' + won(G[k].reduce(function (a, x) { return a + ((x[0].req === null ? x[0].sale : x[0].req) || 0); }, 0)) + '원</span><button class="btn sm" data-csg="' + G[k].map(function (x) { return x[1]; }).join(',') + '">' + ico('copy') + '적요 모두</button></h2><p class="hint csh">' + tip[k] + '</p><ul class="csl">' + G[k].map(function (x) {
+        var c = x[0], a = c.req === null ? c.sale : c.req; return '<li><div class="csd"><b>' + (dt(c.date) ? md(c.date) : esc(c.date)) + '</b></div><div class="csr one"><span>' + esc(c.text || c.shop) + '</span><em>' + esc(c.acct) + '</em></div><div class="csa"><button class="btn sm" data-csc="q' + x[1] + '">' + ico('copy') + '적요</button><button class="btn sm" data-csc="b' + x[1] + '">' + ico('copy') + won(a) + '</button></div></li>';
+      }).join('') + '</ul></section>';
+    });
+    return h;
+  }
+
+  /* ----- 저장·동작 ----- */
+  function csSave(b, msg, back) {   // 저장하면 서버가 시트에 쓰고 새 자료를 통째로 돌려줌
+    return api('costSave', Object.assign({ ym: CS.ym, sig: CS.sig }, b)).then(function (r) {
+      if (r.ok) { CS = r; closeDlg(); if (st.page === 'cost') csPaint(); if (back) toastUndo(msg, back); else toast(msg); return r; }
+      if (r.code === 'STALE') { closeDlg(); CS = null; if (st.page === 'cost') drawCost(); }
+      if (!told(r)) alert(oldServer(r)); return r;
+    });
+  }
+  function csPut(d, legs) { return CS.trips.filter(function (t) { return t.d !== d; }).concat(legs); }
+  function csBind(dr) {
+    var P = $('#page');
+    $$('[data-cst]').forEach(function (b) { b.onclick = function () { csTab = b.dataset.cst; csPaint(); }; });
+    var each = function (k, f) { P.querySelectorAll('[data-' + k + ']').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); f(b.dataset[k], b); }; if (b.tagName === 'LI') b.onkeydown = function (e) { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); } }; }); };
+    var draft = function (d) { return dr.filter(function (o) { return o.d === d; })[0]; };
+    each('csok', function (d) { csSave({ trips: csCap(csPut(d, draft(d).legs)) }, md(d) + ' 운행을 적었습니다.'); });
+    each('csall', function () { var L = CS.trips.slice(); dr.filter(csSure).forEach(function (o) { L = L.concat(o.legs); }); csSave({ trips: csCap(L) }, '운행을 모두 적었습니다.'); });
+    each('csno', function (d) { csSave({ no: CS.no.concat(d) }, md(d) + '은 차를 쓰지 않은 날로 두었습니다.'); });
+    each('csyes', function (d) { csSave({ no: CS.no.filter(function (x) { return x !== d; }) }, '되돌렸습니다.'); });
+    each('csed', function (d) { var o = d && draft(d); csTripDlg(d, d ? (o ? o.legs : CS.trips.filter(function (t) { return t.d === d; })) : [], !!o); });
+    each('cse', function (i) { csExpDlg(+i); });
+    each('csu', csUnitDlg);
+    each('csc', function (k) { var i = +k.slice(1), A = csAsk(), x = { t: function () { return A[i].text; }, a: function () { return A[i].amt; }, q: function () { return CS.cards[i].text; }, b: function () { var c = CS.cards[i]; return c.req === null ? c.sale : c.req; } }[k[0]](); copyText(String(x), '복사했습니다: ' + String(x).slice(0, 40)); });
+    each('csg', function (v) { copyText(v.split(',').map(function (i) { return CS.cards[+i].text; }).join('\n'), '적요를 모두 복사했습니다. 결의서 적요 맨 윗칸에 붙여 넣으세요.'); });
+    P.querySelectorAll('[data-csf]').forEach(function (i) { i.onchange = function () { var f = i.files[0]; i.value = ''; if (f) csFile(f, i.dataset.csf); }; });
+  }
+  function csUnitDlg() {
+    openDlg('유류 단가', '<label class="fld">1km당 금액 (원)<input id="csU" inputmode="numeric" value="' + esc(CS.unit === null ? '' : CS.unit) + '"></label><p class="hint">매월 공지되는 유종별 단가를 적습니다. 이 달 유류비 전체가 다시 계산됩니다.</p>', '<button class="btn pri" id="csUs">저장</button>');
+    $('#csUs').onclick = function () { var v = +$('#csU').value.replace(/[^\d.]/g, ''); if (!v) { $('#csU').focus(); return; } csSave({ unit: v }, '단가를 바꿨습니다.'); };
+  }
+  function csPlaceList() {   // 고를 곳: 숙소·자가 → 가 본 곳 → 매장
+    var o = [CS.stay, CS.home]; CS.dist.forEach(function (d) { [d.from, d.to].forEach(function (x) { if (o.indexOf(x) < 0) o.push(x); }); }); (st.home.stores || []).forEach(function (x) { if (o.indexOf(x) < 0) o.push(x); }); return o;
+  }
+  /* 하루 운행 고치기: 들른 곳만 차례로 고르면 구간이 저절로 이어짐 */
+  function csTripDlg(d, legs, isDraft) {
+    var S = legs.map(function (t) { return Object.assign({}, t); }), had = CS.trips.some(function (t) { return t.d === d; }), day = d || (st.home.today.slice(0, 7) === CS.ym ? st.home.today : CS.ym + '-01');
+    if (!S.length) { var a = d ? csRest(d, -1) : CS.stay, z = d ? csRest(d, 1) : CS.stay; S = [csLeg(day, a, '', '출근 매장방문'), csLeg(day, '', z, csBack(z))]; }
+    var pt = [S[0].from].concat(S.map(function (t) { return t.to; }));
+    openDlg((d ? md(d) + ' ' : '') + '운행 ' + (had ? '고치기' : '적기'), '<div id="csT"></div>', (had ? '<button class="btn warn" id="csDel">이 날 지우기</button>' : '') + '<span style="flex:1"></span><button class="btn pri" id="csGo">저장</button>');
+    var draw = function () {
+      var L = csPlaceList(), all = CS.trips.filter(function (t) { return t.d !== d && t.d !== day; }).map(function (t) { return Object.assign({}, t); }); S.forEach(function (t) { t.d = day; }); csCap(all.concat(S));
+      $('#csT').innerHTML = (d ? '' : '<label class="fld">날짜<input type="date" id="csDay" value="' + day + '" min="' + CS.ym + '-01" max="' + CS.ym + '-' + csDays(CS.ym) + '"></label>') + '<datalist id="csPl">' + L.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
+        '<div class="csst">' + pt.map(function (p, i) {
+          var t = S[i - 1], lb = !i ? '출발' : i === pt.length - 1 ? '도착' : '들른 곳';
+          return (t ? '<div class="csseg' + (t.over ? ' ov' : '') + '"><input type="time" value="' + esc(t.t1) + '" data-k="t1" data-i="' + (i - 1) + '" aria-label="출발 시각"><i>→</i><input type="time" value="' + esc(t.t2) + '" data-k="t2" data-i="' + (i - 1) + '" aria-label="도착 시각">' + (t.over ? '<span class="tag g">왕복 ' + CS.homeMax + '회 초과 · 0원</span>' : '<label><input inputmode="decimal" value="' + (t.km || '') + '" data-k="km" data-i="' + (i - 1) + '" aria-label="거리" placeholder="거리">km</label>') + (i === 1 || i < pt.length - 1 ? '<select data-k="why" data-i="' + (i - 1) + '" aria-label="목적">' + [t.why].concat(['출근 매장방문', '출근 폐점작업', '매장 이동'].filter(function (x) { return x !== t.why; })).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>' : '') + '</div>' : '') +
+            '<div class="cspt"><span>' + lb + '</span><input list="csPl" value="' + esc(p) + '" data-pt="' + i + '" placeholder="매장 이름을 적거나 고르기" aria-label="' + lb + '">' + (i && i < pt.length - 1 && pt.length > 3 ? '<button class="btn sm" data-ptx="' + i + '" aria-label="빼기">' + ico('trash') + '</button>' : '') + '</div>';
+        }).join('') + '</div><button class="btn sm" id="csAdd">' + ico('plus') + '들른 곳 추가</button>' + (isDraft && S.some(function (t) { return t.t1; }) ? '<p class="hint">시각은 지난번 같은 구간의 시각입니다. 다르면 고쳐 주세요.</p>' : '') + '<p class="err" id="csE" role="alert"></p>';
+      var dd = $('#csDay'); if (dd) dd.onchange = function () { if (dd.value.slice(0, 7) === CS.ym) { day = dd.value; draw(); } };
+      $$('#csT [data-k]').forEach(function (e) { e.onchange = function () { var t = S[+e.dataset.i], k = e.dataset.k; t[k] = k === 'km' ? +e.value.replace(/[^\d.]/g, '') || null : e.value; if (k === 'km' && t.km) S.forEach(function (r, i) { if (!r.over && !r.km && csKey(r.from) === csKey(t.to) && csKey(r.to) === csKey(t.from)) { r.km = t.km; $('#csT [data-k="km"][data-i="' + i + '"]').value = t.km; } }); }; });   // 갈 때 거리를 적으면 돌아오는 거리도 채움
+      $$('#csT [data-pt]').forEach(function (e) {
+        e.onfocus = function () { e.dataset.old = e.value; e.select(); };
+        e.onchange = function () {
+          var i = +e.dataset.pt, v = e.value.trim(), f = L.indexOf(v) < 0 ? planFind(v, '', st.home.stores || []) : []; if (f.length === 1) v = f[0]; pt[i] = v;
+          if (S[i - 1]) { var w = S[i - 1].why; S[i - 1] = csLeg(day, pt[i - 1], v, i === pt.length - 1 ? csBack(v) : w); } if (S[i]) { var w2 = S[i].why; S[i] = csLeg(day, v, pt[i + 1], i + 1 === pt.length - 1 ? csBack(pt[i + 1]) : w2); } draw();
+        };
+      });
+      $$('#csT [data-ptx]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.ptx; pt.splice(i, 1); S.splice(i - 1, 2, csLeg(day, pt[i - 1], pt[i], i === pt.length - 1 ? csBack(pt[i]) : S[i - 1].why)); draw(); }; });
+      $('#csAdd').onclick = function () { var n = pt.length - 1, z = pt[n]; pt.splice(n, 0, ''); S.splice(n - 1, 1, csLeg(day, pt[n - 1], '', n === 1 ? '출근 매장방문' : '매장 이동'), csLeg(day, '', z, csBack(z))); draw(); $('#csT [data-pt="' + n + '"]').focus(); };
+    };
+    draw();
+    $('#csGo').onclick = function () {
+      var bad = pt.some(function (p) { return !p; }) ? '빈 곳이 있습니다. 매장을 골라 주세요.' : S.some(function (t) { return !t.over && !t.km; }) ? '거리를 적어 주세요. 한 번 적으면 다음부터 자동으로 들어갑니다.' : S.some(function (t) { return !t.t1 || !t.t2; }) ? '시각을 적어 주세요.' : !d && CS.trips.some(function (t) { return t.d === day; }) ? md(day) + '에는 이미 운행이 있습니다. 목록에서 그 날을 눌러 고쳐 주세요.' : '';
+      if (bad) { $('#csE').textContent = bad; return; }
+      csSave({ trips: csCap(csPut(d || day, S)), no: CS.no.filter(function (x) { return x !== day; }) }, md(day) + ' 운행을 저장했습니다.');
+    };
+    var x = $('#csDel'); if (x) x.onclick = function () { var old = CS.trips.slice(), ym = CS.ym; csSave({ trips: csCap(csPut(d, [])) }, md(d) + ' 운행을 지웠습니다.', function () { if (CS && CS.ym === ym) csSave({ trips: old }, '되돌렸습니다.'); }); };
+  }
+  var CS_AC = [['복리-업무식대', '업무식대'], ['여비-시외교통비', '시외교통비'], ['여비-시내교통비', '시내교통비'], ['기타소모품비', '비품']];
+  function csExpDlg(i) {
+    var e = i >= 0 ? Object.assign({}, CS.exps[i]) : { acct: '복리-업무식대', date: st.home.today.slice(0, 7) === CS.ym ? st.home.today : CS.ym + '-01', text: '', amt: null, note: '', r: 0 }, nw = i < 0, cash = e.r > 0;
+    var place = function () { var P = csPlaces(e.date).L[0] || {}, t = CS.trips.filter(function (x) { return x.d === e.date && x.to !== CS.home && x.to !== CS.stay; })[0]; return t ? t.to : P.p || ''; };
+    var other = CS_AC.some(function (a) { return a[0] === e.acct; }) ? '' : e.acct, me = CS.me, auto = nw;
+    openDlg(nw ? '내역 추가' : '내역 고치기', '<div class="cdseg" id="csA">' + CS_AC.map(function (a) { return '<button type="button" data-a="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div><select class="inp" id="csAo" aria-label="다른 계정"><option value="">다른 계정 고르기</option>' + CS.accts.filter(function (a) { return !CS_AC.some(function (b) { return b[0] === a; }); }).map(function (a) { return '<option' + (a === other ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select>' +
+      '<div class="cs2"><label class="fld">날짜<input type="date" id="csD" value="' + esc(e.date) + '"></label><label class="fld">금액 (원)<input id="csM" inputmode="numeric" value="' + (e.amt === null ? '' : won(e.amt)) + '" placeholder="0"></label></div>' +
+      (nw ? '<div class="cs2" id="csW"><label class="fld">매장<input id="csS" list="csPl2" value="' + esc(place()) + '"></label><label class="fld">함께한 사람<input id="csP" placeholder="예: 김○○, 이○○"></label></div><datalist id="csPl2">' + csPlaceList().slice(2).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' : '') +
+      '<label class="fld">내용 (적요)<input id="csX" value="' + esc(e.text) + '" maxlength="200"></label><div class="fld">무엇으로 냈나요?<div class="cdseg" id="csC"><button type="button" data-c="0">경비카드</button><button type="button" data-c="1">현금·다른 카드</button></div></div><p class="hint" id="csCh"></p><label class="fld">특이사항 <span class="mut">(없으면 비움)</span><input id="csN" value="' + esc(e.note.replace(/\n/g, ' ')) + '"></label><p class="err" id="csE" role="alert"></p>',
+      (nw ? '' : '<button class="btn warn" id="csDel">지우기</button>') + '<span style="flex:1"></span><button class="btn pri" id="csGo">저장</button>');
+    var paint = function () {
+      $$('#csA button').forEach(function (b) { b.classList.toggle('on', b.dataset.a === e.acct); }); $$('#csC button').forEach(function (b) { b.classList.toggle('on', (b.dataset.c === '1') === cash); });
+      $('#csCh').textContent = cash ? '영수증 시트에 한 줄이 들어갑니다. 영수증 사진은 정산 시트에 직접 붙이고, Nobill에서 현금경비신청을 해야 합니다.' : '';
+      if (!nw) return; $('#csW').hidden = e.acct !== '복리-업무식대';
+      if (auto) $('#csX').value = e.acct === '복리-업무식대' && $('#csS').value.trim() ? $('#csS').value.trim() + ' 업무식대(' + [me].concat($('#csP').value.split(/[,\s]+/).filter(Boolean)).join(',') + ')' : '';
+    };
+    paint();
+    $$('#csA button').forEach(function (b) { b.onclick = function () { e.acct = b.dataset.a; $('#csAo').value = ''; paint(); }; }); $('#csAo').onchange = function () { if (this.value) { e.acct = this.value; paint(); } };
+    $$('#csC button').forEach(function (b) { b.onclick = function () { cash = b.dataset.c === '1'; paint(); }; });
+    $('#csM').oninput = function () { var v = this.value.replace(/\D/g, ''); this.value = v ? won(+v) : ''; };
+    $('#csX').oninput = function () { auto = false; };
+    $('#csD').onchange = function () { e.date = this.value; if (nw && auto) { $('#csS').value = place(); paint(); } };
+    if (nw) { $('#csS').oninput = paint; $('#csP').oninput = paint; }
+    $('#csGo').onclick = function () {
+      e.date = $('#csD').value; e.text = $('#csX').value.trim(); var v = $('#csM').value.replace(/\D/g, ''); e.amt = v ? +v : null; if (nw || $('#csN').value !== e.note.replace(/\n/g, ' ')) e.note = $('#csN').value.trim(); e.cash = cash; if (!cash) e.r = 0;
+      var bad = !e.date ? '날짜를 골라 주세요.' : !e.text ? '내용을 적어 주세요.' : nw && e.amt === null ? '금액을 적어 주세요.' : ''; if (bad) { $('#csE').textContent = bad; return; }
+      var L = CS.exps.map(function (x) { return Object.assign({}, x); }); if (nw) L.push(e); else L[i] = e;
+      csSave({ exps: L }, '저장했습니다.' + (e.acct === '복리-업무식대' ? ' 업무식대는 위쪽에서 남은 금액을 확인하세요.' : ''));
+    };
+    var x = $('#csDel'); if (x) x.onclick = function () { var old = CS.exps.slice(), ym = CS.ym; csSave({ exps: CS.exps.filter(function (q, j) { return j !== i; }) }, '내역을 지웠습니다.', function () { if (CS && CS.ym === ym) csSave({ exps: old }, '되돌렸습니다.'); }); };
+  }
+
+  /* ----- 엑셀 읽기 ----- */
+  function csFile(f, kind) {
+    if (f.size > 5e6) { alert('파일이 너무 큽니다. 5MB 이하 엑셀을 골라 주세요.'); return; }
+    Promise.all([loadJs(XLSXJS), f.arrayBuffer()]).then(function (z) {
+      var u8 = new Uint8Array(z[1]), o = { type: 'array', cellDates: false };
+      if (u8[0] !== 0x50 && u8[0] !== 0xD0) { var t = new TextDecoder('utf-8').decode(u8); if (t.indexOf('\uFFFD') >= 0) t = new TextDecoder('euc-kr').decode(u8); u8 = t; o.type = 'string'; }   // CSV·웹 표 엑셀은 글자로 읽음 (한글 깨짐 방지)
+      var wb = XLSX.read(u8, o), ws = wb.Sheets[wb.SheetNames[0]], R = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }).filter(function (r) { return r.join('').trim(); });
+      if (kind === 'card') csCardIn(R); else csTollIn(R);
+    }).catch(function (e) { console.error(e); alert('엑셀을 읽지 못했습니다. 파일을 엑셀에서 한 번 열어 .xlsx로 저장한 뒤 다시 올려 주세요.'); });
+  }
+  var CS_CH = ['거래일자', '거래시간', '매출금액', '신청금액', '할부구분', '구분', '카드구분', '가맹점명', '가맹점사업자등록번호', '업종명', '프로젝트명', '세부프로젝트명', '비고', '계정코드', '계정명', '사용용도', '결재상태'];
+  function csCardIn(R) {
+    var hr = -1, at = []; R.some(function (r, i) { var h = r.map(function (x) { return String(x).replace(/\s/g, ''); }); if (h.indexOf('거래일자') < 0 || h.indexOf('계정명') < 0) return false; hr = i; at = CS_CH.map(function (k) { return h.indexOf(k); }); return true; });
+    var miss = CS_CH.filter(function (k, i) { return [0, 2, 4, 14, 15, 16].indexOf(i) >= 0 && at[i] < 0; });
+    if (hr < 0 || miss.length) { alert('경비카드 엑셀이 아닌 것 같습니다. ' + (hr < 0 ? '「거래일자」와 「계정명」 제목 줄' : miss.join('·') + ' 칸') + '을 찾지 못했습니다.'); return; }
+    var L = R.slice(hr + 1).map(function (r) { return at.map(function (c) { return c < 0 ? '' : String(r[c]).trim(); }); }).filter(function (r) { return r[0] && r[2]; });
+    L.forEach(function (r) { var m = r[0].match(/^(\d{4})\D?(\d{2})\D?(\d{2})/); if (m) r[0] = m[1] + '-' + m[2] + '-' + m[3]; });
+    if (!L.length) { alert('엑셀에 사용 내역이 없습니다.'); return; }
+    var off = L.filter(function (r) { return r[0].slice(0, 7) !== CS.ym; }).length, sum = L.reduce(function (a, r) { return a + (+(r[3] || r[2]).replace(/[^\d.\-]/g, '') || 0); }, 0);
+    openDlg('경비카드 내역 올리기', '<p class="csbig">' + L.length + '건 · ' + won(sum) + '원</p>' + (off ? '<p class="hb-alert y">' + ico('alert') + '<span>이 달이 아닌 거래가 ' + off + '건 있습니다. 조회 기간을 확인해 주세요.</span></p>' : '') + '<p class="muted sm">정산 시트의 「2. 경비카드」 내용을 이 엑셀로 바꿉니다.' + (CS.cards.length ? ' 전에 올린 ' + CS.cards.length + '건은 지워집니다.' : '') + '</p>', '<button class="btn pri" id="csGo">시트에 넣고 대조하기</button>');
+    $('#csGo').onclick = function () { csSave({ cards: L }, '카드 내역을 넣고 대조했습니다.'); };
+  }
+  function csTollIn(R) {
+    var hr = -1, cs = []; R.some(function (r, i) { var c = []; r.forEach(function (x, j) { var h = String(x).replace(/\s/g, ''); if (h.length < 16 && /(금액|요금|통행료)(\(원\))?$/.test(h)) c.push([j, h]); }); if (!c.length || r.filter(function (x) { return String(x).trim(); }).length < 3) return false; hr = i; cs = c; return true; });
+    if (hr < 0) { alert('하이패스 엑셀에서 금액 칸을 찾지 못했습니다. 다른 파일인지 확인해 주세요.'); return; }
+    var num = function (x) { var t = String(x).replace(/[,원\s]/g, ''); return /^-?\d+(\.\d+)?$/.test(t) ? +t : null; };
+    var body = R.slice(hr + 1).filter(function (r) { return !r.some(function (x) { return /^(합계|총계|소계|총합계|계)$/.test(String(x).replace(/\s/g, '')); }); });
+    var sum = function (j) { var a = 0, n = 0; body.forEach(function (r) { var v = num(r[j]); if (v !== null) { a += v; n++; } }); return { a: a, n: n }; };
+    var rank = [/^(통행요금|통행료|통행금액)/, /(청구|납부|결제|출금|이용)/, /./], pick = cs[0][0]; for (var k = 0; k < 3; k++) { var g = cs.filter(function (c) { return rank[k].test(c[1]) && sum(c[0]).n; })[0]; if (g) { pick = g[0]; break; } }
+    openDlg('하이패스 내역 올리기', (cs.length > 1 ? '<label class="fld">더할 금액 칸<select id="csCol">' + cs.map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === pick ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; }).join('') + '</select></label>' : '<p class="muted sm">「' + esc(cs[0][1]) + '」 칸을 더했습니다.</p>') + '<label class="fld">통행료 합계 (원)<input id="csM" inputmode="numeric"></label><p class="hint" id="csH"></p><p class="muted sm">업무와 상관없는 통행이 섞여 있으면 합계를 고쳐 주세요. 엑셀 내용은 「4. 증빙_하이패스」 시트에 그대로 들어갑니다.</p>', '<button class="btn pri" id="csGo">시트에 넣기</button>');
+    var set = function (j) { var s = sum(j); $('#csM').value = won(s.a); $('#csH').textContent = '통행 ' + s.n + '건을 더한 금액입니다.'; }; set(pick);
+    var c = $('#csCol'); if (c) c.onchange = function () { set(+c.value); };
+    $('#csGo').onclick = function () { var v = $('#csM').value.replace(/\D/g, ''); if (!v) { $('#csM').focus(); return; } csSave({ toll: { rows: R, amt: +v } }, '하이패스 내역을 넣었습니다.'); };
   }
 
   /* ---------- 계정 관리 (지역장) ---------- */
