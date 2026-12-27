@@ -331,7 +331,7 @@
     o = b._hot = { b: b, act: action, n: 1, w: b.style.minWidth };
     if (b.classList.contains('btn') && !/중…/.test(b.textContent)) {
       o.html = b.innerHTML; o.dis = b.disabled; b.style.minWidth = b.getBoundingClientRect().width + 'px';
-      b.textContent = o.txt = /Del(ete)?$/.test(action) ? '지우는 중…' : action === 'submit' ? '보내는 중…' : '저장 중…';
+      b.textContent = o.txt = /Del(ete)?$/.test(action) ? '지우는 중…' : (action === 'submit' || action === 'cmAdd') ? '보내는 중…' : '저장 중…';
       b.disabled = true;
     }
     b.setAttribute('aria-busy', 'true'); return o;
@@ -357,7 +357,7 @@
   }
 
   /* 서버 요청 (2026-12-23): 읽기는 25초, 저장·파일은 2분까지만 기다림. 읽기가 안 되면 아래쪽에 「다시 시도」 줄을 보여 줌 */
-  var READS = { home: 1, dataKey: 1, toolPass: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, goalGet: 1, costGet: 1 };
+  var READS = { home: 1, dataKey: 1, toolPass: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, cmList: 1, goalGet: 1, costGet: 1 };
   var FILES = { attFile: 1, noticeFile: 1, formPhoto: 1, vaultFile: 1, promoPreview: 1, menuGuide: 1 };   // 읽기지만 오래 걸릴 수 있음
   function api(action, body, quiet) {
     var o = Object.assign({ action: action }, body || {}), read = !!READS[action];
@@ -1264,11 +1264,11 @@
     var nItem = function (n) {
         var on = st.nItem === n.id;
         return '<div class="nit' + (on ? ' on' : '') + (!A && n.id && !n.read ? ' unread' : '') + '" data-nid="' + esc(n.id || '') + '">' +
-          '<button class="nh" data-nopen="' + esc(n.id || '') + '">' + (n.important ? '<span class="tag r">중요</span>' : '') + '<b>' + esc(n.title) + '</b>' + (n.files && n.files.length ? '<span class="nclip" title="첨부 ' + n.files.length + '개">' + ico('clip') + n.files.length + '</span>' : '') + meta(n) + '<span class="nar">' + (on ? '▲' : '▼') + '</span></button>' +
+          '<button class="nh" data-nopen="' + esc(n.id || '') + '">' + (n.important ? '<span class="tag r">중요</span>' : '') + '<b>' + esc(n.title) + '</b>' + (n.files && n.files.length ? '<span class="nclip" title="첨부 ' + n.files.length + '개">' + ico('clip') + n.files.length + '</span>' : '') + (n.id ? cmCnt('n:' + n.id, n.cm) : '') + meta(n) + '<span class="nar">' + (on ? '▲' : '▼') + '</span></button>' +
           '<div class="nb"' + (on ? '' : ' hidden') + '>' + (n.body ? '<p class="fxv">' + fxHtml(n.body) + '</p>' : (n.files && n.files.length ? '' : '<p class="mut">내용 없음</p>')) + attHtml(n) +
           (safeUrl(n.link) ? linkBox(n.link) : '') + '<div class="ia">' +
           (A && n.id ? '<button class="btn sm" data-nreads="' + esc(n.id) + '">' + ico('list') + '읽음 현황 ' + n.readN + '/' + n.total + '</button><button class="btn sm" data-nedit="' + esc(n.id) + '">' + ico('edit') + '수정</button><button class="btn sm warn" data-ndel="' + esc(n.id) + '">' + ico('trash') + '삭제</button>' : '') +
-          '</div></div></div>';
+          '</div>' + (n.id ? cmBlock('n:' + n.id, n.cm, A && (!n.target || n.target === '전체') ? 2 : 0) : '') + '</div></div>';
       };
     var past = h.noticesPast || [];
     var pastHtml = past.length ? '<details class="npast"' + (st.nPast ? ' open' : '') + '><summary>지난 공지 ' + past.length + '건 <span class="mut sm">기한이 지난 공지</span></summary><div class="nacc">' + past.map(nItem).join('') + '</div></details>' : '';
@@ -1294,7 +1294,7 @@
         box.classList.toggle('on', on); nb.hidden = !on; b.querySelector('.nar').textContent = on ? '▲' : '▼';
         st.nItem = on ? b.dataset.nopen : null;
         var n = findN(b.dataset.nopen);
-        if (on) loadAtt(box, n);
+        if (on) { loadAtt(box, n); cmMount(box.querySelector('.cmt')); }
         if (on && n && !isAdmin() && !n.read) {
           n.read = true; box.classList.remove('unread'); var d = box.querySelector('.ndot'); if (d) d.remove();
           var badge = C.querySelector('.nnew'), left = st.home.notices.filter(function (x) { return x.id && !x.read; }).length;
@@ -1306,7 +1306,7 @@
     C.querySelectorAll('[data-nedit]').forEach(function (b) { b.onclick = function () { editNotice(findN(b.dataset.nedit)); }; });
     C.querySelectorAll('[data-ndel]').forEach(function (b) { b.onclick = function () { delNotice(findN(b.dataset.ndel)); }; });
     C.querySelectorAll('[data-nreads]').forEach(function (b) { b.onclick = function () { noticeReads(b.dataset.nreads); }; });
-    C.querySelectorAll('.nit.on').forEach(function (box) { loadAtt(box, findN(box.dataset.nid)); });
+    C.querySelectorAll('.nit.on').forEach(function (box) { loadAtt(box, findN(box.dataset.nid)); cmMount(box.querySelector('.cmt')); });
   }
 
   /* ---------- 공지 첨부: 사진은 펼치면 바로 보이고, 파일은 받기 ---------- */
@@ -2384,6 +2384,7 @@
     if (!A && it.my && it.my.v) h.push('<span>' + ico('edit') + '우리 매장 값</span>');
     if (n) h.push('<span>' + ico('clip') + '첨부 ' + n + '개</span>');
     if (link) h.push('<span>' + ico('link') + (mine ? '우리 매장 링크' : '링크') + '</span>');
+    h.push(cmCnt('i:' + it.id, it.cm, true));
     return h.join('') + '<span class="ivm">자세히 ›</span>';
   }
   function itemView(id) {
@@ -2395,10 +2396,96 @@
       (!A && it.my && it.my.v ? '<div class="mybox"><b>우리 매장</b>' + esc(it.my.v) + '</div>' : '') +
       (link ? linkBox(link, !!myL, !A && it.type === '링크' && !myDone(it) && !it.closed) : '') +
       '<div data-attb="i:' + esc(it.id) + '">' + attBlock('i:' + it.id) + '</div>' +
-      (meta ? '<div class="im">' + meta.innerHTML + '</div>' : '') + (prog ? prog.outerHTML : '');
+      (meta ? '<div class="im">' + meta.innerHTML + '</div>' : '') + (prog ? prog.outerHTML : '') +
+      cmBlock('i:' + it.id, it.cm, isOpen(it) || (A && it.target === '전체') ? 2 : 0);
     var acts = ia ? Array.prototype.filter.call(ia.querySelectorAll('button[data-fill],button[data-mark],button[data-none],button[data-res],button[data-fin],button[data-edit],button[data-del]'), function (b) { return !b.closest('summary'); }) : [];
     openDlg(it.title, body, acts.map(function (b, i) { var c = b.cloneNode(true); c.removeAttribute('data-fill'); c.removeAttribute('data-mark'); c.removeAttribute('data-none'); c.removeAttribute('data-res'); c.removeAttribute('data-fin'); c.removeAttribute('data-edit'); c.removeAttribute('data-del'); c.setAttribute('data-ivact', i); return c.outerHTML; }).join('') + '<span style="flex:1"></span><button class="btn" data-close>닫기</button>');
     $$('#dlg [data-ivact]').forEach(function (b) { b.onclick = function () { var src = acts[+b.dataset.ivact]; closeDlg(); if (src) src.click(); }; });
+    cmMount($('#dlgB .cmt'));
+  }
+
+  /* ---------- 댓글 (2026-12-27) ----------
+     공지·일정·취합 자세히 보기 맨 아래. 그 건의 대상 매장 모두와 지역장이 함께 봄 (대상 밖 매장에는 서버가 보내지 않음).
+     서버 부담을 줄이려고 펼치거나 창을 열 때 한 번만 불러오고(1분 안에 다시 열면 받아 둔 것을 보여 줌), 계속 새 글을 확인하지 않음.
+     댓글 수는 홈 자료에 같이 옴. 할일(개인 목록)·본사 보고(지역장 전용)에는 넣지 않음 */
+  var CM_MAX = 500, CMC = {}, CM_EMPTY = '<p class="cme">아직 댓글이 없어요. 궁금한 점을 남기면 지역장이 여기에 답해요.</p>';
+  function cmCnt(key, n, hint) {   // 목록 줄에 붙는 「댓글 n」 (0이면 숨김, 쓰면 바로 바뀜)
+    return '<span class="cmc" data-cmc="' + esc(key) + '"' + (n ? '' : ' hidden') + ' title="댓글 ' + (n || 0) + '개">' + ico('chat') + (hint ? '댓글 ' : '') + '<b>' + (n || 0) + '</b></span>';
+  }
+  function cmLive() {   // 서버를 아직 새 버전으로 배포하지 않았으면(댓글 수가 안 옴) 댓글 칸을 숨김
+    var h = st.home || {}; return (h.notices || []).concat(h.noticesPast || [], h.items || []).some(function (x) { return 'cm' in x; });
+  }
+  function cmBlock(key, n, scope) {   // scope 2: 모든 매장이 받은 건, 0: 고른 매장만 (매장 화면은 늘 0)
+    if (!cmLive()) return '';
+    var who = scope === 2 ? '모든 매장과 지역장이 함께 봐요' : '이 건을 받은 매장과 지역장이 함께 봐요';
+    return '<section class="cmt" data-cmt="' + esc(key) + '"><div class="cmhd"><h4>' + ico('chat') + '댓글 <span class="cmn">' + (n || 0) + '</span></h4><span class="cmwho">' + ico('people') + who + '</span></div>' +
+      '<div class="cml">' + (n ? skel(2) : CM_EMPTY) + '</div>' +
+      '<div class="cmf"><textarea rows="1" maxlength="' + CM_MAX + '" placeholder="댓글 쓰기" aria-label="댓글 쓰기"></textarea><button type="button" class="btn pri cmgo" disabled>' + ico('send') + '보내기</button></div>' +
+      '<p class="cmlen" hidden></p></section>';
+  }
+  function cmWhen(at) {
+    var m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(String(at || '')); if (!m) return esc(at || '');
+    var t = st.home && st.home.today;
+    return (m[1] === t ? '오늘' : t && m[1] === addDays(t, -1) ? '어제' : md(m[1]).replace(/\(.\)$/, '')) + ' ' + m[2];
+  }
+  function cmRow(c) {
+    return '<li class="cmi' + (c.adm ? ' adm' : '') + (c.me ? ' me' : '') + '"><div class="cmh"><b class="cmw">' + esc(c.who) + '</b>' + (c.me ? '<span class="cmtag me">나</span>' : '') +
+      '<span class="cmtm">' + cmWhen(c.at) + '</span>' + (c.del ? '<button type="button" class="cmdel" data-cmdel="' + esc(c.id) + '" aria-label="댓글 지우기">' + ico('trash') + '지우기</button>' : '') + '</div><p class="cmx">' + esc(c.text) + '</p></li>';
+  }
+  function cmSetN(key, n) {   // 받은 개수를 홈 자료와 화면의 「댓글 n」에 바로 반영
+    var id = key.slice(2), o = null;
+    try { o = key.charAt(0) === 'n' ? findN(id) : find(id); } catch (e) { o = null; }
+    if (o) o.cm = n;
+    $$('[data-cmc="' + key + '"]').forEach(function (x) { x.hidden = !n; x.title = '댓글 ' + n + '개'; var b = x.querySelector('b'); if (b) b.textContent = n; });
+    $$('[data-cmt="' + key + '"] .cmn').forEach(function (x) { x.textContent = n; });
+  }
+  function cmMount(sec) {
+    if (!sec || sec._cm) return; sec._cm = 1;
+    var key = sec.dataset.cmt, kind = key.charAt(0), id = key.slice(2), L = sec.querySelector('.cml'), ta = sec.querySelector('textarea'), go = sec.querySelector('.cmgo'), len = sec.querySelector('.cmlen');
+    var paint = function (r) {
+      var list = r.list || [];
+      L.innerHTML = list.length ? '<ul>' + list.map(cmRow).join('') + '</ul>' : CM_EMPTY;
+      cmSetN(key, list.length);
+    };
+    var load = function () {
+      var c = CMC[key]; if (c) paint(c.r);
+      if (c && Date.now() - c.at < 60000) return;
+      api('cmList', { kind: kind, id: id }, true).then(function (r) {
+        if (!r.ok) {
+          if (CMC[key] || !sec.isConnected || r.code === 'AUTH') return;
+          L.innerHTML = '<div class="cmerr">' + ico('alert') + '<span>' + esc(oldServer(r)) + '</span><button type="button" class="btn sm" data-cmre>다시 불러오기</button></div>';
+          return;
+        }
+        CMC[key] = { at: Date.now(), r: r };
+        if (sec.isConnected) paint(r); else cmSetN(key, (r.list || []).length);
+      });
+    };
+    load();
+    var fit = function () {
+      go.disabled = !ta.value.trim();
+      ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 180) + 'px';   // 쓰는 만큼 칸이 늘어남
+      len.hidden = ta.value.length < CM_MAX - 100; len.textContent = ta.value.length + ' / ' + CM_MAX + '자';
+    };
+    ta.addEventListener('input', fit);
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !go.disabled) { e.preventDefault(); go.click(); } });   // PC: Ctrl+Enter로 보내기
+    go.onclick = function () {
+      var text = ta.value.trim(); if (!text) return;
+      api('cmAdd', { kind: kind, id: id, text: text }).then(function (r) {
+        if (!r.ok) { if (!told(r)) toast(oldServer(r)); return; }
+        CMC[key] = { at: Date.now(), r: r }; ta.value = ''; fit(); setTimeout(fit, 0); paint(r);   // 저장 표시가 단추를 되살린 뒤 다시 맞춤
+        var last = L.querySelector('li:last-child'); if (last) { last.classList.add('new'); if (last.scrollIntoView) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      });
+    };
+    L.onclick = function (e) {
+      if (e.target.closest('[data-cmre]')) { L.innerHTML = skel(2); load(); return; }
+      var b = e.target.closest('[data-cmdel]'); if (!b || b.disabled) return;
+      if (!confirm('이 댓글을 지울까요?\n지운 댓글은 되돌릴 수 없습니다.')) return;
+      b.disabled = true; b.textContent = '지우는 중…';
+      api('cmDel', { cid: b.dataset.cmdel }).then(function (r) {
+        if (!r.ok) { b.disabled = false; b.innerHTML = ico('trash') + '지우기'; if (!told(r)) toast(oldServer(r)); return; }
+        CMC[key] = { at: Date.now(), r: r }; paint(r); toast('댓글을 지웠습니다.');
+      });
+    };
   }
   function itemCard(it) {
     var A = isAdmin(), T = TYPE[it.type], t = tagOf(it), coll = isColl(it), myL = !A && it.my && safeUrl(it.my.l), link = myL || safeUrl(it.link), perN = A ? Object.keys(it.per || {}).length : 0;

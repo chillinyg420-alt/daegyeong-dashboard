@@ -2393,3 +2393,31 @@ html.dk .csbar,html.dk .cstabs button i{background:#332c26}html.dk .cstabs butto
  .cstabs{gap:4px}.cstabs button{font-size:13px;gap:4px;letter-spacing:-.03em;padding:0 2px}.cstabs button i{display:none}
  .csl li{flex-wrap:wrap;gap:4px 10px}.csl li .csd{flex:0 0 66px!important}.csl li.dr .csd,.csl li.bad .csd{flex:1 0 100%!important}.csl li.dr .csd small{display:inline;margin-left:8px}.csl li .csa{flex:1 0 100%;justify-content:flex-end}.csr:not(.one) span{display:inline-block}.csa .btn{min-height:44px}.csl li.dr .csa .btn{flex:1}.csl li.dr .csr{flex-basis:100%}
  #csB .card h2{flex-wrap:wrap}.csck li{flex-wrap:wrap}.csck span{flex-basis:100%;padding-left:30px}.csck b{flex:1}.cs2{gap:0 10px}.csseg{margin-left:10px;padding-left:12px}.csnav{width:100%}.csnav b{flex:1}.csseg input[type=time]{min-width:0;width:104px}.cspt>span{flex-basis:62px}}
+/* 댓글 (2026-12-27): 공지·일정·취합 자세히 보기 맨 아래 */
+.cmc{display:inline-flex;align-items:center;gap:3px;flex:none;color:var(--acc);font-size:12px;font-weight:800}.cmc .svi{width:14px;height:14px}.cmc[hidden]{display:none!important}
+.cmt{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.cmhd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}
+.cmhd h4{display:inline-flex;align-items:center;gap:5px;margin:0;font-size:14px;font-weight:800;color:var(--tx)}.cmhd h4 .svi{width:16px;height:16px;color:var(--acc)}
+.cmn{color:var(--acc)}
+.cmwho{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mut)}.cmwho .svi{width:13px;height:13px}
+.cml ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.cmi{padding:9px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.cmi.adm{background:var(--blubg);border-color:#c9d8fb}
+.cmi.new{animation:cmIn .9s ease-out}@keyframes cmIn{from{box-shadow:0 0 0 3px rgba(47,95,208,.35)}to{box-shadow:0 0 0 0 rgba(47,95,208,0)}}
+.cmh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;font-size:12.5px}
+.cmw{font-weight:800;color:var(--ink)}.cmi.adm .cmw{color:var(--blu)}
+.cmtag{font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--line);color:var(--sub)}
+.cmtm{color:var(--mut);font-size:12px}
+.cmdel{margin-left:auto;display:inline-flex;align-items:center;gap:3px;border:0;background:none;color:var(--mut);font-size:12px;font-weight:700;cursor:pointer;padding:6px 4px;margin-top:-6px;margin-bottom:-6px;min-height:32px}.cmdel .svi{width:13px;height:13px}.cmdel:hover{color:var(--red)}
+.cmx{margin:0!important;white-space:pre-wrap;word-break:break-word;font-size:14px!important;line-height:1.55;color:var(--tx)}
+.cme{margin:0 0 4px!important;font-size:13px!important;color:var(--mut)!important}
+.cmerr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--red)}.cmerr .svi{width:15px;height:15px}
+.cmf{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.cmf textarea{flex:1;min-width:0;min-height:44px;max-height:180px;resize:none;border:1px solid #d5dbe7;border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;line-height:1.45;background:var(--card);color:var(--tx)}
+.cmf textarea:focus{outline:2px solid #bcd0fb;border-color:var(--acc)}
+.cmf .cmgo{min-height:44px;flex:none}.cmf .cmgo:disabled{opacity:.45;cursor:default;box-shadow:none}
+.cmlen{margin:4px 0 0;text-align:right;font-size:12px;color:var(--mut)}
+@media (max-width:700px){.cmf textarea{font-size:16px}.cmf .cmgo{padding:9px 12px}}
+html.dk .cmi.adm{border-color:#2d4576}
+html.dk .cmf textarea{border:1px solid #3a322b;background:#1d1915}
+html.dk .cmf textarea:focus{outline:2px solid #2d4376}
