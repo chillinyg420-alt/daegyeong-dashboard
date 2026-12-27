@@ -2458,3 +2458,11 @@ html.dk .csmode button{border-color:#3a322b}
 .cspc{margin:6px 0 0;font-weight:500}
 #csPicW.dz{outline:2px dashed var(--acc);outline-offset:4px;border-radius:10px}
 @media (max-width:700px){.cspc{display:none}}
+/* 실비정산: 아이폰 날짜·시각 칸이 기본 모양 때문에 칸보다 넓고 높아져 옆 칸과 겹치던 것 → 기본 모양을 끄고 다른 입력칸과 같은 크기로 */
+.cs2 input[type=date],#csDay,.csseg input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;box-sizing:border-box}
+.cs2 input[type=date],#csDay{width:100%;height:46px;line-height:22px;text-align:left}
+.cs2 .fld input{height:46px}
+.csseg input[type=time]{height:38px;line-height:24px}
+.cs2 input[type=date]::-webkit-date-and-time-value,#csDay::-webkit-date-and-time-value{text-align:left;min-height:22px}
+.csseg input[type=time]::-webkit-date-and-time-value{text-align:center;min-height:22px}
+.cs2 input[type=date]::-webkit-datetime-edit,#csDay::-webkit-datetime-edit{padding:0}
