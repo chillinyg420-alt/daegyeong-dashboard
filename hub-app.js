@@ -3744,7 +3744,7 @@
   function drawVault() {
     if (st.vault) return vaultRender();
     $('#page').innerHTML = vaultHead() + '<section class="card">' + skel(6) + '</section>';
-    $$('[data-vtnew]').forEach(function (b) { b.onclick = function () { vaultEdit(null); }; });
+    $$('[data-vtnew]').forEach(function (b) { b.disabled = true; });   // 목록을 받은 뒤에 켜짐
     api('vaultList').then(function (r) {
       if (st.page !== 'vault') return;
       if (!r.ok) {
@@ -3757,24 +3757,24 @@
     });
   }
   function vaultRender() {
-    var L = st.vault.list || [], cat = st.vtCat || 'all', q = String(st.vtQ || '').trim().toLowerCase(), mine = !!st.vtMine;
+    var L = st.vault.list || [], cat = st.vtCat || 'all', q = String(st.vtQ || '').trim().toLowerCase();
     var match = function (x) { return !q || (x.title + ' ' + x.body + ' ' + vaultWho(x.by)).toLowerCase().indexOf(q) >= 0; };
-    var mineOk = function (x) { return !mine || x.by === (st.me && st.me.account); };
-    var cnt = function (c) { return L.filter(function (x) { return (c === 'all' || x.cat === c) && mineOk(x); }).length; };
+    var cnt = function (c) { return L.filter(function (x) { return c === 'all' || x.cat === c; }).length; };
     var chips = [['all', '전체']].concat(VAULT_CATS.map(function (c) { return [c[0], c[0]]; })).map(function (c) {
       return '<button type="button" data-vtc="' + esc(c[0]) + '" class="' + (c[0] === cat ? 'on' : '') + '" aria-pressed="' + (c[0] === cat) + '">' + esc(c[1]) + ' <i>' + cnt(c[0]) + '</i></button>';
     }).join('');
     var row = function (x) {
       var k = vaultCat(x.cat), n = (x.files || []).length, tags = '';
+      if (x.only) tags += '<span class="vtb vtonly">' + ico('lock') + '나만 보기</span>';
       if (safeUrl(x.link)) tags += '<span class="vtb">링크</span>';
       if (n) tags += '<span class="vtb">첨부 ' + n + '</span>';
       return '<button type="button" class="vtr" data-vtv="' + esc(x.id) + '"><span class="vti ' + k[2] + '">' + ico(k[1]) + '</span>' +
         '<span class="vtt"><b>' + esc(x.title) + '</b><small>' + (cat === 'all' ? '' : esc(x.cat) + ' · ') + esc(vaultWho(x.by)) + ' · ' + esc(String(x.at || '').slice(5, 10).replace('-', '/')) + '</small></span>' + tags + '<span class="vtg" aria-hidden="true">›</span></button>';
     };
     var body;
-    var shown = L.filter(function (x) { return (cat === 'all' || x.cat === cat) && match(x) && mineOk(x); });
+    var shown = L.filter(function (x) { return (cat === 'all' || x.cat === cat) && match(x); });
     if (!L.length) body = '<div class="vtempty">' + ico('folder') + '<b>아직 올린 자료가 없어요</b><span>위 「자료 올리기」로 첫 자료를 올려 보세요.</span></div>';
-    else if (!shown.length) body = '<p class="empty">' + (mine ? '우리 매장이 올린 자료가 없습니다.' : '찾는 자료가 없습니다.') + '</p>';
+    else if (!shown.length) body = '<p class="empty">' + '찾는 자료가 없습니다.' + '</p>';
     else if (cat !== 'all') body = '<div class="vtlist">' + shown.map(row).join('') + '</div>';
     else body = '<div class="vtcols">' + VAULT_CATS.map(function (c) {
       var g = shown.filter(function (x) { return x.cat === c[0]; });
@@ -3782,12 +3782,10 @@
     }).join('') + '</div>';
     $('#page').innerHTML = vaultHead() + '<section class="card vtcard">' +
       '<div class="vtop"><div class="seg2 vtchips">' + chips + '</div>' +
-      '<button type="button" class="vtmine' + (mine ? ' on' : '') + '" data-vtmine aria-pressed="' + mine + '">' + ico('store') + '우리 매장만</button>' +
       '<input class="vq" id="vtq" type="search" placeholder="제목·내용으로 찾기" aria-label="자료 찾기" value="' + esc(st.vtQ || '') + '"></div>' +
-      body + '<p class="hint">줄을 누르면 자세히 보기 창이 열려요.</p></section>';
+      body + '<p class="hint">' + (st.vault.priv ? '올릴 때 「누가 보나요」를 고르고, 줄을 누르면 열려요.' : '줄을 누르면 열려요.') + '</p></section>';
     $$('[data-vtnew]').forEach(function (b) { b.onclick = function () { vaultEdit(null); }; });
     $$('[data-vtc]').forEach(function (b) { b.onclick = function () { st.vtCat = b.dataset.vtc; vaultRender(); }; });
-    $$('[data-vtmine]').forEach(function (b) { b.onclick = function () { st.vtMine = !st.vtMine; vaultRender(); }; });
     $$('[data-vtv]').forEach(function (b) { b.onclick = function () { vaultView(b.dataset.vtv); }; });
     var qi = $('#vtq');
     qi.oninput = function () { st.vtQ = qi.value; var pos = qi.selectionStart; vaultRender(); var n = $('#vtq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
@@ -3795,7 +3793,7 @@
   function vaultView(id) {
     var x = vaultFind(id); if (!x) return;
     var k = vaultCat(x.cat), link = safeUrl(x.link), key = 'v:' + x.id;
-    var body = '<div class="vth"><span class="vti ' + k[2] + '">' + ico(k[1]) + '</span><span>' + esc(x.cat) + ' · 올린 곳 <b>' + esc(vaultWho(x.by)) + '</b> · ' + esc(x.at) + '</span></div>' +
+    var body = '<div class="vth"><span class="vti ' + k[2] + '">' + ico(k[1]) + '</span><span>' + esc(x.cat) + ' · 올린 곳 <b>' + esc(vaultWho(x.by)) + '</b> · ' + esc(x.at) + '</span>' + (x.only ? '<span class="vtb vtonly">' + ico('lock') + '나만 보기</span>' : '') + '</div>' +
       (x.body ? '<div class="ivs"><h4>내용</h4><p class="ivb">' + esc(x.body) + '</p></div>' : '') +
       (link ? linkBox(link) : '') +
       '<div>' + attBlock(key) + '</div>' +
@@ -3805,7 +3803,7 @@
     if (!x.mine) return;
     $('#vtEd').onclick = function () { vaultEdit(x); };
     $('#vtDel').onclick = function () {
-      if (!confirm('「' + x.title + '」을 지울까요? 첨부 파일도 함께 지워지고, 모든 매장에서 사라져요.')) return;
+      if (!confirm('「' + x.title + '」을 지울까요? 첨부 파일도 함께 지워' + (x.only ? '져요.' : '지고, 모든 매장에서 사라져요.'))) return;
       $('#vtDel').disabled = true;
       api('vaultDel', { id: x.id }).then(function (r) {
         if (!r.ok) { $('#vtDel').disabled = false; if (!told(r)) toast(r.err); return; }
@@ -3815,28 +3813,35 @@
   }
   function vaultEdit(x) {
     var isNew = !x, cat = x ? x.cat : (st.vtCat && st.vtCat !== 'all' ? st.vtCat : ''), key = 'v:' + (x ? x.id : '');
-    var body = '<div class="fld">분류 <span class="req">*</span><div class="vtpick">' + VAULT_CATS.map(function (c) {
+    var only = !!(x && x.only), canOnly = !!(st.vault && st.vault.priv) && (isNew || x.own);   // 서버가 나만 보기를 알 때만, 올린 계정만 고름
+    var tail = function () { return only ? '나만 보고, 나만 고치고 지울 수 있어요.' : (isNew ? '올리면 모든 매장과 지역장이 바로 봐요. ' : '') + (st.vault && st.vault.editAll ? '어느 매장이든 고치고 지울 수 있어요.' : '고치기·지우기는 올린 매장과 지역장만 할 수 있어요.'); };
+    var body = (canOnly ? '<div class="fld">누가 보나요 <span class="req">*</span><div class="vtpick vtwho">' + [['0', 'store', '모든 매장'], ['1', 'lock', '나만 보기']].map(function (c) {
+        var on = (c[0] === '1') === only; return '<button type="button" data-vto="' + c[0] + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + ico(c[1]) + c[2] + '</button>';
+      }).join('') + '</div></div>' : '') +
+      '<div class="fld">분류 <span class="req">*</span><div class="vtpick">' + VAULT_CATS.map(function (c) {
         return '<button type="button" data-vtk="' + c[0] + '" class="' + (c[0] === cat ? 'on' : '') + '" aria-pressed="' + (c[0] === cat) + '">' + ico(c[1]) + c[0] + '</button>';
       }).join('') + '</div></div>' +
       '<label class="fld">제목 <span class="req">*</span><input id="vtT" maxlength="120" autocomplete="off" value="' + esc(x ? x.title : '') + '" placeholder="예: 택배 접수·반품 회수 순서"></label>' +
       '<label class="fld">내용 <span class="mut">(선택)</span><textarea id="vtB" rows="5" maxlength="3000" placeholder="예: 연락처라면 이름·전화번호·연락 가능한 시간">' + esc(x ? x.body : '') + '</textarea></label>' +
       '<label class="fld">링크 <span class="mut">(선택 · 구글 시트·드라이브·사이트 주소)</span><input id="vtL" type="url" inputmode="url" maxlength="500" placeholder="https://" value="' + esc(x ? x.link : '') + '"></label>' +
       '<div class="fld">첨부 <span class="mut">(선택 · 사진·PDF·엑셀 등 ' + ATT_N + '개까지)</span><div id="vtA"></div></div>' +
-      '<p class="hint">' + (isNew ? '올리면 모든 매장과 지역장이 바로 봐요. ' : '') + (st.vault && st.vault.editAll ? '어느 매장이든 고치고 지울 수 있어요.' : '고치기·지우기는 올린 매장과 지역장만 할 수 있어요.') + '</p>';
+      '<p class="hint" id="vtTail">' + tail() + '</p>';
     openDlg(isNew ? '자료 올리기' : '자료 고치기', body, '<span style="flex:1"></span><button class="btn" data-close>취소</button><button class="btn pri" id="vtSave">' + ico('check') + (isNew ? '올리기' : '저장') + '</button>');
     var ed = attEd($('#vtA'), key);
     $$('#dlg [data-vtk]').forEach(function (b) { b.onclick = function () { cat = b.dataset.vtk; $$('#dlg [data-vtk]').forEach(function (y) { var on = y === b; y.classList.toggle('on', on); y.setAttribute('aria-pressed', on); }); }; });
+    $$('#dlg [data-vto]').forEach(function (b) { b.onclick = function () { only = b.dataset.vto === '1'; $$('#dlg [data-vto]').forEach(function (y) { var on = y === b; y.classList.toggle('on', on); y.setAttribute('aria-pressed', on); }); $('#vtTail').textContent = tail(); }; });
     $('#vtSave').onclick = function () {
       var o = { id: x ? x.id : '', cat: cat, title: $('#vtT').value.trim(), body: $('#vtB').value, link: $('#vtL').value.trim() };
       if (!o.cat) { toast('분류를 골라 주세요.'); return; }
       if (!o.title) { toast('제목을 적어 주세요.'); $('#vtT').focus(); return; }
       if (o.link && !safeUrl(o.link)) { toast('링크는 https:// 로 시작하는 주소만 넣을 수 있습니다.'); return; }
       if (ed.busy()) { toast('첨부를 올리는 중입니다. 끝나면 다시 눌러 주세요.'); return; }
+      if (canOnly) o.only = only;
       o.files = ed.files();
       $('#vtSave').disabled = true;
       api('vaultSave', o).then(function (r) {
         if (!r.ok) { $('#vtSave').disabled = false; if (!told(r)) toast(r.err); return; }
-        st.vault = r; closeDlg(); toast(isNew ? '「' + o.title + '」 올렸습니다.' : '저장했습니다.');
+        st.vault = r; closeDlg(); toast(isNew ? '「' + o.title + '」 올렸습니다.' + (o.only ? ' (나만 보기)' : '') : '저장했습니다.');
         if (st.page === 'vault') vaultRender();
       });
     };
