@@ -1767,6 +1767,9 @@ html.dk .btn.na{border-style:dashed;color:var(--sub)}
 .vtcard .vtop{flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .vtcard .vq{width:auto;flex:1 1 220px;max-width:320px;margin-left:auto;padding:9px 12px;font-size:14px}
 .vtchips{flex-wrap:wrap}.vtchips button i{font-style:normal;font-weight:700;opacity:.7;font-size:12px}
+.vtmine{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #d5dbe7;background:var(--card);color:var(--sub);border-radius:999px;padding:7px 14px;min-height:36px;font-size:13px;font-weight:800;cursor:pointer}
+.vtmine .svi{width:15px;height:15px}
+.vtmine.on{background:#1d2330;border-color:#1d2330;color:#fff}
 .vtcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;align-items:start}
 .vtgrp,.vtlist{display:flex;flex-direction:column;gap:5px}
 .vtlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 22px}
@@ -1787,7 +1790,6 @@ html.dk .btn.na{border-style:dashed;color:var(--sub)}
 .vtpick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:6px}
 .vtpick button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #d5dbe7;background:var(--card);border-radius:10px;padding:9px 4px;min-height:44px;font-weight:700;font-size:14px;cursor:pointer;color:var(--tx)}
 .vtpick button .svi{width:16px;height:16px}.vtpick button.on{border:2px solid var(--acc);background:var(--blubg);color:#1f45a8;font-weight:800}
-.vtwarn{display:flex;gap:8px;align-items:flex-start;background:#fff4d6;color:#6b3d00;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.55;margin:12px 0 0}.vtwarn .svi{width:18px;height:18px;flex:none;margin-top:1px}
 @media (max-width:700px){.vtcols,.vtlist{grid-template-columns:1fr}.ph .vtup{width:100%}.vtcard .vq{max-width:none;margin-left:0;flex-basis:100%}.vtchips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.vtpick{grid-template-columns:repeat(3,minmax(0,1fr))}}
 html.dk .vtr:hover{background:#221d19;border-color:#3a4f86}
 html.dk .vtb{background:#2a241f;color:#e2d8cd}
@@ -1797,7 +1799,7 @@ html.dk .vti.vc3{background:#16301f;color:#7fd49a}html.dk .vtcat.vc3{color:#7fd4
 html.dk .vti.vc4{background:#2a2140;color:#c4a8ff}html.dk .vtcat.vc4{color:#c4a8ff}
 html.dk .vti.vc5{background:#2a241f;color:#c2b4a6}html.dk .vtcat.vc5{color:#c2b4a6}
 html.dk .vtpick button{border-color:#3a322b}html.dk .vtpick button.on{background:#1e2a44;color:#c9d8ff}
-html.dk .vtwarn{background:#3a2c12;color:#f3d9a4}
+html.dk .vtmine{background:#241f19;border-color:#3a332a;color:#cbd0da}html.dk .vtmine.on{background:#3560cf;border-color:#3560cf;color:#fff}
 
 /* ---------- 간편보고 가이드 (2026-12-21) ---------- */
 .sxw.sx4{grid-template-columns:repeat(4,1fr)}

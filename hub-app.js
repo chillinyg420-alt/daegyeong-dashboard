@@ -3757,9 +3757,10 @@
     });
   }
   function vaultRender() {
-    var L = st.vault.list || [], cat = st.vtCat || 'all', q = String(st.vtQ || '').trim().toLowerCase();
+    var L = st.vault.list || [], cat = st.vtCat || 'all', q = String(st.vtQ || '').trim().toLowerCase(), mine = !!st.vtMine;
     var match = function (x) { return !q || (x.title + ' ' + x.body + ' ' + vaultWho(x.by)).toLowerCase().indexOf(q) >= 0; };
-    var cnt = function (c) { return L.filter(function (x) { return c === 'all' || x.cat === c; }).length; };
+    var mineOk = function (x) { return !mine || x.by === (st.me && st.me.account); };
+    var cnt = function (c) { return L.filter(function (x) { return (c === 'all' || x.cat === c) && mineOk(x); }).length; };
     var chips = [['all', '전체']].concat(VAULT_CATS.map(function (c) { return [c[0], c[0]]; })).map(function (c) {
       return '<button type="button" data-vtc="' + esc(c[0]) + '" class="' + (c[0] === cat ? 'on' : '') + '" aria-pressed="' + (c[0] === cat) + '">' + esc(c[1]) + ' <i>' + cnt(c[0]) + '</i></button>';
     }).join('');
@@ -3771,19 +3772,22 @@
         '<span class="vtt"><b>' + esc(x.title) + '</b><small>' + (cat === 'all' ? '' : esc(x.cat) + ' · ') + esc(vaultWho(x.by)) + ' · ' + esc(String(x.at || '').slice(5, 10).replace('-', '/')) + '</small></span>' + tags + '<span class="vtg" aria-hidden="true">›</span></button>';
     };
     var body;
-    var shown = L.filter(function (x) { return (cat === 'all' || x.cat === cat) && match(x); });
+    var shown = L.filter(function (x) { return (cat === 'all' || x.cat === cat) && match(x) && mineOk(x); });
     if (!L.length) body = '<div class="vtempty">' + ico('folder') + '<b>아직 올린 자료가 없어요</b><span>위 「자료 올리기」로 첫 자료를 올려 보세요.</span></div>';
-    else if (!shown.length) body = '<p class="empty">찾는 자료가 없습니다.</p>';
+    else if (!shown.length) body = '<p class="empty">' + (mine ? '우리 매장이 올린 자료가 없습니다.' : '찾는 자료가 없습니다.') + '</p>';
     else if (cat !== 'all') body = '<div class="vtlist">' + shown.map(row).join('') + '</div>';
     else body = '<div class="vtcols">' + VAULT_CATS.map(function (c) {
       var g = shown.filter(function (x) { return x.cat === c[0]; });
       return g.length ? '<div class="vtgrp"><div class="vtcat ' + c[2] + '">' + esc(c[0]) + ' <i>' + g.length + '</i></div>' + g.map(row).join('') + '</div>' : '';
     }).join('') + '</div>';
     $('#page').innerHTML = vaultHead() + '<section class="card vtcard">' +
-      '<div class="vtop"><div class="seg2 vtchips">' + chips + '</div><input class="vq" id="vtq" type="search" placeholder="제목·내용으로 찾기" aria-label="자료 찾기" value="' + esc(st.vtQ || '') + '"></div>' +
-      body + '<p class="hint">줄을 누르면 자세히 보기 창이 열려요. 암호·비밀번호는 올리지 마세요.</p></section>';
+      '<div class="vtop"><div class="seg2 vtchips">' + chips + '</div>' +
+      '<button type="button" class="vtmine' + (mine ? ' on' : '') + '" data-vtmine aria-pressed="' + mine + '">' + ico('store') + '우리 매장만</button>' +
+      '<input class="vq" id="vtq" type="search" placeholder="제목·내용으로 찾기" aria-label="자료 찾기" value="' + esc(st.vtQ || '') + '"></div>' +
+      body + '<p class="hint">줄을 누르면 자세히 보기 창이 열려요.</p></section>';
     $$('[data-vtnew]').forEach(function (b) { b.onclick = function () { vaultEdit(null); }; });
     $$('[data-vtc]').forEach(function (b) { b.onclick = function () { st.vtCat = b.dataset.vtc; vaultRender(); }; });
+    $$('[data-vtmine]').forEach(function (b) { b.onclick = function () { st.vtMine = !st.vtMine; vaultRender(); }; });
     $$('[data-vtv]').forEach(function (b) { b.onclick = function () { vaultView(b.dataset.vtv); }; });
     var qi = $('#vtq');
     qi.oninput = function () { st.vtQ = qi.value; var pos = qi.selectionStart; vaultRender(); var n = $('#vtq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
@@ -3818,7 +3822,6 @@
       '<label class="fld">내용 <span class="mut">(선택)</span><textarea id="vtB" rows="5" maxlength="3000" placeholder="예: 연락처라면 이름·전화번호·연락 가능한 시간">' + esc(x ? x.body : '') + '</textarea></label>' +
       '<label class="fld">링크 <span class="mut">(선택 · 구글 시트·드라이브·사이트 주소)</span><input id="vtL" type="url" inputmode="url" maxlength="500" placeholder="https://" value="' + esc(x ? x.link : '') + '"></label>' +
       '<div class="fld">첨부 <span class="mut">(선택 · 사진·PDF·엑셀 등 ' + ATT_N + '개까지)</span><div id="vtA"></div></div>' +
-      '<div class="vtwarn">' + ico('alert') + '<span><b>암호·비밀번호는 올리지 마세요.</b> 모든 매장이 함께 보는 곳이라, 한 번 퍼지면 되돌리기 어려워요.</span></div>' +
       '<p class="hint">' + (isNew ? '올리면 모든 매장과 지역장이 바로 봐요. ' : '') + (st.vault && st.vault.editAll ? '어느 매장이든 고치고 지울 수 있어요.' : '고치기·지우기는 올린 매장과 지역장만 할 수 있어요.') + '</p>';
     openDlg(isNew ? '자료 올리기' : '자료 고치기', body, '<span style="flex:1"></span><button class="btn" data-close>취소</button><button class="btn pri" id="vtSave">' + ico('check') + (isNew ? '올리기' : '저장') + '</button>');
     var ed = attEd($('#vtA'), key);
