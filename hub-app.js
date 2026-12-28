@@ -1091,7 +1091,7 @@
     var nFirst = !A && h.notices.some(function (n) { return n.id && !n.read; });
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈</div><h1>' + esc(hello) + '</h1><p>' + md(h.today) + ' · 오늘 마감 ' + todayN + '건</p></div>' +
-      (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + (A ? '' : '<div id="shTop"></div>') +
+      (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + tgateHtml() + (A ? '' : '<div id="shTop"></div>') +
       '<div class="grid kstrip">' + kpis + '</div>' + (nFirst ? '<div class="hinfo">' + noticeCard + '</div>' : '') +
       '<div class="hcols"><div class="hcol">' +
       '<section class="card cx-sched"><h2>' + ico('list') + '매장 업무 <span class="mut sm" style="font-weight:600">마감 가까운 순</span><button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' + (nFirst ? '' : noticeCard) +
@@ -3015,6 +3015,26 @@
   function kpiMon(ym) { return ym ? (+String(ym).slice(5, 7)) + '월' : ''; }
   /* ---------- 도구 진행 현황 (평가표·인테리어 AS·재고요청) ---------- */
   var TOOL_KEYS = { home: ['as', 'eval', 'rehire', 'stock'], hr: ['eval', 'rehire'], stock: ['stock'], ops: ['as'] };
+  /* 점간이동 신청 한 줄 (2026-12-28): 서버가 준 신청 시간('월 09:00 ~ 목 15:00' / '잠금 …')으로 신청 중·마감 임박·마감을 보여 줌. 항상 열림이면 숨김 */
+  function tgNext(p, now) {   // 다음에 오는 그 요일·시각 (한국시간)
+    var k = new Date(now + 324e5), t = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + (p[0] - k.getUTCDay() + 7) % 7, p[1], p[2]) - 324e5;
+    return t > now ? t : t + 6048e5;
+  }
+  function tgState(spec, now) {
+    var s = String(spec || '').trim(), W = '일월화수목금토', m = s.match(/([일월화수목금토])(?:요일)?\s*(\d{1,2})(?:\s*[:시]\s*(\d{1,2})?\s*분?)?\s*~\s*([일월화수목금토])(?:요일)?\s*(\d{1,2})(?:\s*[:시]\s*(\d{1,2})?\s*분?)?/);
+    if (/^잠금/.test(s)) return { c: 'g', st: '신청 쉼', tx: '지역장이 열면 신청할 수 있어요' };
+    if (!m) return null;
+    var o = [W.indexOf(m[1]), +m[2], +(m[3] || 0)], c = [W.indexOf(m[4]), +m[5], +(m[6] || 0)], no = tgNext(o, now), nc = tgNext(c, now);
+    var hm = function (p) { return W.charAt(p[0]) + ' ' + ('0' + p[1]).slice(-2) + ':' + ('0' + p[2]).slice(-2); };
+    if (nc >= no) return { c: 'g', st: '마감', tx: '다음 신청 ' + hm(o) + '부터' };
+    var mi = Math.max(1, Math.ceil((nc - now) / 6e4)), hr = Math.floor(mi / 60);
+    return { c: hr < 24 ? 'y' : '', st: hr < 24 ? '마감 임박' : '신청 중', tx: hm(c) + ' 마감 · ' + (hr >= 24 ? Math.floor(hr / 24) + '일 ' + (hr % 24 ? hr % 24 + '시간 ' : '') : hr ? hr + '시간 ' : mi + '분 ') + '남음', open: 1 };
+  }
+  function tgateHtml() {
+    var h = st.home, g = tgState(h.tgate, Date.now()), m = (h.menus || []).filter(function (x) { return x.pass === 'stock' && safeUrl(x.url); })[0]; if (!g || !m) return '';
+    return '<a class="tgate ' + g.c + '" id="tgate" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer"><span class="tgs">' + g.st + '</span><span class="tgt"><b>점간이동 신청</b> <span>' + g.tx + '</span></span><span class="tgo">' + (isAdmin() ? '시간 바꾸기' : g.open ? '신청하기' : '열기') + ' ›</span></a>';
+  }
+  setInterval(function () { var a = $('#tgate'); if (a && st.home && !document.hidden) { var x = tgateHtml(); if (x) a.outerHTML = x; else a.remove(); } }, 6e4);
   function toolCardHtml(p) {
     return '<section class="card c12 tsc" id="toolCard"><h2>' + ico('flow') + '도구 진행 현황 <span class="mut sm" id="tsAt" style="font-weight:600"></span>' +
       (isAdmin() ? '<button class="link" id="tsFresh">지금 다시 세기</button>' : '') + '</h2><div class="tsg" id="tsG" data-p="' + p + '">' + skel(3) + '</div></section>';

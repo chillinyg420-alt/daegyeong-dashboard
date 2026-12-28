@@ -2467,3 +2467,9 @@ html.dk .csmode button{border-color:#3a322b}
 .cs2 input[type=date]::-webkit-date-and-time-value,#csDay::-webkit-date-and-time-value{text-align:left;min-height:22px}
 .csseg input[type=time]::-webkit-date-and-time-value{text-align:center;min-height:22px}
 .cs2 input[type=date]::-webkit-datetime-edit,#csDay::-webkit-datetime-edit{padding:0}
+/* 점간이동 신청 한 줄 (2026-12-28) */
+.tgate{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 16px;border:1px solid #cddcfb;border-radius:14px;background:#fff;font-size:14px;color:#2b3550;text-decoration:none}
+.tgate:hover{border-color:#1e4fc4}.tgate .tgs{flex:0 0 auto;padding:4px 11px;border-radius:999px;font-weight:800;font-size:13px;background:#1e4fc4;color:#fff}.tgate b{font-weight:800;color:#14213d}.tgate .tgt{flex:1;min-width:0;line-height:1.5}.tgate .tgo{flex:0 0 auto;font-weight:700;color:#1e4fc4;white-space:nowrap}
+.tgate.y{border-color:#f3dc9b;background:#fffaeb}.tgate.y .tgs{background:#fcd34d;color:#5d3a00}.tgate.g{border-color:#dfe3ea;background:#f7f8fa}.tgate.g .tgs{background:#667085}
+html.dk .tgate{background:#221e1a;border-color:#2d4576;color:#efe7de}html.dk .tgate b{color:#fff}html.dk .tgate .tgo{color:#9dbcff}html.dk .tgate.y{border-color:#76632d}html.dk .tgate.g{border-color:#4a443d}
+@media (max-width:700px){.tgate{padding:11px 13px;gap:10px}.tgate .tgt>span{display:block}}
