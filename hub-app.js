@@ -91,11 +91,8 @@
     ['sched', '할 일', 'clist', 0, 'g1', '일정·취합·정기 업무·내 할 일을 한곳에서'],
     ['shift', '근무현황', 'calu', 0, 'g7', '점장 근무와 매장 근무 인원'],
     ['sales', '매출·실적', 'chart', 0, 'g2', '매출 대시보드와 실적 자료'],
-    ['hr', '인사·근태', 'badge', 0, 'g3', '인원·평가·인사 업무'],
-    ['stock', '재고·상품', 'box', 0, 'g4', '재고와 상품 업무'],
-    ['ops', '매장 운영', 'store', 0, 'g5', '인테리어·VMD·POP 등 매장 운영'],
-    ['vmd', '연출·VMD 가이드', 'img', 0, 'g9', '채널별 진열·연출 가이드 모아 보기'],
-    ['vault', '공용 보관함', 'folder', 0, 'g8', '매장끼리 함께 쓰는 가이드·매뉴얼·연락처·사이트'],
+    ['tools', '업무 도구', 'grid', 0, 'g4', '인사·재고·매장 운영 도구를 한곳에서'],
+    ['lib', '자료실', 'folder', 0, 'g8', '연출·VMD 가이드와 매장끼리 함께 쓰는 자료'],
     ['cost', '실비정산', 'won', 1, 'g1', '운행·식대를 적으면 정산 양식에 자동 기입'],
     ['acct', '계정 관리', 'key', 1, 'g6', '매장 계정 발급·초기화']
   ];
@@ -696,7 +693,8 @@
   setInterval(function () { autoFresh(6e5); }, 6e4);
   function fromHash() {
     var want = location.hash.slice(1) || 'home';
-    want = ({ week: 'sched', my: 'sched', ai: 'home', lib: 'home' })[want] || want;   // 매출 대시보드 왼쪽 메뉴에서 넘어올 때
+    if (SUBM[want]) st.tlTo = want; if (want === 'vmd') st.libC = 'vmd';
+    want = PGO[want] || want;   // 예전 주소와 매출 대시보드 왼쪽 메뉴에서 넘어올 때
     return want === 'card' || (want === 'wear' && st.home && st.home.wear) || (want === 'fix' && st.home && st.home.fix) || (want === 'rec' && st.home && st.home.rec) || menus().some(function (m) { return m[0] === want; }) ? want : 'home';
   }
   /* 일정·취합: 휴대폰 ↔ PC 폭이 바뀌면 보기(주간 띠 ↔ 흐름·달력)를 다시 그림 */
@@ -708,7 +706,10 @@
   function goneOn(s, d) { var e = ((st.home || {}).ended || {})[s]; return !!e && d > e; }
   function pickStores(sel) { return (st.home.stores || []).filter(function (x) { return !goneOn(x, st.home.today) || (sel || []).indexOf(x) >= 0; }); }
   function menus() { return MENUS.filter(function (m) { return !m[3] || isAdmin(); }); }
-  function menuOf(k) { return MENUS.filter(function (m) { return m[0] === k; })[0]; }
+  /* 예전 메뉴 이름(허브 시트 「메뉴」 A열·즐겨찾기·주소)은 그대로 씀 → 합친 화면의 그 자리로 (2026-12-29) */
+  var SUBM = { hr: ['hr', '인사·근태', 'badge', 0, 'g3'], stock: ['stock', '재고·상품', 'box', 0, 'g4'], ops: ['ops', '매장 운영', 'store', 0, 'g5'] };
+  var PGO = { my: 'sched', week: 'sched', hr: 'tools', stock: 'tools', ops: 'tools', vmd: 'lib', vault: 'lib', ai: 'home' };
+  function menuOf(k) { return SUBM[k] ||  MENUS.filter(function (m) { return m[0] === k; })[0]; }
 
   /* 숫자 계산 */
   function phase(it) {
@@ -726,29 +727,14 @@
   /* 지역장이 아직 챙길 것: 일정, 대상 지정 안 한 취합(완료하기 전까지), 미제출 매장이 남은 취합 */
   function pendA(it) { return !it.closed && (!isColl(it) || isOpen(it) || missing(it) > 0); }
   function subTxt(it) { return isOpen(it) ? '제출 ' + (it.done || 0) + '곳 · 완료하기 전' : '미제출 ' + missing(it) + '곳 / ' + it.total + '곳'; }
-  function needsMe(it) { return isColl(it) && !isOpen(it) && !myDone(it) && phase(it) !== 'soon'; }
   function dLabel(n) { return n === 0 ? '오늘' : n === 1 ? '내일' : n > 0 ? n + '일 남음' : (-n) + '일 지남'; }   // 남은 날을 글자로 (D+3 → 3일 지남)
   function dOf(it) { return it.due ? it.dday : it.start ? it.startIn : null; }
   /* 마감 색 3단계: 급함 r(지남·오늘·내일) / 가까움 y(2~5일 남음) / 여유 gn(6일 이상) · 날짜 없음 g */
   function urgCls(n) { return n === null || n === undefined ? 'g' : n <= 1 ? 'r' : n <= 5 ? 'y' : 'gn'; }
   function uc(c) { return c === 'r' || c === 'y' || c === 'gn' ? ' u-' + c : ''; }   // 카드 배경 색 (완료·제출·마감 없음은 색 없음)
   function inWeek(it, w) { var a = it.start || it.due, b = it.due || it.start; if (!a) return false; return a <= w[1] && b >= w[0]; }
-  /* 홈 숫자 카드 → 일정·취합 목록 바로가기 (2026-12-23). 숫자와 똑같은 기준으로 고른 목록만 보여 줌 */
-  var KF = { week: '이번 주 일정·취합', live: '진행 중 취합', miss: '미제출 있는 취합 · 많은 순', soon: '오늘·내일 마감', todo: '아직 안 낸 취합', mine: '이번 달 내 취합 (낸 것 포함)', urg: '마감 임박 (3일 안 또는 지난 것)' };
-  function kfList(k) {
-    var s = stats();
-    if (k === 'miss') return s.live.filter(function (it) { return missing(it) > 0; }).sort(function (a, b) { return missing(b) - missing(a); });
-    return s[{ live: 'live', soon: 'soon', todo: 'todo', mine: 'mine', urg: 'urgent' }[k]] || null;
-  }
-  function kfGo(k) {
-    st.kf = k; st.tdf = 'all'; st.tdd = '';
-    go('sched');
-  }
+
   function phaseIn(it) { return !(it.start && it.startIn !== null && it.startIn > 0); }   // 시작 전이 아닌 것
-  function nearest(L) {   // 가장 빠른 마감까지 남은 날 글자 (마감 없는 것만 있으면 빈 글자)
-    var d = L.filter(function (it) { return it.dday !== null && it.dday >= 0; }).map(function (it) { return it.dday; });
-    return d.length ? dLabel(Math.min.apply(null, d)) : '';
-  }
   function stats() {
     var h = st.home, items = h.items, w = weekRange(h.today);
     var colls = items.filter(function (it) { return isColl(it) && !it.closed; }), live = colls.filter(function (it) { return phase(it) === 'now'; });
@@ -1000,9 +986,9 @@
       if (!b) { st.nAll = true; drawHome(); b = $('#noticeCard [data-nopen="' + n.id + '"]'); }
       if (b) { b.click(); b.scrollIntoView({ block: 'center' }); } } }); });
     ((st.my && st.my.list) || []).forEach(function (x) { if (hit(x.title) || hit(fxPlain(x.memo))) out.push({ t: x.title, s: x.kind === '메모' ? '메모' : (x.kind === '일정' ? '내 일정' : '내 할 일') + (x.date ? ' · ' + md(x.date) : '') + (x.done ? ' · 완료' : ''), ic: x.kind === '메모' ? 'edit' : 'check', f: function () { st.tdf = 'all'; go('sched'); var td = document.getElementById('td-m-' + x.id); if (td) return tdFlash('m:' + x.id); var e = $('#page [data-myid="' + x.id + '"], #page [data-myedit="' + x.id + '"]'); if (e) { e.scrollIntoView({ block: 'center' }); e.style.outline = '3px solid #b9cdfb'; setTimeout(function () { e.style.outline = ''; }, 1800); } } }); });
-    ((st.vault && st.vault.list) || []).forEach(function (x) { if (hit(x.title) || hit(x.body)) out.push({ t: x.title, s: '공용 보관함 · ' + x.cat, ic: 'folder', f: function () { st.vtCat = 'all'; st.vtQ = x.title; go('vault'); } }); });
-    ((st.vmd && st.vmd.list) || []).forEach(function (g) { if (hit(g.title)) out.push({ t: g.title, s: '연출·VMD · ' + g.cat, ic: 'img', f: function () { st.vmdCh = 'all'; st.vmdQ = ''; st.vmdSel = g.key; go('vmd'); if (!vmdWide()) vmdOpen(g.key, 0); } }); });
-    (st.home.stores || []).forEach(function (x) { if (hit(x)) out.push({ t: x, s: '매장 기본 정보', ic: 'store', f: function () { MS.q = x; go('ops'); setTimeout(function () { var m = $('#msBox'); if (m) m.scrollIntoView({ block: 'start' }); }, 60); } }); });
+    ((st.vault && st.vault.list) || []).forEach(function (x) { if (hit(x.title) || hit(x.body)) out.push({ t: x.title, s: '자료실 · ' + x.cat, ic: 'folder', f: function () { st.libQ = x.title; go('vault'); } }); });
+    ((st.vmd && st.vmd.list) || []).forEach(function (g) { if (hit(g.title)) out.push({ t: g.title, s: '자료실 · 연출·VMD', ic: 'img', f: function () { st.vmdCh = 'all'; st.libQ = ''; st.vmdSel = g.key; go('vmd'); if (!vmdWide()) vmdOpen(g.key, 0); } }); });
+    (st.home.stores || []).forEach(function (x) { if (hit(x)) out.push({ t: x, s: '매장 기본 정보', ic: 'store', f: function () { MS.q = x; st.msOpen = true; go('ops'); st.tlTo = ''; setTimeout(function () { var m = $('#msBox'); if (m) m.scrollIntoView({ block: 'start' }); }, 60); } }); });
     box.innerHTML = out.length ? out.slice(0, 20).map(function (o, i) {
       return '<a data-i="' + i + '">' + ico(o.ic) + '<span>' + esc(o.t) + '</span><small>' + esc(o.s) + '</small></a>';
     }).join('') : '<div class="none">찾는 내용이 없습니다.</div>';
@@ -1020,19 +1006,20 @@
   }
 
   function go(p, keepScroll, fromBack) {
-    if (p === 'my') p = 'sched'; setTimeout(regViewSync, 0);
+    if (SUBM[p]) st.tlTo = p; if (p === 'vmd') st.libC = 'vmd'; if (p === 'vault') st.libC = 'all';
+    p = PGO[p] || p; setTimeout(regViewSync, 0);
     if (!fromBack) {
       if ((p === 'card' || p === 'wear' || p === 'fix' || p === 'rec') && p === st.page && keepScroll) return; if (p === st.page && keepScroll) { if (shiftDirty()) return; }   // 적는 중이면 다시 그리지 않음
       else if (!leaveOk()) return;
     }
-    if (p !== 'sched') { st.kf = ''; st.tdd = ''; }
+    if (p !== 'sched') st.tdd = '';
     var same = p === st.page && st.started; st.started = true;
     st.page = p; $('#page').className = 'hc pg-' + p + (p === 'home' ? ' hm' : '');
     if (location.hash.slice(1) !== p) { if (same || fromBack || !st.routed || (history.state && history.state.dlg)) history.replaceState(null, '', '#' + p); else history.pushState(null, '', '#' + p); }
     st.routed = true;
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'vmd') drawVmd(); else if (p === 'vault') drawVault(); else if (p === 'card') drawCard(); else if (p === 'wear') drawWear(); else if (p === 'fix') drawFix(); else if (p === 'rec') drawRec(); else if (p === 'cost') drawCost(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'tools') drawTools(); else if (p === 'lib') drawLib(); else if (p === 'card') drawCard(); else if (p === 'wear') drawWear(); else if (p === 'fix') drawFix(); else if (p === 'rec') drawRec(); else if (p === 'cost') drawCost(); else drawHome();
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -1081,77 +1068,29 @@
 
   function focusItem(id) { itemView(id); }   // 옮겨 가지 않고 그 자리에서 창으로 (2026-12-29)
 
-  /* 「급한 마감 없음」 줄 설명 (2026-12-24): 어림말 대신 실제 건수와 가장 빠른 마감 */
-  function calmTxt(s, A) {
-    var L = A ? s.live : s.todo, n = nearest(L), o = A ? [] : s.opt, on = nearest(o);
-    var t = L.length ? (A ? '진행 중인 취합 ' : '안 낸 취합 ') + L.length + '건' + (n ? ' (가장 빠른 마감: ' + n + ')' : '') : A ? '진행 중인 취합 없음' : '꼭 낼 취합 없음';
-    return t + (o.length ? ' · 해당 매장만 내는 취합 ' + o.length + '건' + (on ? ' (' + on + ')' : '') : '');
-  }
 
-  function calmNear(s, A) { var n = nearest(A ? s.live : s.todo.concat(s.opt)); return n ? '가장 빠른 마감 ' + n : ''; }
+
 
   /* 목표 막대: 값 · 목표(100%) · 남은 것을 한 줄에 (원형 게이지 대신) */
   function drawHome() {
     $('#page').classList.add('hm');
-    var h = st.home, s = stats(), A = isAdmin();
+    var h = st.home, A = isAdmin();
     var hello = A ? '지역장님, 안녕하세요' : h.account + ' 점장님, 안녕하세요';
     var todayN = h.items.filter(function (it) { return !it.closed && it.dday === 0 && (A ? pendA(it) : (!isColl(it) || !myDone(it))); }).length;
 
-    /* 1) 급한 알림 쌓기: 가장 급한 것이 맨 위 */
-    var urgent = A ? s.over.concat(s.soon.filter(isColl)) : s.urgent;
-    var rDue = regDueList().filter(function (r) { return !regIsHq(r); });   // 본사 보고는 「내 업무」 카드로 따로
-    /* 급한 순서: 오늘 마감(D-DAY) → 내일 → 모레 … 마감이 남은 것 먼저, 그다음 이미 지난 것(어제 지난 것 → 오래 지난 것), 날짜 없는 것 맨 뒤 */
-    var dk = function (x) { var n = x.kind === 'reg' ? regD(x.r) : x.dday; return n === null || n === undefined ? 9999 : n >= 0 ? n : 1000 - n; };
-    var byD = function (L) { return L.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return dk(a[0]) - dk(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; }); };
-    urgent = byD(urgent.concat(rDue.filter(regHot).map(function (r) { return { kind: 'reg', r: r }; })));
-    var arow0 = function (it) {
-      var t = tagOf(it), lv = t[0] === 'y' ? 'y' : 'r';
-      return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + esc(t[1]) + '</b><span>[' + TYPE[it.type][0] + '] ' + esc(it.title) + ' · ' + (A ? subTxt(it) : '아직 제출하지 않았어요') + ' · ' + period(it) + '</span>' +
-        (A ? '<button class="btn sm warn" data-res="' + esc(it.id) + '">' + (isOpen(it) ? '제출 현황' : '미제출 확인') + '</button>' : '<button class="btn sm warn" data-do="' + esc(it.id) + '">지금 하기</button>') + '</div>';
-    };
+    /* 1) 맨 위 알림: 「지금 할 것」에 없는 것만 (비밀번호 확인·수선 답·의류 다시 확인·매출 경신). 없으면 줄을 두지 않음 */
+    var urgent = [];
     var fxN = A ? 0 : fixAsk(); if (!A) fixHome();
     if (!A && h.wear && h.wear.n) urgent.unshift({ kind: 'wear' }); if (fxN) urgent.unshift({ kind: 'fix' });
     recHome(); var rcE = recEvAll(), rcN = A ? 0 : recNeed(st.home.rec && st.home.rec.list[0]); if (rcE.length) urgent.unshift({ kind: 'rec' }); if (rcN) urgent.push({ kind: 'rec0' });
     if (A && (h.holds || []).length) urgent = h.holds.map(function (x) { return { kind: 'hold', h: x }; }).concat(urgent);   // 확인해야 열리므로 맨 위
-    var arow = function (x) { return x.kind === 'rec' ? '<div class="hb-alert b">' + ico('chart') + '<b>매출 경신</b><span>' + (A ? esc(recNames(rcE)) + '이 최고 매출을 넘겼습니다.' : '우리 매장이 ' + (rcE.length > 1 ? '최고 매출을 ' + rcE.length + '번 ' : rcE[0].k === 'm' ? '최고 월매출을 ' : '최고 일매출을 ') + '넘겼습니다. 확인하고 경신 내역을 적어 주세요.') + '</span><a class="btn sm" href="#rec">확인하기</a></div>' : x.kind === 'rec0' ? '<div class="hb-alert y">' + ico('edit') + '<b>한 번만</b><span>우리 매장 최고 매출을 확인해 주세요. 앞으로 넘기면 허브가 알려 줍니다.</span><a class="btn sm warn" href="#rec">확인하기</a></div>' : x.kind === 'fix' ? '<div class="hb-alert y">' + ico('alert') + '<b>답 필요</b><span>수선 ' + fxN + '건의 수선비가 나왔습니다. 고객에게 안내하고 진행·반송을 골라 주세요.</span><a class="btn sm warn" href="#fix">보기</a></div>' : x.kind === 'wear' ? '<div class="hb-alert y">' + ico('alert') + '<b>다시 확인</b><span>의류 구매 ' + h.wear.n + '건을 지역장이 돌려보냈습니다. 고쳐서 다시 내 주세요.</span><a class="btn sm warn" href="#wear">고치기</a></div>' : x.kind === 'hold' ? '<div class="hb-alert y">' + ico('lock') + '<b>확인</b><span>' + esc(x.h.store) + ' 비밀번호를 새로 정함 · 확인할 때까지 관리자 카드 잠김</span><button class="btn sm warn" data-hold="' + esc(x.h.store) + '" data-at="' + esc(x.h.at) + '">확인하기</button></div>' : x.kind === 'reg' ? regAlertRow(x.r) : arow0(x); };
+    var arow = function (x) { return x.kind === 'rec' ? '<div class="hb-alert b">' + ico('chart') + '<b>매출 경신</b><span>' + (A ? esc(recNames(rcE)) + '이 최고 매출을 넘겼습니다.' : '우리 매장이 ' + (rcE.length > 1 ? '최고 매출을 ' + rcE.length + '번 ' : rcE[0].k === 'm' ? '최고 월매출을 ' : '최고 일매출을 ') + '넘겼습니다. 확인하고 경신 내역을 적어 주세요.') + '</span><a class="btn sm" href="#rec">확인하기</a></div>' : x.kind === 'rec0' ? '<div class="hb-alert y">' + ico('edit') + '<b>한 번만</b><span>우리 매장 최고 매출을 확인해 주세요. 앞으로 넘기면 허브가 알려 줍니다.</span><a class="btn sm warn" href="#rec">확인하기</a></div>' : x.kind === 'fix' ? '<div class="hb-alert y">' + ico('alert') + '<b>답 필요</b><span>수선 ' + fxN + '건의 수선비가 나왔습니다. 고객에게 안내하고 진행·반송을 골라 주세요.</span><a class="btn sm warn" href="#fix">보기</a></div>' : x.kind === 'wear' ? '<div class="hb-alert y">' + ico('alert') + '<b>다시 확인</b><span>의류 구매 ' + h.wear.n + '건을 지역장이 돌려보냈습니다. 고쳐서 다시 내 주세요.</span><a class="btn sm warn" href="#wear">고치기</a></div>' : x.kind === 'hold' ? '<div class="hb-alert y">' + ico('lock') + '<b>확인</b><span>' + esc(x.h.store) + ' 비밀번호를 새로 정함 · 확인할 때까지 관리자 카드 잠김</span><button class="btn sm warn" data-hold="' + esc(x.h.store) + '" data-at="' + esc(x.h.at) + '">확인하기</button></div>' : ''; };
     var al;
     if (urgent.length) {
       al = '<div class="nstack" id="nstack">' + arow(urgent[0]).replace('</div>', '') +
         (urgent.length > 1 ? '<button class="ncount" id="nmoreBtn">+' + (urgent.length - 1) + '건 더</button>' : '') + '</div>' +
         (urgent.length > 1 ? '<div class="nlay"></div>' + (urgent.length > 2 ? '<div class="nlay l2"></div>' : '') + '<div class="nmore">' + urgent.slice(1, 6).map(arow).join('') + '</div>' : '') + '</div>';
-    } else al = '<div class="hb-alert b" id="noUrg">' + ico('check') + '<b>급한 마감 없음</b><span class="cmL">' + calmTxt(s, A) + '</span><span class="cmS">' + calmNear(s, A) + '</span></div>';
-
-    /* 2) 숫자 카드 */
-    var k = A ? [
-      ['t-b', 'list', '진행 중 취합', s.live.length, '건', '마감 전 취합', 'live'],
-      ['t-r', 'alert', '미제출', s.miss, '곳', '진행 중 취합 합계', 'miss'],
-      ['t-y', 'clock', '오늘·내일 마감', s.soon.length + regNear().length, '건', '아직 안 끝난 것', 'soon'],
-      ['t-g', 'cal', '이번 주 일정', s.week, '건', '일정과 취합 모두', 'week']
-    ] : [
-      ['t-r', 'list', '안 낸 취합', s.todo.length, '건', '아직 안 낸 취합', 'todo'],
-      ['t-g', 'check', '이번 달 제출', s.mine.length ? s.sent : '–', s.mine.length ? '/' + s.mine.length + '건' : '', '마감이 이번 달인 취합 중 낸 것', 'mine'],
-      ['t-y', 'clock', '마감 임박', s.urgent.length + regNear().length, '건', '3일 안 또는 지난 것', 'urg'],
-      ['t-b', 'cal', '이번 주 일정', s.week, '건', '일정과 취합 모두', 'week']
-    ];
-    var kpis = k.map(function (x) {   // 누르면 그 숫자에 해당하는 목록으로 바로 (2026-12-23)
-      return '<div class="card kpi' + ((x[6] === 'soon' || x[6] === 'urg') && x[3] ? ' hot' : '') + (!x[3] || x[3] === '–' ? ' z0' : '') + ((x[6] === 'todo' || x[6] === 'miss') && x[3] ? ' key' : '') + '" data-kf="' + x[6] + '" role="button" tabindex="0" title="' + x[5] + '" aria-label="' + x[2] + ' ' + x[3] + x[4] + ' 목록 보기"><span class="ki ' + x[0] + '">' + ico(x[1]) + '</span><div><div class="kt">' + x[2] + '</div><div class="kv">' + x[3] + '<small>' + x[4] + '</small></div><div class="ks">' + x[5] + '</div></div></div>';
-    }).join('');
-
-    /* 3) 오늘의 업무 */
-    var todo = h.items.filter(function (it) {
-      if (it.closed) return false;
-      if (phase(it) === 'soon') return it.startIn !== null && it.startIn <= 7;   // 7일 안에 시작하는 것도 미리 보이기
-      if (!A && isOpen(it) && !myDone(it)) return it.dday !== null && it.dday >= 0 && it.dday <= 7;
-      if (A) { if (!pendA(it)) return false; } else if (isColl(it) && myDone(it)) return false;
-      if (phase(it) === 'past') return isColl(it) && it.dday >= -7;
-      return it.dday === null ? !isColl(it) : it.dday <= 7;
-    });
-    todo = byD(todo.concat(rDue.filter(function (r) { var n = regD(r); return !r.done && n >= -7 && n <= 7; }).map(function (r) { return { kind: 'reg', r: r }; }))).slice(0, 8);
-    var todoHtml = todo.length ? '<ul class="todo">' + todo.map(function (it) {
-      if (it.kind === 'reg') return '<li class="' + uc(urgCls(regD(it.r))).trim() + '" data-rgfocus="' + esc(it.r.id) + '">' + regTag(it.r) + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="trw"><span class="tr">' + (regGo(it.r) ? regLb(it.r) + ' ›' : '보기 ›') + '</span>' + regMineBtn(it.r) + '</span></li>';
-      var right = isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : it.done + '/' + it.total + '곳') : (it.type !== '링크' ? '작성하기 ›' : '바로 이동 ›')) : '일정';
-      return '<li class="' + uc(tagOf(it)[0]).trim() + '" data-item="' + esc(it.id) + '">' + ctag(it) + '<div><div class="tt">' + esc(it.title) + '</div><div class="ts">' + ddTxt(it) + ' · ' + period(it) + (!A && isColl(it) && isOpen(it) ? ' · 해당 매장만' : '') + '</div></div><span class="tr">' + right + '</span></li>';
-    }).join('') + '</ul>' : '<p class="empty">이번 주에 챙길 업무가 없습니다.</p>';
+    } else al = '';
 
     /* 6) 빠른 실행: 즐겨찾기를 고르면 그것만, 안 고르면 기본 */
     var qAll = quickItems(), qFav = Array.isArray(h.fav) ? h.fav : null, quick;
@@ -1160,34 +1099,29 @@
 
     var noticeCard = drawNoticeCard();
 
-    /* 홈 순서(2026-12-23): 급한 알림 → 숫자 한 줄 → 할 일 → 공지·프로모션. 매장에 안 읽은 공지가 있으면 공지를 할 일보다 먼저 */
+    /* 홈 순서(2026-12-29): 알림(있을 때만) → 지금 할 것 → 공지·프로모션 → 근무현황 → 빠른 실행. 매장에 안 읽은 공지가 있으면 공지를 먼저 */
     var nFirst = !A && h.notices.some(function (n) { return n.id && !n.read; });
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈</div><h1>' + esc(hello) + '</h1><p>' + md(h.today) + ' · 오늘 마감 ' + todayN + '건</p></div>' +
-      (A ? '<button class="btn pri" data-act="new">' + ico('plus') + '새 일정·취합</button>' : '') + '</div>' + al + tgateHtml() + (A ? '' : '<div id="shTop"></div>') +
-      '<div class="grid kstrip">' + kpis + '</div>' + (nFirst ? '<div class="hinfo">' + noticeCard + '</div>' : '') +
+      (A ? '<button class="btn pri" data-tdnew>' + ico('plus') + '새로 만들기</button>' : '') + '</div>' + al + tgateHtml() + (A ? '' : '<div id="shTop"></div>') +
+      (nFirst ? '<div class="hinfo">' + noticeCard + '</div>' : '') +
       '<div class="hcols"><div class="hcol">' +
-      '<section class="card cx-sched"><h2>' + ico('list') + '매장 업무 <span class="mut sm" style="font-weight:600">마감 가까운 순</span><button class="link" data-goto="sched">전체 ›</button></h2>' + todoHtml + '</section>' + (nFirst ? '' : noticeCard) +
-      '</div><div class="hcol">' + hqCardHtml() + myCardHtml() + promoCardHtml() + '</div></div>' +
-      '<div class="grid">' + shiftCardHtml() + toolCardHtml('home') +
+      '<section class="card" id="homeTd"></section>' + (nFirst ? '' : noticeCard) +
+      '</div><div class="hcol">' + promoCardHtml() + '</div></div>' +
+      '<div class="grid">' + shiftCardHtml() +
       '<section class="card c12 cx-quick"><h2>' + ico('star') + '빠른 업무 실행 <span class="mut sm" style="font-weight:600">' + (qFav ? '내 즐겨찾기' : '기본') + '</span><button class="link" id="qFav">' + ico('edit') + '즐겨찾기 고르기</button></h2>' +
       (quick.length ? '<div class="quick">' + quick.join('') + '</div>' : '<p class="empty">즐겨찾기가 비어 있습니다. 「즐겨찾기 고르기」에서 자주 쓰는 업무를 골라 주세요.</p>') + '</section>' +
       '</div>';
     var nb = $('#nmoreBtn'); if (nb) nb.onclick = function (e) { e.stopPropagation(); var box = $('#nstack'); box.classList.toggle('open'); nb.textContent = box.classList.contains('open') ? '접기' : '+' + (urgent.length - 1) + '건 더'; };
-    $$('#page [data-kf]').forEach(function (b) {
-      var gok = function () { kfGo(b.dataset.kf); };
-      b.onclick = gok; b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gok(); } };
-    });
-    bindPage(); bindNotices(); loadShiftCard(); loadToolCard(); myLoad().then(myCardPaint);
+    bindPage(); bindNotices(); loadShiftCard(); homeTd(); myLoad().then(homeTd); if ($('#page [data-tdnew]')) $('#page [data-tdnew]').onclick = tdNew;
     $('#qFav').onclick = favDlg;
     homeFold();
-    $$('#page [data-hqall]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); st.tdf = 'h'; go('sched'); }; });
   }
-  /* 홈 아래쪽 카드(도구 진행 현황·빠른 업무 실행): 휴대폰에서는 접어 두고 제목을 누르면 펼침. 펼침 여부는 이 기기에 기억 (2026-12-21) */
+  /* 홈 아래쪽 카드(빠른 업무 실행): 휴대폰에서는 접어 두고 제목을 누르면 펼침. 펼침 여부는 이 기기에 기억 (2026-12-21) */
   function homeFold() {
     if (!window.matchMedia('(max-width:700px)').matches) return;
     var qf = $('#qFav');
-    [['tool', $('#toolCard')], ['quick', qf && qf.closest('section')]].forEach(function (x) {
+    [['quick', qf && qf.closest('section')]].forEach(function (x) {
       var c = x[1]; if (!c) return;
       var k = 'dg_fold_' + x[0], h2 = c.querySelector('h2');
       c.classList.add('fold'); c.classList.toggle('shut', ls(k) !== 'open');
@@ -1198,22 +1132,7 @@
       });
     });
   }
-  /* 홈 「내 업무」 카드 (지역장만): 본사 보고를 마감 순으로. 누르면 작성 시트가 바로 열림 */
-  function hqCardHtml() {
-    if (!isAdmin()) return '';
-    var R = regList(), M = R ? R.filter(regIsHq) : [];
-    if (!M.length) return '';
-    var key = function (r) { var n = regD(r); return n === null ? 9999 : n >= 0 ? n : 1000 - n; };
-    M = M.map(function (r, i) { return [r, i]; }).sort(function (a, b) { return (a[0].done ? 1 : 0) - (b[0].done ? 1 : 0) || key(a[0]) - key(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
-    var hot = M.filter(regHot).length;
-    return '<section class="card hqc"><h2>' + ico('send') + '본사 보고 <span class="mut sm" style="font-weight:600">지역장님만</span>' + (hot ? '<span class="sxh">임박 ' + hot + '</span>' : '') + '<button class="link" data-hqall>전체 ›</button></h2>' +
-      '<ul class="todo">' + M.map(function (r) {
-        var n = regD(r), c = r.done ? 'ok' : urgCls(n);
-        return '<li class="' + (r.done ? 'done' : uc(c).trim()) + '" data-rgfocus="' + esc(r.id) + '">' + regDoneBtn(r) + '<span class="tag ' + (c === 'g' ? '' : c) + '">' + (r.done ? '완료' : n === null ? '마감 미정' : esc(dLabel(n))) + '</span>' +
-          '<div><div class="tt">' + esc(r.title) + '</div><div class="ts">' + (r.due ? '마감 ' + md(r.due) + (r.rep === REG_WEEKLY ? ' · 매주 월요일' : '') : esc(r.note || '마감일 넣기 전')) + '</div></div>' +
-          '<span class="tr">' + (regGo(r) ? '바로가기 ›' : '보기 ›') + '</span></li>';
-      }).join('') + '</ul></section>';
-  }
+
   function quickItems() {
     var h = st.home, A = isAdmin(), L = [];
     var add = function (k, grp, label, html, def) { L.push({ k: k, grp: grp, label: label, html: html, def: !!def }); };
@@ -1223,8 +1142,8 @@
     if (A) add('new', '허브 화면', '새 일정·취합', '<button class="qa" data-act="new"><span class="ki t-b">' + ico('plus') + '</span>새 일정·취합<small>일정 등록, 매장 취합</small></button>', 1);
     gb('sched', 'sched', 't-g', 'flow', '할 일 보기', A ? '제출 현황·본사 보고' : '우리 매장이 챙길 일', 1);
     gb('shift', 'shift', 't-b', 'calu', '근무현황', A ? '주간표·확인' : '이번 주 근무 적기');
-    gb('vmd', 'vmd', 't-p', 'img', '연출·VMD 가이드', '채널별 진열 가이드');
-    gb('vault', 'vault', 't-y', 'folder', '공용 보관함', '매장끼리 함께 쓰는 자료');
+    gb('vmd', 'vmd', 't-p', 'img', '연출·VMD 가이드', '자료실에서 채널별 가이드');
+    gb('vault', 'vault', 't-y', 'folder', '자료실', '가이드·매뉴얼·연락처');
     gb('p:hr', 'hr', 't-t', 'badge', '인사·근태', '인사 도구 모아 보기');
     gb('p:stock', 'stock', 't-y', 'box', '재고·상품', '재고 도구 모아 보기');
     gb('p:ops', 'ops', 't-r', 'store', '매장 운영', '운영 도구 모아 보기');
@@ -1261,7 +1180,7 @@
     L.forEach(function (q) { byK[q.k] = q; if (grps.indexOf(q.grp) < 0) grps.push(q.grp); });
     sel = sel.filter(function (k) { return byK[k]; });
     openDlg('빠른 업무 실행 즐겨찾기',
-      '<p class="sm mut" style="margin-top:0">홈 「빠른 업무 실행」에 고른 순서대로 보입니다. ' + FAV_MAX + '개까지 고를 수 있고, 어느 기기에서 들어와도 같게 보입니다. 도구 카드의 <b>☆ 즐겨찾기</b>로도 바로 넣을 수 있습니다.</p>' +
+      '<p class="sm mut" style="margin-top:0">홈 「빠른 업무 실행」에 고른 순서대로 보입니다. ' + FAV_MAX + '개까지 고를 수 있고, 어느 기기에서 들어와도 같게 보입니다. 「업무 도구」에서 <b>⋯</b>를 눌러도 바로 넣을 수 있습니다.</p>' +
       '<div class="favs"><div class="favsh"><b>고른 순서</b><span class="mut sm" id="favN"></span></div><div class="favsl" id="favSel"></div></div>' +
       '<label class="favq">' + ico('search') + '<input id="favQ" type="search" placeholder="찾기 (예: 재고, 평가, POP)" autocomplete="off"></label>' +
       '<div id="favAll">' + grps.map(function (g) {
@@ -1789,9 +1708,22 @@
       '<div class="tdt"><button type="button" class="tdo" data-tdo="' + esc(x.id) + '">' + esc(o.title) + '</button>' + (mt.length || it ? '<small>' + mt.join(' · ') + (it ? cmCnt('i:' + o.id, o.cm) : '') + '</small>' : '') + '</div>' +
       '<span class="tdp">' + pr + '</span><span class="tdb">' + bt.join('') + '</span></li>';
   }
+  function tdRe() { if (st.page === 'home') homeTd(); else if (st.page === 'sched') drawSched(); }
+  function tdBind(root) { root.querySelectorAll('.tdr').forEach(function (l) { l.onclick = function (e) { var b = e.target.closest('button,a,.sverr'); if (!b || b.dataset.tdo) tdOpen(l.dataset.td); }; }); }
+  /* 홈 「지금 할 것」: 「할 일」 화면의 첫 묶음 그대로. 예전 매장 업무·본사 보고·내 할 일 카드와 숫자 카드를 대신함 */
+  var HTD_N = 8;
+  function homeTd() {
+    var c = $('#homeTd'); if (!c) return;
+    var L = tdList(), a = L.filter(function (x) { return x.g === 0; }), b = L.filter(function (x) { return x.g === 1; }).length, more = a.length - HTD_N;
+    c.innerHTML = '<h2>' + TDG[0] + ' <span class="cnt">' + a.length + '</span><button class="btn sm" data-tdadd>' + ico('plus') + '내 할 일 적기</button></h2>' +
+      (a.length ? '<ul class="tdl">' + a.slice(0, HTD_N).map(tdRow).join('') + '</ul>' : '<p class="tdn">' + ico('check') + '3일 안에 끝낼 일이 없습니다.</p>') +
+      '<button class="tdall" data-goto="sched">' + (more > 0 ? '지금 할 것 ' + more + '건 더' + (b ? ' · ' : '') : '') + (b ? '다음 주까지 ' + b + '건' : more > 0 ? '' : '할 일 전체') + ' 보기 ›</button>';
+    tdBind(c); myBindRows(c, homeTd); bindPage(c);
+    c.querySelector('[data-tdadd]').onclick = function () { myEdit({ kind: '할일' }, tdRe); };
+  }
   function tdOpen(k) {
     var id = k.slice(2);
-    if (k.charAt(0) === 'i') itemView(id); else if (k.charAt(0) === 'r') regView(id); else myEdit(myFind(id), drawSched);
+    if (k.charAt(0) === 'i') itemView(id); else if (k.charAt(0) === 'r') regView(id); else myEdit(myFind(id), tdRe);
   }
   /* 정기 업무·본사 보고 창: 카드에 있던 단계·하위 취합·고치기를 한 창에. 단계를 체크하면 창도 바로 새로 그림 */
   function regView(id) {
@@ -1830,19 +1762,14 @@
   function tdNew() {
     var B = [['item', 'clist', '매장에 알리기·취합', '일정을 알리거나 링크·양식·명단으로 받기'], ['reg', 'swap', '정기 업무', '매달 되풀이하는 매장 업무'], ['hq', 'send', '본사 보고', '지역장님만 보는 반복 보고'], ['my', 'check', '나만 보는 할 일', '날짜·시간·링크까지 적기'], ['many', 'cal', '정기 업무 마감 한꺼번에 넣기', '이번 달 마감일을 여러 업무에 같이']];
     openDlg('무엇을 만들까요?', '<div class="tdw">' + B.filter(function (b) { return regList() || (b[0] !== 'reg' && b[0] !== 'hq' && b[0] !== 'many'); }).map(function (b) { return '<button type="button" data-tdw="' + b[0] + '">' + ico(b[1]) + '<span><b>' + b[2] + '</b><small>' + b[3] + '</small></span></button>'; }).join('') + '</div>');
-    $$('#dlg [data-tdw]').forEach(function (b) { b.onclick = function () { var k = b.dataset.tdw; if (k === 'item') editItem(null); else if (k === 'reg') regEdit(null); else if (k === 'hq') regEdit(null, REG_HQ); else if (k === 'my') myEdit({ kind: '할일' }, drawSched); else regMany(); }; });
+    $$('#dlg [data-tdw]').forEach(function (b) { b.onclick = function () { var k = b.dataset.tdw; if (k === 'item') editItem(null); else if (k === 'reg') regEdit(null); else if (k === 'hq') regEdit(null, REG_HQ); else if (k === 'my') myEdit({ kind: '할일' }, tdRe); else regMany(); }; });
   }
   function drawSched() {
     var h = st.home, A = isAdmin(), P = $('#page'), old = $('#myQc'), typed = old ? old.value : '', foc = old && document.activeElement === old;
     var all = tdList(), f = st.tdf || 'all', show = all.filter(function (x) { return f === 'all' || x.k === f || (f === 's' && x.k === 'e'); });
     var tools = h.menus.filter(function (m) { return m.menu === 'sched' && safeUrl(m.url) && !/프로모션\s*일정|단독\s*행사/.test(String(m.name || '')); });
     var ul = function (L) { return '<ul class="tdl">' + L.map(tdRow).join('') + '</ul>'; }, one = '', body;
-    if (st.kf && KF[st.kf]) {   // 홈 숫자 카드에서 왔으면 그 목록만 (홈 숫자와 같은 기준)
-      var ids = (st.kf === 'week' ? h.items.filter(function (it) { return inWeek(it, weekRange(h.today)); }) : kfList(st.kf) || []).map(function (it) { return 'i:' + it.id; });
-      if (st.kf === 'urg' || st.kf === 'soon') ids = ids.concat(regNear().map(function (r) { return 'r:' + r.id; }));
-      show = all.filter(function (x) { return ids.indexOf(x.id) >= 0; }); one = KF[st.kf];
-      if (st.kf === 'miss') show.sort(function (a, b) { return missing(b.o) - missing(a.o); });
-    } else if (st.tdd) { show = show.filter(function (x) { return x.a && x.a <= st.tdd && x.b >= st.tdd; }); one = md(st.tdd); }
+    if (st.tdd) { show = show.filter(function (x) { return x.a && x.a <= st.tdd && x.b >= st.tdd; }); one = md(st.tdd); }
     if (one) body = '<section class="card"><h2>' + esc(one) + ' <span class="cnt">' + show.length + '</span><button class="btn sm" data-tdoff>전체 보기</button></h2>' + (show.length ? ul(show) : '<p class="tdn">해당하는 할 일이 없습니다.</p>') + '</section>';
     else {
       var G = [[], [], [], []]; show.forEach(function (x) { G[x.g].push(x); });
@@ -1860,13 +1787,13 @@
       '<section class="card tdq">' + myAddHtml(true) + '</section>' + body + '</div>' +
       '<div class="tdx">' + tdCal(all) + tdMemo() + (tools.length ? '<section class="card tdtl"><h2>바로가기</h2>' + tools.map(function (m) { return '<a href="' + esc(safeUrl(m.url)) + '" target="_blank" rel="noopener noreferrer" title="' + esc(m.desc || '') + '">' + ico(toolIco(m.name, m.url)) + '<span>' + esc(m.name) + '</span>' + ico('ext') + '</a>'; }).join('') + '</section>' : '') + '</div></div>';
     var on = function (s, fn) { $$('#page ' + s).forEach(function (b) { b.onclick = function () { fn(b); }; }); };
-    on('[data-tdf]', function (b) { st.kf = ''; st.tdd = ''; st.tdf = b.dataset.tdf; drawSched(); });
-    on('[data-tdd]', function (b) { st.kf = ''; st.tdd = st.tdd === b.dataset.tdd ? '' : b.dataset.tdd; drawSched(); if (window.matchMedia('(max-width:900px)').matches) window.scrollTo(0, 0); });
-    on('[data-tdoff]', function () { st.kf = ''; st.tdd = ''; drawSched(); });
+    on('[data-tdf]', function (b) { st.tdd = ''; st.tdf = b.dataset.tdf; drawSched(); });
+    on('[data-tdd]', function (b) { st.tdd = st.tdd === b.dataset.tdd ? '' : b.dataset.tdd; drawSched(); if (window.matchMedia('(max-width:900px)').matches) window.scrollTo(0, 0); });
+    on('[data-tdoff]', function () { st.tdd = ''; drawSched(); });
     on('[data-sm]', function (b) { var d = dt((st.sm || h.today.slice(0, 7)) + '-01'); d.setUTCMonth(d.getUTCMonth() + +b.dataset.sm); st.sm = ymdOf(d).slice(0, 7); drawSched(); });
     on('[data-tdnew]', tdNew); on('[data-tdez]', easyDlg); on('[data-tdmemo]', function () { myEdit({ kind: '메모' }, drawSched); });
     $$('#page [data-tdg]').forEach(function (d) { d.addEventListener('toggle', function () { st.tdO[d.dataset.tdg] = d.open; }); });
-    $$('#page .tdr').forEach(function (l) { l.onclick = function (e) { var b = e.target.closest('button,a,.sverr'); if (!b || b.dataset.tdo) tdOpen(l.dataset.td); }; });
+    tdBind(P);
     myBindAdd(P, true, drawSched); myBindRows(P, drawSched); bindPage();
     var q = $('#myQc'); if (q && typed) { q.value = typed; q.oninput(); } if (q && foc) q.focus();
     if (!st.my) myLoad().then(function () { if (st.page === 'sched') drawSched(); });
@@ -1892,9 +1819,7 @@
     return R;
   }
   function regDoneW(r) { return regIsHq(r) ? '제출 완료' : '완료'; }
-  function regTag(r) { return regIsHq(r) ? '<span class="tag rg hq">본사</span>' : '<span class="tag rg">정기</span>'; }
   function regD(r) { return r.due && r.dday !== null && r.dday !== undefined ? r.dday : null; }
-  function regDd(r) { var n = regD(r); return n === null ? '<b class="dd g">마감 미정</b>' : '<b class="dd ' + urgCls(n) + '">' + dLabel(n) + '</b>'; }
   function regMineBtn(r) {
     if (r.auto && !isAdmin()) return r.auto.ok ? '<span class="rgau">' + ico('check') + '본사 시트에서 확인됨</span>' : r.done ? '' : '<button class="btn sm rgmn" data-rgauto="' + esc(r.id) + '" aria-label="' + esc(r.title) + ' 본사 시트 다시 확인">' + ico('swap') + '제출 확인</button>';
     return isAdmin() || r.mine === undefined || (r.done && !r.mine) ? '' : r.mine ? '<button class="btn sm rgmn" data-rgmine="' + esc(r.id) + '" data-on="1">제출 취소</button>' : '<button class="btn sm rgmn" data-rgmine="' + esc(r.id) + '" aria-label="' + esc(r.title) + ' 제출 완료로 표시">' + ico('check') + '제출했어요</button>';
@@ -1926,9 +1851,6 @@
   }
   function regLb(r) { return r.wear ? (isAdmin() ? '확인하기' : '작성하기') : !r.card ? '바로가기' : isAdmin() ? '취합 현황' : '작성하기'; }
   function regHot(r) { var n = regD(r); return !r.done && n !== null && n <= (isAdmin() ? 2 : 3); }   // 매장은 취합과 똑같이 3일 전부터
-  function regNear() {   // 홈 「마감 임박」(매장: 3일 안·지난 것) · 「오늘·내일 마감」(지역장)에 같이 세는 정기 업무
-    return regDueList().filter(function (r) { var n = regD(r); return !regIsHq(r) && (isAdmin() ? !r.done && (n === 0 || n === 1) : regHot(r)); });
-  }
   function regDoneBtn(r) { return '<button class="myc rgck' + (r.done ? ' on' : '') + '" data-rgdone="' + esc(r.id) + '" aria-pressed="' + !!r.done + '" aria-label="' + esc(r.title) + (r.done ? ' ' + regDoneW(r) + ' 취소' : ' 이번 회차 ' + regDoneW(r)) + '" title="' + (r.done ? regDoneW(r) + ' 취소' : '이번 회차 ' + regDoneW(r)) + '">' + ico('check') + '</button>'; }   // 이번 회차 완료 체크 (다음 주·다음 달이면 저절로 풀림)
   function parSel(cur) {   // 일정·취합 고치기 창: 묶을 본사 보고·정기 업무 고르기
     var R = regList(); if (!R || !R.length) return '';
@@ -2145,12 +2067,6 @@
     };
   }
   /* 홈 요약용: 마감일이 잡힌 정기 업무 */
-  function regDueList() { return (regList() || []).filter(function (r) { return regD(r) !== null; }); }
-  function regAlertRow(r) {
-    var n = regD(r), lv = urgCls(n) === 'y' ? 'y' : 'r', link = regGo(r);
-    return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + dLabel(n) + '</b><span>[' + (regIsHq(r) ? '본사' : '정기') + '] ' + esc(r.title) + ' · 마감 ' + md(r.due) + (r.note ? ' · ' + esc(r.note) : '') + '</span>' +
-      (link ? '<a class="btn sm warn" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + regLb(r) + '</a>' : '<button class="btn sm warn" data-rgfocus="' + esc(r.id) + '">자세히 보기</button>') + '</div>';
-  }
 
   /* ---------- 일정·취합 캘린더 (흐름 · 달력 · 휴대폰 주간) ---------- */
   function spanOf(it) { var a = it.start || it.due, b = it.due || it.start; return a ? [a, b < a ? a : b] : null; }
@@ -2588,16 +2504,17 @@
   function updMd(d) { return (+d.slice(0, 4) === new Date().getFullYear() ? '' : d.slice(2, 4) + '/') + (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)); }
   function updIsNew(d) { return (Date.now() - new Date(d + 'T00:00:00+09:00')) / 864e5 < UPD_NEW; }
   function updTool(name) { return UPD.tools.filter(function (t) { return t.m && new RegExp(t.m, 'i').test(name); })[0]; }
-  function updPaint() {
-    if (!$('[data-updn]')) return;
+  function updPaint() {   // 도구 이름 옆 「새로 바뀜」, ⋯ 창에는 날짜까지
+    if (!$('[data-updn],[data-updt]')) return;
     updLoad().then(function () {
-      $$('[data-updn]').forEach(function (el) {
-        var t = updTool(el.dataset.updn), L = t ? UPD.log.filter(function (x) { return x.t === t.k; }) : []; if (!L.length) return;
+      $$('[data-updn],[data-updt]').forEach(function (el) {
+        var t = updTool(el.dataset.updn || el.dataset.updt), L = t ? UPD.log.filter(function (x) { return x.t === t.k; }) : []; if (!L.length) return;
+        if (el.dataset.updt) { el.hidden = !updIsNew(L[0].d); return; }
         var a = L.filter(function (x) { return x.c === '자료'; })[0], b = L.filter(function (x) { return x.c === '개선'; })[0];
         el.innerHTML = '<button type="button" class="updb" aria-label="' + esc(t.n) + ' 업데이트 내역 보기">' + ico('clock') + '<span>' + (a ? '자료 <b>' + esc(a.a || updMd(a.d)) + '</b>' : '') + (a && b ? ' · ' : '') + (b ? '개선 <b>' + updMd(b.d) + '</b>' : '') + '</span>' + (updIsNew(L[0].d) ? '<em>새로 바뀜</em>' : '') + '</button>';
         el.hidden = false; el.firstChild.onclick = function () { updDlg(t.k); };
       });
-    }).catch(function () { /* 목록을 못 받으면 카드 줄만 안 보임 */ });
+    }).catch(function () { /* 목록을 못 받으면 표시만 안 보임 */ });
   }
   function updDlg(k) {
     var kind = '', n = 15;
@@ -2629,17 +2546,6 @@
     save: function (key, v) { return api('goalSave', { key: key, v: v }); }
   };
   window.hubUpd = updDlg;   // 매출 화면(안쪽 틀)의 「업데이트 내역」 단추가 부름
-  function toolCard(m, feat) {
-    var u = m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url);
-    return '<div class="tcell">' + toolCard0(m, feat, u) + '<div class="upl" data-updn="' + esc(m.name) + '" hidden></div><div class="tfoot">' + toolGuideHtml(m, u) + (u ? favBtn(m.name === '매출 대시보드' ? 'sales' : 'm:' + m.name) : '') + '</div></div>';
-  }
-  function toolCard0(m, feat, u) {
-    var inner = '<span class="ki ' + (feat ? 't-b' : 't-t') + '">' + ico(u ? toolIco(m.name, u) : 'file') + '</span><div><b>' + esc(m.name) + (m.admin ? ' <span class="badge bd-adm">관리자</span>' : '') + (u ? '' : ' <span class="badge bd-off">준비 중</span>') + '</b><span>' + esc(m.desc) + '</span></div>';
-    if (!u) return '<div class="tool off">' + inner + '</div>';
-    var card = '<a class="tool' + (feat ? ' feat' : '') + '" href="' + esc(u) + '"' + (u === SALES_URL ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + inner + '</a>';
-    var qu = u === SALES_URL || !QR_ON ? '' : qrUrl(u), sv = qu ? qrSvg(qu) : '';   // 그림은 미리 준비만 하고, 누르면 크게 보임
-    return qu ? '<div class="toolw">' + card + '<button type="button" class="qrb" data-qr="' + esc(qu) + '" data-qn="' + esc(m.name) + '" title="휴대폰으로 열기 (QR 크게 보기)" aria-label="' + esc(m.name) + ' QR 코드 크게 보기">QR</button></div>' : card;
-  }
 
   /* 도구 카드 아래 「사용법·안내」: 허브 시트 「메뉴」 G열 → 없으면 기본 안내 */
   var GUIDE_WHEN = [
@@ -2651,15 +2557,15 @@
     [/POS|차액/, '입점처 POS 매출과 우리 매출이 다른 금액을 매달 맞춰 적을 때'],
     [/인시|예상\s*마감/, '이번 달 쓸 수 있는 근무 시간과 예상 마감 매출을 확인할 때'],
     [/근무|연차|휴무/, '근무표와 연차 현황을 볼 때'],
-    [/평가/, '평가 기간에 평가표를 쓸 때. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
+    [/평가/, '평가 기간에 평가표를 쓸 때. 진행 건수는 「업무 도구」의 도구 이름 아래에서 봅니다.'],
     [/인사\s*이동/, '인사이동 요청을 적을 때'],
     [/신상|관리자\s*카드/, '매달 초, 점장·매니저 관리자 카드에서 바뀐 내용을 낼 때'],
     [/안전\s*교육/, '안전교육 대상자를 교육하고 결과를 남길 때'],
-    [/점간\s*이동/, '다른 매장과 재고를 주고받을 때. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
+    [/점간\s*이동/, '다른 매장과 재고를 주고받을 때. 진행 건수는 「업무 도구」의 도구 이름 아래에서 봅니다.'],
     [/추출/, '스타일별로 매장 재고와 판매를 뽑아 볼 때'],
     [/재고\s*조사|차이분/, '재고조사 뒤 차이 난 수량과 이유를 적을 때'],
     [/온라인\s*재고|레이더/, '다른 온라인몰의 재고와 가격을 확인할 때'],
-    [/AS|인테리어/, '매장 시설·집기 고장을 접수할 때. 고장 난 곳의 위치와 사진을 함께 적으면 확인이 빠릅니다. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
+    [/AS|인테리어/, '매장 시설·집기 고장을 접수할 때. 고장 난 곳의 위치와 사진을 함께 적으면 확인이 빠릅니다. 진행 건수는 「업무 도구」의 도구 이름 아래에서 봅니다.'],
     [/VMD|체크리스트/, '진열 상태를 점검표대로 확인할 때'],
     [/POP/, '가격표·POP를 만들어 출력할 때'],
     [/말머리/, '보고·메일 제목 앞에 붙이는 말머리를 확인할 때'],
@@ -2682,7 +2588,7 @@
     [/재고\s*조사|차이분/, '■ 언제 쓰나요\n재고조사 때 차이 난 상품을 찾을 때, 조사가 끝난 뒤 차이내역 사유 작성서를 만들 때\n■ 이렇게 씁니다\n1. 스캔 후 본사전송 전: ① 탭에서 「재고실사 본사전송」 파일과 전산재고 파일(스타일별 입출고실적조회 또는 바코드 출력)을 올립니다.\n2. 나온 차이 목록을 보고 빠진 스캔을 다시 찾습니다. 엑셀로 받아 들고 다닐 수 있습니다.\n3. 조사 완료 후: ② 탭에서 「재고실사 내역조회」 파일을 올립니다.\n4. 상품마다 비고를 고르고 사유를 적은 뒤 「엑셀 다운로드」나 「클립보드 복사」를 누릅니다.\n5. 복사했다면 확인서 양식 A11 칸에서 Ctrl+Shift+V(값만 붙여넣기)를 누릅니다.\n■ 주의\n비고에서 「과재고」를 골랐다면 사유를 꼭 적어야 합니다.'],
     [/프로모션/, '■ 언제 쓰나요\n이번 달 진행 중이거나 곧 시작하는 행사 내용을 확인할 때\n■ 이렇게 씁니다\n1. 「notice」 탭에서 정규행사와 서브 행사의 내용과 기간을 확인합니다.\n2. 행사 대상 상품은 「○○ 상품 LIST」 탭에서 봅니다.\n3. 비 오는 날 할인 같은 수기행사는 매장에서 직접 적용해야 하니 조건과 기간을 꼭 확인합니다.\n■ 주의\n파일은 매달 새로 바뀝니다. 파일 이름의 월이 이번 달인지 먼저 확인하세요.'],
     [/단독\s*행사/, '■ 언제 쓰나요\n매장별 단독행사 현황을 보거나, 연장 여부 의견을 낼 때\n■ 이렇게 씁니다\n1. 먼저 「00_안내」 탭에서 무엇을 언제까지 적는지 확인합니다.\n2. 「01_판단입력」 탭: 우리 매장 줄의 노란 칸만 적습니다(지속·조건변경·폐기와 그 사유).\n3. 「02_브랜드체크」·「03_카테고리체크」 탭: 우리 매장 열에 포함·제외를 고릅니다.\n4. 지속이나 조건변경을 골랐다면 종료 기준(어떤 숫자가 되면 멈출지)을 꼭 적습니다.\n■ 주의\n회색 칸은 자동 계산이라 고치지 않습니다. 다른 매장 칸은 건드리지 마세요.'],
-    [/AS|인테리어/, '■ 들어가기\n허브에서 누르면 매장을 고르지 않아도 우리 매장으로 바로 열립니다.\n■ 언제 쓰나요\n매장 시설이나 집기가 고장 나서 보수가 필요할 때\n■ 이렇게 씁니다\n1. 「새 요청」에서 긴급도와 분류를 고릅니다. 지정 업체는 저절로 나옵니다.\n2. 요청 내용과 상세 사유를 적고, 업체에 전화로 받은 견적 금액을 적습니다.\n3. 고장 난 곳 사진과 견적서를 올리고 제출합니다.\n4. 접수 → 상위보고 → 사전품의 → 보수진행 → 완료검토 → 정산품의 → 종결 순서로 진행됩니다.\n5. 보수가 끝나면 완료 서류를 냅니다. 「보완요청」이 오면 사유를 보고 고쳐서 다시 냅니다.\n■ 주의\n출장비가 생기는 방문 견적은 받지 마세요. 긴급은 먼저 지역장에게 전화한 뒤 등록합니다. 진행 단계는 아래 「도구 진행 현황」에서 봅니다.'],
+    [/AS|인테리어/, '■ 들어가기\n허브에서 누르면 매장을 고르지 않아도 우리 매장으로 바로 열립니다.\n■ 언제 쓰나요\n매장 시설이나 집기가 고장 나서 보수가 필요할 때\n■ 이렇게 씁니다\n1. 「새 요청」에서 긴급도와 분류를 고릅니다. 지정 업체는 저절로 나옵니다.\n2. 요청 내용과 상세 사유를 적고, 업체에 전화로 받은 견적 금액을 적습니다.\n3. 고장 난 곳 사진과 견적서를 올리고 제출합니다.\n4. 접수 → 상위보고 → 사전품의 → 보수진행 → 완료검토 → 정산품의 → 종결 순서로 진행됩니다.\n5. 보수가 끝나면 완료 서류를 냅니다. 「보완요청」이 오면 사유를 보고 고쳐서 다시 냅니다.\n■ 주의\n출장비가 생기는 방문 견적은 받지 마세요. 긴급은 먼저 지역장에게 전화한 뒤 등록합니다. 진행 건수는 「업무 도구」의 도구 이름 아래에서 봅니다.'],
     [/VMD|체크리스트/, '■ 언제 쓰나요\n매주 본사 VMD 지시 사항을 확인하고 매장에 연출할 때\n■ 이렇게 씁니다\n1. 이번 주 탭을 엽니다. 탭 이름은 「연-월-주차」입니다. 예: 26-12-02 = 26년 12월 2주차\n2. 「행사」·「기타」 줄의 연출 지시를 읽고 매장에 연출합니다.\n3. 오른쪽 우수·보통·미흡·미진행 칸은 연출 결과를 표시하는 곳입니다.\n4. 궁금한 점은 같은 탭 「VMD 업무분장」에서 채널·브랜드별 담당을 찾아 문의합니다.\n■ 주의\n이미지 신청과 소도구 주문은 W2P에서 채널별로 합니다.'],
     [/POP/, '■ 언제 쓰나요\n가격표나 POP를 만들어 출력할 때\n■ 이렇게 씁니다\n1. 「상품 찾기」 칸에 품번, 상품코드, 상품명, 컬러 중 하나로 찾습니다. 브랜드로 좁힐 수도 있습니다.\n2. 만들 상품을 체크하고 「선택한 상품 목록에 추가」를 누릅니다. 없는 상품은 「직접 입력」으로 스타일번호·컬러·사이즈·정상가·판매가를 넣습니다.\n3. 목록에서 POP마다 「고치기」로 크기·방향, 사이즈, 가격, 사진을 확인합니다.\n4. 「바로 인쇄」를 누르거나 「공유·내보내기」에서 PDF(인쇄용)나 PNG로 저장합니다.\n■ 주의\n판매가는 세일할 때만 적습니다. 사진이 없는 상품은 「사진 찾기」로 넣습니다.'],
     [/자료\s*찾기|업무\s*가이드|업무\s*양식|자료실/, '■ 언제 쓰나요\n업무 가이드나 양식 원본을 찾을 때\n■ 이렇게 씁니다\n1. 카드를 누르면 대경 자료 폴더가 열립니다.\n2. 폴더는 VMD, 인사, 영업, 마케팅 등으로 나뉘어 있습니다.\n3. 위쪽 드라이브 검색창에 찾는 말을 넣으면 문서 안의 글까지 찾아 줍니다.\n■ 주의\n양식은 원본을 바로 고치지 말고 「사본 만들기」로 복사해서 씁니다.']
@@ -2730,8 +2636,8 @@
     return g ? '<a class="btn tgppt" href="' + pptUrl(g[1]) + '" target="_blank" rel="noopener noreferrer">' + ico('file') + '자세한 사용안내 (' + (g[2] || '슬라이드') + ')</a>' : '';
   }
   function toolGuideHtml(m, u) {
-    return '<details class="tguide"><summary>' + ico('info') + '사용법·안내</summary><div class="tgb">' + guideHtml(toolGuideTxt(m, u)) + toolPptHtml(m.name) +
-      (isAdmin() ? '<button type="button" class="link sm tge" data-tge="' + esc(m.name) + '">' + ico('edit') + (m.guide && String(m.guide).trim() ? '안내 고치기' : '안내 고치기 (지금은 기본 안내)') + '</button>' : '') + '</div></details>';
+    return '<div class="tguide"><div class="tgb">' + guideHtml(toolGuideTxt(m, u)) + toolPptHtml(m.name) +
+      (isAdmin() ? '<button type="button" class="link sm tge" data-tge="' + esc(m.name) + '">' + ico('edit') + (m.guide && String(m.guide).trim() ? '안내 고치기' : '안내 고치기 (지금은 기본 안내)') + '</button>' : '') + '</div></div>';
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-tge]'); if (!b) return;
@@ -2739,7 +2645,7 @@
     var name = b.getAttribute('data-tge'), m = (st.home.menus || []).filter(function (x) { return x.name === name; })[0]; if (!m) return;
     var u = m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url);
     openDlg('「' + name + '」 사용법·안내',
-      '<p class="sm mut" style="margin-top:0">매장이 도구 카드 아래 「사용법·안내」를 펼치면 보는 글입니다. 「■」로 시작하는 줄은 굵은 제목, 「1.」로 시작하는 줄은 순서로 보입니다. 허브 시트 「메뉴」 탭 G열에 저장됩니다.</p>' +
+      '<p class="sm mut" style="margin-top:0">매장이 「업무 도구」에서 ⋯를 누르면 보는 글입니다. 「■」로 시작하는 줄은 굵은 제목, 「1.」로 시작하는 줄은 순서로 보입니다. 허브 시트 「메뉴」 탭 G열에 저장됩니다.</p>' +
       '<textarea id="tgTxt" class="kta" rows="12" maxlength="2000">' + esc(m.guide && String(m.guide).trim() ? m.guide : toolGuideTxt(m, u)) + '</textarea><p class="err" id="tgErr"></p>',
       '<button class="btn" id="tgDef">기본 안내로</button><button class="btn" data-close>취소</button><button class="btn pri" id="tgSave">' + ico('check') + '저장하기</button>');
     var save = function (txt, bt) {
@@ -3192,7 +3098,70 @@
   /* 「N월」 표시 (도구 진행 현황) */
   function kpiMon(ym) { return ym ? (+String(ym).slice(5, 7)) + '월' : ''; }
   /* ---------- 도구 진행 현황 (평가표·인테리어 AS·재고요청) ---------- */
-  var TOOL_KEYS = { home: ['as', 'eval', 'rehire', 'stock'], hr: ['eval', 'rehire'], stock: ['stock'], ops: ['as'] };
+  /* ---------- 업무 도구 (2026-12-29): 인사·근태, 재고·상품, 매장 운영을 한 화면에 ----------
+     한 줄에 도구 하나. 누르면 바로 열리고, 진행 중 건수는 이름 아래에. 사용법·QR·즐겨찾기는 ⋯ 창에 모음 */
+  var TPG = [[/인테리어/, ['as']], [/평가/, ['eval', 'rehire']], [/점간\s*이동/, ['stock']]];
+  function tlUrl(m) { return m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url); }
+  function tlRow(m) {
+    var u = tlUrl(m), k = (TPG.filter(function (x) { return x[0].test(m.name); })[0] || [0, []])[1];
+    var inner = '<span class="ki">' + ico(u ? toolIco(m.name, u) : 'file') + '</span><span class="tlt"><b>' + esc(m.name) + '<em data-updt="' + esc(m.name) + '" hidden>새로 바뀜</em>' + (m.admin ? '<em class="g">관리자</em>' : '') + '</b><small>' + (u ? esc(m.desc) : '준비 중') + '</small></span>';
+    return '<li class="tl">' + (u ? '<a class="tla" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<span class="tla off">' + inner + '</span>') +
+      '<button type="button" class="tlm" data-tlm="' + esc(m.name) + '" aria-label="' + esc(m.name) + ' 사용법·QR·즐겨찾기" title="사용법·QR·즐겨찾기">' + ico('more') + '</button>' +
+      (k.length ? '<div class="tlp" data-tpg="' + k.join(',') + '"></div>' : '') + '</li>';
+  }
+  function tlAct(ic, id, t, d) { return '<li class="tl"><button type="button" class="tla" id="' + id + '"><span class="ki">' + ico(ic) + '</span><span class="tlt"><b>' + t + '</b><small>' + d + '</small></span></button></li>'; }
+  function drawTools() {
+    var A = isAdmin(), M = st.home.menus;
+    $('#page').innerHTML = '<div class="ph"><div><h1>업무 도구' + phs('도구를 누르면 바로 열립니다. 사용법·QR·즐겨찾기는 ⋯를 누르세요.') + '</h1></div></div>' +
+      '<div class="tls">' + ['hr', 'stock', 'ops'].map(function (k) {
+        var L = M.filter(function (x) { return x.menu === k; }), m = SUBM[k];
+        return '<section class="card tls-' + k + '" id="tl-' + k + '"><h2>' + ico(m[2]) + m[1] + '</h2><ul class="tll">' + L.map(tlRow).join('') +
+          (k === 'hr' && A ? tlAct('edit', 'tlHd', '인사이동 기안 작성', '지역장님만 · 전자결재에 붙여 넣을 표 만들기') : '') +
+          (k === 'ops' ? tlAct('store', 'tlMs', '매장 기본 정보', '주소·영업시간·경쟁사 등 한 표로') : '') +
+          (L.length || k === 'ops' || (k === 'hr' && A) ? '' : '<li class="empty">아직 연결된 도구가 없습니다.</li>') + '</ul></section>';
+      }).join('') + '</div><div id="tlHdW">' + (A && hdS().open ? hdCardHtml() : '') + '</div><div id="tlMsW">' + (st.msOpen ? masterCardHtml() : '') + '</div>';
+    $$('#page [data-tlm]').forEach(function (b) { b.onclick = function () { tlMore(b.dataset.tlm); }; });
+    var see = function (el) { if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    if ($('#tlHd')) $('#tlHd').onclick = function () { if (!$('#hdCard')) { hdS().open = true; $('#tlHdW').innerHTML = hdCardHtml(); hdBind(); } see($('#hdCard')); };
+    $('#tlMs').onclick = function () { if (!$('#msBox')) { st.msOpen = true; $('#tlMsW').innerHTML = masterCardHtml(); masterLoad(); } see($('#tlMsW')); };
+    if ($('#hdCard')) hdBind(); if (st.msOpen) masterLoad();
+    updPaint(); tlProg(); needQr();
+    var to = st.tlTo; st.tlTo = ''; if (to && window.matchMedia('(max-width:1000px)').matches) setTimeout(function () { see($('#tl-' + to)); }, 60);   // PC는 세 묶음이 한눈에 보임
+  }
+  /* 도구 이름 아래 「진행 중 n건」 (예전 「도구 진행 현황」 카드). 5분 안에 다시 열면 받아 둔 것을 씀 */
+  function tlProg(fresh) {
+    var paint = function (r) {
+      var A = isAdmin();
+      $$('#page [data-tpg]').forEach(function (el) {
+        if (!r.ok) { el.innerHTML = ''; return; }
+        el.innerHTML = el.dataset.tpg.split(',').map(function (k) { return r.tools.filter(function (t) { return t.k === k; })[0]; }).filter(Boolean).map(function (t) {
+          if (t.err) return '<span class="tlg err">' + esc(t.name) + ' · ' + esc(t.err) + '</span>';
+          var a = toolAgg(t, A);
+          return '<button type="button" class="tlg' + (a.total ? '' : ' z') + '" data-tsd="' + t.k + '" title="' + kpiMon(r.ym) + ' 접수 ' + a.mi + '건 · 마무리 ' + a.mf + '건" aria-label="' + esc(t.name) + ' 진행 중 ' + a.total + '건 자세히">' + (el.dataset.tpg.indexOf(',') > 0 ? esc(t.name) + ' ' : '') + '진행 중 <b>' + a.total + '</b>건' + (t.k === 'stock' && !A && a.out ? ' · 보낼 것 <b>' + a.out + '</b>건' : '') + ' ›</button>';
+        }).join('');
+        el.querySelectorAll('[data-tsd]').forEach(function (b) { b.onclick = function () { tlState(r, b.dataset.tsd); }; });
+      });
+    };
+    if (!fresh && st.tools && Date.now() - st.toolsAt < 3e5) return paint(st.tools);
+    api('toolStatus', fresh ? { fresh: 1 } : {}).then(function (r) { if (r.ok) { st.tools = r; st.toolsAt = Date.now(); } if (st.page === 'tools') paint(r); });
+  }
+  function tlState(r, k) {   // 지역장은 매장별 표, 매장은 단계별 건수
+    if (isAdmin()) toolDetail(r, k);
+    else {
+      var t = r.tools.filter(function (x) { return x.k === k; })[0], a = toolAgg(t, false);
+      openDlg(t.name + ' · 우리 매장 진행', (a.keys.length ? '<ul class="tlk">' + a.keys.map(function (x) { return '<li><span>' + esc(x) + '</span><b>' + a.s[x] + '건</b></li>'; }).join('') + '</ul>' : '<p class="empty">진행 중인 건이 없습니다.</p>') +
+        '<p class="sm mut">' + kpiMon(r.ym) + ' 접수 ' + a.mi + '건 · 마무리 ' + a.mf + '건</p>', '<a class="btn pri" href="' + esc(safeUrl(t.url)) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '도구 열기</a><button class="btn" data-close>닫기</button>');
+    }
+    var at = document.createElement('p'); at.className = 'sm mut tlat'; at.innerHTML = (r.at ? r.at.slice(5).replace('-', '/') + ' 기준' : '') + (isAdmin() ? ' · <button type="button" class="link">지금 다시 세기</button>' : ''); $('#dlgB').appendChild(at);
+    var b = at.querySelector('button'); if (b) b.onclick = function () { closeDlg(); toast('다시 세는 중입니다. 잠시 뒤 숫자가 바뀝니다.'); tlProg(true); };
+  }
+  function tlMore(name) {
+    var m = st.home.menus.filter(function (x) { return x.name === name; })[0]; if (!m) return;
+    var u = tlUrl(m), q = u && u !== SALES_URL && QR_ON ? qrUrl(u) : ''; if (q) qrSvg(q);   // 그림을 미리 준비
+    openDlg(m.name, '<div class="tlx">' + (u ? favBtn('m:' + m.name) : '') + (q ? '<button type="button" class="btn sm qrb" data-qr="' + esc(q) + '" data-qn="' + esc(m.name) + '">휴대폰으로 열기 (QR)</button>' : '') + '</div><div class="upl" data-updn="' + esc(m.name) + '" hidden></div>' + toolGuideHtml(m, u),
+      (u ? '<a class="btn pri" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '도구 열기</a>' : '') + '<button class="btn" data-close>닫기</button>');
+    updPaint();
+  }
   /* 점간이동 신청 한 줄 (2026-12-28): 서버가 준 신청 시간('월 09:00 ~ 목 15:00' / '잠금 …')으로 신청 중·마감 임박·마감을 보여 줌. 항상 열림이면 숨김 */
   function tgNext(p, now) {   // 다음에 오는 그 요일·시각 (한국시간)
     var k = new Date(now + 324e5), t = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + (p[0] - k.getUTCDay() + 7) % 7, p[1], p[2]) - 324e5;
@@ -3213,38 +3182,12 @@
     return '<a class="tgate ' + g.c + '" id="tgate" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer"><span class="tgs">' + g.st + '</span><span class="tgt"><b>점간이동 신청</b> <span>' + g.tx + '</span></span><span class="tgo">' + (isAdmin() ? '시간 바꾸기' : g.open ? '신청하기' : '열기') + ' ›</span></a>';
   }
   setInterval(function () { var a = $('#tgate'); if (a && st.home && !document.hidden) { var x = tgateHtml(); if (x) a.outerHTML = x; else a.remove(); } }, 6e4);
-  function toolCardHtml(p) {
-    return '<section class="card c12 tsc" id="toolCard"><h2>' + ico('flow') + '도구 진행 현황 <span class="mut sm" id="tsAt" style="font-weight:600"></span>' +
-      (isAdmin() ? '<button class="link" id="tsFresh">지금 다시 세기</button>' : '') + '</h2><div class="tsg" id="tsG" data-p="' + p + '">' + skel(3) + '</div></section>';
-  }
   function toolAgg(t, tot) {
     var s = {}, mi = 0, mf = 0, out = 0;
     if (tot && t.tot) { s = t.tot.s; mi = t.tot.mi; mf = t.tot.mf; }   // 지역장 합계: 점간이동 한 건을 두 번 세지 않도록 서버 합계 사용
     else Object.keys(t.by || {}).forEach(function (k) { var b = t.by[k]; Object.keys(b.s).forEach(function (x) { s[x] = (s[x] || 0) + b.s[x]; }); mi += b.mi; mf += b.mf; out += b.out || 0; });
     var keys = Object.keys(s).sort(function (a, b) { var x = t.order.indexOf(a), y = t.order.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
     return { s: s, keys: keys, total: keys.reduce(function (a, k) { return a + s[k]; }, 0), mi: mi, mf: mf, out: out };
-  }
-  function loadToolCard(fresh) {
-    var g = $('#tsG'); if (!g) return;
-    var p = g.dataset.p, keys = TOOL_KEYS[p] || TOOL_KEYS.home;
-    var paint = function (r) {
-      g = $('#tsG'); if (!g) return;
-      if (!r.ok) { g.innerHTML = '<p class="sm mut">' + esc(oldServer(r)) + '</p>'; return; }
-      $('#tsAt').textContent = r.at ? r.at.slice(5).replace('-', '/') + ' 기준' : '';
-      var A = isAdmin(), L = r.tools.filter(function (t) { return keys.indexOf(t.k) >= 0; });
-      g.innerHTML = L.map(function (t) {
-        var a = toolAgg(t, A);
-        var chips = a.keys.length ? a.keys.map(function (k) { return '<span class="tsp">' + esc(k) + ' <b>' + a.s[k] + '</b></span>'; }).join('') : '<span class="sm mut">진행 중인 건 없음</span>';
-        return '<div class="tst"><div class="tsh"><b>' + esc(t.name) + '</b></div>' +
-          (t.err ? '<p class="err sm">' + esc(t.err) + '</p>' : '<div class="tsn"><b>' + a.total + '</b><small>건 진행 중' + (t.k === 'stock' && !A && a.out ? ' · 보낼 것 ' + a.out + '건' : '') + '</small></div><div class="tss">' + chips + '</div>' +
-            '<div class="sm mut">' + kpiMon(r.ym) + ' 접수 ' + a.mi + '건 · 마무리 ' + a.mf + '건</div>') +
-            '<div class="tsf"><a class="btn sm" href="' + esc(safeUrl(t.url)) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(t.name) + ' 열기">열기 ›</a>' + (A && !t.err ? '<button class="btn sm" data-tsd="' + t.k + '" aria-label="' + esc(t.name) + ' 매장별 보기">' + ico('list') + '매장별 보기</button>' : '') + '</div></div>';
-      }).join('') || '<p class="empty">보여 줄 도구가 없습니다.</p>';
-      g.querySelectorAll('[data-tsd]').forEach(function (b) { b.onclick = function () { toolDetail(r, b.dataset.tsd); }; });
-    };
-    var f = $('#tsFresh'); if (f) f.onclick = function () { $('#tsG').innerHTML = '<p class="muted">다시 세는 중…</p>'; loadToolCard(true); };
-    if (!fresh && st.tools && Date.now() - st.toolsAt < 3e5) { paint(st.tools); return; }
-    api('toolStatus', fresh ? { fresh: 1 } : {}).then(function (r) { if (r.ok) { st.tools = r; st.toolsAt = Date.now(); } paint(r); });
   }
   function toolDetail(r, k) {
     var t = r.tools.filter(function (x) { return x.k === k; })[0]; if (!t) return;
@@ -3474,7 +3417,7 @@
         b.disabled = false; b.innerHTML = ico('check') + (isNew ? '등록하기' : '저장하기');
         if (!r.ok) { if (!told(r)) err(r.err); return; }
         closeDlg(); chatToast(payload.chat, r, isNew ? '등록했습니다.' : '저장했습니다.');
-        if (isNew) { st.kf = ''; st.tdf = 'all'; st.tdd = ''; st.page = 'sched'; }
+        if (isNew) { st.tdf = 'all'; st.tdd = ''; st.page = 'sched'; }
         var after = !ated.changed() ? Promise.resolve() : api('attSet', { key: 'i:' + r.id, files: ated.files() }).then(function (a) { if (!a.ok) { if (!told(a)) toast('첨부는 저장하지 못했습니다. ' + oldServer(a)); return; } st.att = st.att || {}; st.att['i:' + r.id] = a.files || []; });
         after.then(function () { return reload(); }).then(function () { if (isNew) tdFlash('i:' + r.id); });
       });
@@ -3543,29 +3486,6 @@
     var n = Math.round((dt(it.date) - dt(today)) / 864e5);
     var w = n === 0 ? '오늘' : n === 1 ? '내일' : n === -1 ? '어제' : md(it.date);
     return w + (it.time ? ' ' + it.time : '');
-  }
-  function myGroup(it, today) {
-    if (it.kind === '메모') return 'memo';
-    if (it.done) return 'done';
-    if (!it.date) return 'none';
-    var n = Math.round((dt(it.date) - dt(today)) / 864e5);
-    if (n < 0) return it.kind === '일정' ? 'pastcal' : 'over';
-    if (n === 0) return 'today';
-    if (n === 1) return 'tmr';
-    return n <= 7 ? 'week' : 'later';
-  }
-  function myRow(it, today) {
-    var g = myGroup(it, today), chk = it.kind === '할일';
-    var mn = it.date ? Math.round((dt(it.date) - dt(today)) / 864e5) : null;
-    var mc = it.kind === '메모' || it.done || mn === null || (it.kind === '일정' && mn < 0) ? '' : urgCls(mn);   // 날짜 있는 할 일·일정만 색 (완료·지난 일정·날짜 없음은 색 없음)
-    var mw = myWhen(it, today) + (mn !== null && (mn >= 2 || mn <= -2) && !it.done ? ' · ' + dLabel(mn) : '');
-    return '<li class="myr k-' + it.kind + (it.done ? ' dn' : '') + (g === 'over' ? ' ov' : '') + uc(mc) + '" data-myid="' + esc(it.id) + '">' +
-      (chk ? '<button class="myc' + (it.done ? ' on' : '') + '" data-mydone="' + esc(it.id) + '" aria-label="' + (it.done ? '완료 취소' : '완료') + '">' + ico('check') + '</button>'
-        : '<span class="myi">' + ico(MYK[it.kind][1]) + '</span>') +
-      '<div class="myt" data-myedit="' + esc(it.id) + '"><b>' + esc(it.title) + myClip(it) + '</b>' +
-      '<span class="mym">' + (it.date ? '<em class="' + (mc === 'g' ? '' : mc) + '">' + esc(mw) + '</em>' : '') +
-      (it.kind === '일정' ? '<i>일정</i>' : '') + (it.memo ? '<span class="mmo">' + esc(fxPlain(it.memo).split('\n')[0].slice(0, 60)) + '</span>' : '') + '</span></div>' +
-      '<button class="mys' + (it.star ? ' on' : '') + '" data-mystar="' + esc(it.id) + '" aria-label="중요">★</button></li>';
   }
   function myClip(it) { var k = 'm:' + it.id, n = attCount(k) + ((st.attLink || {})[k] ? 1 : 0); return n ? ' <span class="myclip" title="링크·첨부 ' + n + '개">' + ico('clip') + n + '</span>' : ''; }
   function myAddKind() { return st.myKind === '일정' ? '일정' : '할일'; }   // 왼쪽 추가 칸은 할 일·일정만 (메모는 오른쪽 칸에서)
@@ -3683,25 +3603,7 @@
       });
     };
   }
-  /* 홈 카드: 지난·오늘·내일 할 일과 빠른 추가 */
-  function myCardHtml() { return '<section class="card" id="myCard"><h2>' + ico('check') + '내 할 일 <span class="mut sm" style="font-weight:600">' + (isAdmin() ? '나만 보기' : '우리 매장만 보기') + '</span><span class="mch">' + '<button class="btn pri sm" data-mynew>' + ico('plus') + '추가</button><button class="link" data-goto="sched">전체 ›</button></span></h2>' + skel(4) + '</section>'; }
-  var MY_CARD_N = 5;   // 홈 카드에 먼저 보이는 개수 (나머지는 펼치기)
-  function myCardSort(a, b) {   // 가까운 날짜부터, 날짜 없는 것은 맨 뒤
-    return (a.date || '9999').localeCompare(b.date || '9999') || (a.time || '99').localeCompare(b.time || '99') || (b.star ? 1 : 0) - (a.star ? 1 : 0) || a.created.localeCompare(b.created);
-  }
-  function myCardPaint() {
-    var c = $('#myCard'); if (!c || st.page !== 'home' || !st.my) return;
-    var head = c.querySelector('h2').outerHTML, today = st.home.today;
-    if (st.my.err) { c.innerHTML = head + '<p class="hint">' + esc(st.my.err) + '</p>'; bindPage(); return; }
-    var list = st.my.list.filter(function (it) { var g = myGroup(it, today); return g !== 'memo' && g !== 'done' && g !== 'pastcal'; }).sort(myCardSort);
-    var more = list.length - MY_CARD_N, open = !!st.myCardOpen && more > 0;
-    c.innerHTML = head + (list.length ? '<ul class="myl">' + list.slice(0, open ? list.length : MY_CARD_N).map(function (it) { return myRow(it, today); }).join('') + '</ul>' +
-      (more > 0 ? '<button class="mymore" data-mymore aria-expanded="' + open + '">' + (open ? '접기 ▲' : '나머지 ' + more + '건 펼치기 ▼') + '</button>' : '')
-      : '<p class="hint" style="margin:6px 2px 0">남은 할 일이 없습니다. 「추가」를 눌러 적어 보세요.</p>');
-    var mb = c.querySelector('[data-mymore]'); if (mb) mb.onclick = function () { st.myCardOpen = !open; myCardPaint(); };
-    c.querySelector('[data-mynew]').onclick = function () { myEdit({ kind: '할일' }, myCardPaint); };
-    myBindRows(c, myCardPaint); bindPage();
-  }
+
 
   /* ---------- 매장 기본 정보 (매장정보 MASTER): 화면에서는 보기만, 고칠 내용은 시트에서 ---------- */
   var MS = { d: null, sec: '', q: '' };
@@ -3838,56 +3740,60 @@
     return { view: 'https://drive.google.com/file/d/' + id + '/preview', open: 'https://drive.google.com/file/d/' + id + '/view' };
   }
   function myCh() { var m = /^([A-Z]+)\s/.exec(String(st.home.account || '')); return m ? m[1] : ''; }
-  function vmdHead() { return '<div class="ph"><div><div class="crumb">홈<span>›</span>연출·VMD 가이드</div><h1>연출·VMD 가이드</h1><p>채널별 진열·연출 가이드를 골라 바로 봅니다</p></div></div>'; }
-  function drawVmd() {
-    if (st.vmd) return vmdRender();
-    $('#page').innerHTML = vmdHead() + '<section class="card">' + skel(6) + '</section>';
-    api('vmd', {}).then(function (r) {
-      if (st.page !== 'vmd') return;
-      if (!r.ok) {
-        if (r.code === 'AUTH') return;
-        var msg = /알 수 없는 요청/.test(r.err || '') ? '서버 업데이트가 아직 반영되지 않았습니다. 지역장에게 알려 주세요.' : r.err;
-        $('#page').innerHTML = vmdHead() + '<section class="card"><p class="hb-alert r">' + esc(msg) + '</p></section>'; return;
-      }
-      st.vmd = r;
-      if (!st.vmdCh) { var c = myCh(); st.vmdCh = !isAdmin() && r.channels.indexOf(c) >= 0 ? c : 'all'; }
-      vmdRender();
-    });
+  /* ---------- 자료실 (2026-12-29): 연출·VMD 가이드 + 매장끼리 함께 쓰는 자료 ----------
+     찾기 한 칸으로 둘 다 찾음. 가이드는 오른쪽에서 바로 미리보고(휴대폰은 창), 올린 자료는 창으로 열림 */
+  function libHead() {
+    var f = safeUrl(st.home.folder);
+    return '<div class="ph"><div><h1>자료실' + phs('연출·VMD 가이드와 매장끼리 함께 쓰는 가이드·매뉴얼·연락처·사이트를 한곳에서 찾습니다') + '</h1></div><div class="pha">' +
+      (f ? '<a class="btn" href="' + esc(f) + '" target="_blank" rel="noopener noreferrer">' + ico('folder') + '업무 메인 폴더</a>' : '') + '<button class="btn pri" data-vtnew' + (st.vault && !st.vault.err ? '' : ' disabled') + '>' + ico('plus') + '자료 올리기</button></div></div>';
   }
-  function vmdRender() {
-    var V = st.vmd, ch = st.vmdCh || 'all', q = String(st.vmdQ || '').trim().toLowerCase();
-    var has = function (g, c) { return g.ch.indexOf(c) >= 0; };
-    var match = function (g) { return !q || (g.title + ' ' + g.cat).toLowerCase().indexOf(q) >= 0; };
-    var cnt = function (c) { return V.list.filter(function (g) { return c === 'all' || has(g, c); }).length; };
-    var chips = [['all', '전체']].concat(V.channels.map(function (c) { return [c, c]; })).filter(function (c) { return cnt(c[0]); }).map(function (c) {
-      return '<button data-vch="' + esc(c[0]) + '" class="' + (c[0] === ch ? 'on' : '') + '">' + esc(c[1]) + ' <i>' + cnt(c[0]) + '</i></button>';
+  function drawLib() {
+    var err = function (r) { return /알 수 없는 요청/.test(r.err || '') ? '서버 업데이트가 아직 반영되지 않았습니다. 지역장에게 알려 주세요.' : r.err; };
+    var again = function () { if (st.page === 'lib') libRender(); };
+    if (!st.vmd || st.vmd.err) api('vmd', {}).then(function (r) {
+      if (!r.ok) { if (r.code !== 'AUTH') { st.vmd = { err: err(r), list: [], channels: [] }; again(); } return; }
+      st.vmd = r; if (!st.vmdCh) { var c = myCh(); st.vmdCh = !isAdmin() && r.channels.indexOf(c) >= 0 ? c : 'all'; } again();
+    });
+    if (!st.vault || st.vault.err) api('vaultList').then(function (r) { if (!r.ok) { if (r.code !== 'AUTH') { st.vault = { err: err(r), list: [] }; again(); } return; } st.vault = r; again(); });
+    libRender();
+  }
+  function libRender() {
+    var V = st.vmd || { list: [], channels: [] }, W = st.vault || { list: [] }, cat = st.libC || 'all', ch = st.vmdCh || 'all', q = String(st.libQ || '').trim().toLowerCase();
+    var hit = function (s) { return !q || s.toLowerCase().indexOf(q) >= 0; };
+    var g = V.list.filter(function (x) { return (ch === 'all' || x.ch.indexOf(ch) >= 0 || x.ch.indexOf('공통') >= 0) && hit(x.title + ' ' + x.cat); });
+    var v = W.list.filter(function (x) { return hit(x.title + ' ' + x.body + ' ' + vaultWho(x.by)); });
+    var cnt = function (c) { return c === 'all' ? g.length + v.length : c === 'vmd' ? g.length : v.filter(function (x) { return x.cat === c; }).length; };
+    var chips = [['all', '전체'], ['vmd', '연출·VMD']].concat(VAULT_CATS.map(function (c) { return [c[0], c[0]]; })).map(function (c) {
+      return '<button type="button" data-lc="' + esc(c[0]) + '" class="' + (c[0] === cat ? 'on' : '') + '" aria-pressed="' + (c[0] === cat) + '">' + esc(c[1]) + ' <i>' + cnt(c[0]) + '</i></button>';
     }).join('');
-    var row = function (g) {
-      var k = VMD_KIND[g.kind] || VMD_KIND.p;
-      var tags = ch === 'all' ? g.ch.map(function (c) { return '<span class="vch' + (c === '공통' ? ' c' : '') + '">' + esc(c) + '</span>'; }).join('') : '';
-      return '<button class="vrow' + (st.vmdSel === g.key ? ' on' : '') + '" data-vk="' + g.key + '"><span class="vki k' + g.kind + '">' + ico(k[1]) + '</span>' +
-        '<span class="vtt"><b>' + esc(g.title) + '</b><small>' + k[0] + (g.parts.length > 1 ? ' ' + g.parts.length + '개' : '') + (g.date ? ' · ' + esc(g.date) : '') + '</small></span>' + tags + '</button>';
+    var gRow = function (x) {
+      var k = VMD_KIND[x.kind] || VMD_KIND.p;
+      return '<button type="button" class="vrow' + (st.vmdSel === x.key ? ' on' : '') + '" data-vk="' + x.key + '"><span class="vki k' + x.kind + '">' + ico(k[1]) + '</span><span class="vtt"><b>' + esc(x.title) + '</b><small>' + esc(x.ch.join('·')) + ' · ' + k[0] + (x.parts.length > 1 ? ' ' + x.parts.length + '개' : '') + (x.date ? ' · ' + esc(x.date) : '') + '</small></span></button>';
     };
-    var block = function (list, title) {
-      var by = VMD_CATS.map(function (c) { return [c, list.filter(function (g) { return g.cat === c; })]; }).filter(function (x) { return x[1].length; });
-      if (!by.length) return '';
-      return (title ? '<h2 class="vsec">' + esc(title) + '</h2>' : '') + by.map(function (x) {
-        return '<div class="vgrp"><div class="vcat">' + esc(x[0]) + ' <i>' + x[1].length + '</i></div>' + x[1].map(row).join('') + '</div>';
-      }).join('');
+    var vRow = function (x) {
+      var k = vaultCat(x.cat), n = (x.files || []).length;
+      return '<button type="button" class="vrow" data-vtv="' + esc(x.id) + '"><span class="vti ' + k[2] + '">' + ico(k[1]) + '</span><span class="vtt"><b>' + esc(x.title) + '</b><small>' + esc(vaultWho(x.by)) + ' · ' + esc(String(x.at || '').slice(5, 10).replace('-', '/')) + '</small></span>' +
+        (x.only ? '<span class="vtb vtonly">' + ico('lock') + '나만 보기</span>' : '') + (safeUrl(x.link) ? '<span class="vtb">링크</span>' : '') + (n ? '<span class="vtb">첨부 ' + n + '</span>' : '') + '</button>';
     };
-    var body;
-    if (ch === 'all') body = block(V.list.filter(match));
-    else if (ch === '공통') body = block(V.list.filter(function (g) { return has(g, '공통') && match(g); }));
-    else body = block(V.list.filter(function (g) { return has(g, ch) && match(g); }), ch + ' 채널') + block(V.list.filter(function (g) { return has(g, '공통') && match(g); }), '모든 채널 공통');
-    $('#page').innerHTML = vmdHead() + '<div class="vwrap"><section class="card vlist">' +
-      '<div class="vtop"><div class="seg2 vseg vchips">' + chips + '</div><input class="vq" id="vq" type="search" placeholder="가이드 이름으로 찾기" value="' + esc(st.vmdQ || '') + '"></div>' +
-      (body || '<p class="empty">찾는 가이드가 없습니다.</p>') +
-      '<p class="hint vnote">' + (isAdmin() ? '새 가이드를 넣거나 빼려면 알려 주세요. 목록을 고쳐 드립니다.' : '미리보기가 안 보이면 「새 창으로 열기」를 눌러 주세요.') + '</p></section>' +
-      '<section class="card vview" id="vview"></section></div>';
-    $$('[data-vch]').forEach(function (b) { b.onclick = function () { st.vmdCh = b.dataset.vch; vmdRender(); }; });
-    $$('[data-vk]').forEach(function (b) { b.onclick = function () { $$('[data-vk]').forEach(function (x) { x.classList.toggle('on', x === b); }); vmdOpen(b.dataset.vk, 0); }; });
-    var qi = $('#vq');
-    qi.oninput = function () { st.vmdQ = qi.value; var pos = qi.selectionStart; vmdRender(); var n = $('#vq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+    var grp = function (t, L, row) { return L.length ? '<div class="vgrp"><div class="vcat">' + esc(t) + ' <i>' + L.length + '</i></div>' + L.map(row).join('') + '</div>' : ''; };
+    var shV = cat === 'all' || cat === 'vmd', body = '';
+    if (cat !== 'vmd') body += (st.vault ? '' : skel(3)) + VAULT_CATS.map(function (c) { return cat === 'all' || cat === c[0] ? grp(c[0], v.filter(function (x) { return x.cat === c[0]; }), vRow) : ''; }).join('');
+    if (shV) body += (st.vmd ? '' : skel(4)) + VMD_CATS.map(function (c) { return grp('연출·VMD · ' + c, g.filter(function (x) { return x.cat === c; }), gRow); }).join('');
+    if (!body) body = '<p class="empty">' + (q ? '찾는 자료가 없습니다.' : '아직 자료가 없습니다. 위 「자료 올리기」로 올려 보세요.') + '</p>';
+    [cat !== 'vmd' && W.err, shV && V.err].filter(Boolean).forEach(function (e) { body = '<p class="hb-alert r">' + esc(e) + '</p>' + body; });
+    var old = $('#libQ'), foc = old && document.activeElement === old, pos = foc ? old.selectionStart : 0, y = foc ? window.scrollY : null;
+    $('#page').innerHTML = libHead() + '<div class="libt"><label class="libq">' + ico('search') + '<input id="libQ" type="search" placeholder="자료 이름·내용으로 찾기" aria-label="자료 찾기" autocomplete="off" value="' + esc(st.libQ || '') + '"></label>' +
+      (shV && V.channels.length ? '<label class="libch">연출·VMD 채널 <select id="libCh">' + [['all', '전체']].concat(V.channels.filter(function (c) { return c !== '공통'; }).map(function (c) { return [c, c + ' (공통 포함)']; })).map(function (c) { return '<option value="' + esc(c[0]) + '"' + (c[0] === ch ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; }).join('') + '</select></label>' : '') + '</div>' +
+      '<div class="tdfl libc" role="group" aria-label="종류 골라 보기">' + chips + '</div>' +
+      '<div class="vwrap' + (shV && g.length ? '' : ' one') + '"><section class="card vlist">' + body + '</section>' + (shV && g.length ? '<section class="card vview" id="vview"></section>' : '') + '</div>';
+    $$('#page [data-vtnew]').forEach(function (b) { b.onclick = function () { vaultEdit(null); }; });
+    $$('#page [data-lc]').forEach(function (b) { b.onclick = function () { st.libC = b.dataset.lc; libRender(); }; });
+    $$('#page [data-vtv]').forEach(function (b) { b.onclick = function () { vaultView(b.dataset.vtv); }; });
+    $$('#page [data-vk]').forEach(function (b) { b.onclick = function () { $$('#page [data-vk]').forEach(function (x) { x.classList.toggle('on', x === b); }); vmdOpen(b.dataset.vk, 0); }; });
+    if ($('#libCh')) $('#libCh').onchange = function () { st.vmdCh = this.value; libRender(); };
+    var qi = $('#libQ'); qi.oninput = function (e) { if (e.isComposing) { st.libQ = qi.value; return; } st.libQ = qi.value; libRender(); };
+    qi.addEventListener('compositionend', function () { st.libQ = qi.value; setTimeout(libRender, 0); });
+    if (foc) { qi.focus(); try { qi.setSelectionRange(pos, pos); } catch (e) { /* 무시 */ } window.scrollTo(0, y); }
     vmdView();
   }
   function vmdFind(k) { return (st.vmd && st.vmd.list || []).filter(function (g) { return g.key === k; })[0]; }
@@ -3927,59 +3833,6 @@
   function vaultCat(c) { return VAULT_CATS.filter(function (x) { return x[0] === c; })[0] || VAULT_CATS[4]; }
   function vaultFind(id) { return ((st.vault && st.vault.list) || []).filter(function (x) { return x.id === id; })[0]; }
   function vaultWho(acc) { return acc === '지역장' ? '지역장' : acc || ''; }
-  function vaultHead() {
-    return '<div class="ph"><div><div class="crumb">홈<span>›</span>공용 보관함</div><h1>공용 보관함' + phs('매장끼리 자주 쓰는 가이드·매뉴얼·연락처·사이트를 올리고 함께 봐요') + '</h1></div>' +
-      '<button class="btn pri vtup" data-vtnew>' + ico('plus') + '자료 올리기</button></div>';
-  }
-  function drawVault() {
-    if (st.vault) return vaultRender();
-    $('#page').innerHTML = vaultHead() + '<section class="card">' + skel(6) + '</section>';
-    $$('[data-vtnew]').forEach(function (b) { b.disabled = true; });   // 목록을 받은 뒤에 켜짐
-    api('vaultList').then(function (r) {
-      if (st.page !== 'vault') return;
-      if (!r.ok) {
-        if (r.code === 'AUTH') return;
-        var msg = /알 수 없는 요청/.test(r.err || '') ? '서버 업데이트가 아직 반영되지 않았습니다. 지역장에게 알려 주세요.' : r.err;
-        $('#page').innerHTML = vaultHead() + '<section class="card"><p class="hb-alert r">' + esc(msg) + '</p></section>';
-        $$('[data-vtnew]').forEach(function (b) { b.disabled = true; }); return;
-      }
-      st.vault = r; vaultRender();
-    });
-  }
-  function vaultRender() {
-    var L = st.vault.list || [], cat = st.vtCat || 'all', q = String(st.vtQ || '').trim().toLowerCase();
-    var match = function (x) { return !q || (x.title + ' ' + x.body + ' ' + vaultWho(x.by)).toLowerCase().indexOf(q) >= 0; };
-    var cnt = function (c) { return L.filter(function (x) { return c === 'all' || x.cat === c; }).length; };
-    var chips = [['all', '전체']].concat(VAULT_CATS.map(function (c) { return [c[0], c[0]]; })).map(function (c) {
-      return '<button type="button" data-vtc="' + esc(c[0]) + '" class="' + (c[0] === cat ? 'on' : '') + '" aria-pressed="' + (c[0] === cat) + '">' + esc(c[1]) + ' <i>' + cnt(c[0]) + '</i></button>';
-    }).join('');
-    var row = function (x) {
-      var k = vaultCat(x.cat), n = (x.files || []).length, tags = '';
-      if (x.only) tags += '<span class="vtb vtonly">' + ico('lock') + '나만 보기</span>';
-      if (safeUrl(x.link)) tags += '<span class="vtb">링크</span>';
-      if (n) tags += '<span class="vtb">첨부 ' + n + '</span>';
-      return '<button type="button" class="vtr" data-vtv="' + esc(x.id) + '"><span class="vti ' + k[2] + '">' + ico(k[1]) + '</span>' +
-        '<span class="vtt"><b>' + esc(x.title) + '</b><small>' + (cat === 'all' ? '' : esc(x.cat) + ' · ') + esc(vaultWho(x.by)) + ' · ' + esc(String(x.at || '').slice(5, 10).replace('-', '/')) + '</small></span>' + tags + '<span class="vtg" aria-hidden="true">›</span></button>';
-    };
-    var body;
-    var shown = L.filter(function (x) { return (cat === 'all' || x.cat === cat) && match(x); });
-    if (!L.length) body = '<div class="vtempty">' + ico('folder') + '<b>아직 올린 자료가 없어요</b><span>위 「자료 올리기」로 첫 자료를 올려 보세요.</span></div>';
-    else if (!shown.length) body = '<p class="empty">' + '찾는 자료가 없습니다.' + '</p>';
-    else if (cat !== 'all') body = '<div class="vtlist">' + shown.map(row).join('') + '</div>';
-    else body = '<div class="vtcols">' + VAULT_CATS.map(function (c) {
-      var g = shown.filter(function (x) { return x.cat === c[0]; });
-      return g.length ? '<div class="vtgrp"><div class="vtcat ' + c[2] + '">' + esc(c[0]) + ' <i>' + g.length + '</i></div>' + g.map(row).join('') + '</div>' : '';
-    }).join('') + '</div>';
-    $('#page').innerHTML = vaultHead() + '<section class="card vtcard">' +
-      '<div class="vtop"><div class="seg2 vtchips">' + chips + '</div>' +
-      '<input class="vq" id="vtq" type="search" placeholder="제목·내용으로 찾기" aria-label="자료 찾기" value="' + esc(st.vtQ || '') + '"></div>' +
-      body + '<p class="hint">' + (st.vault.priv ? '올릴 때 「누가 보나요」를 고르고, 줄을 누르면 열려요.' : '줄을 누르면 열려요.') + '</p></section>';
-    $$('[data-vtnew]').forEach(function (b) { b.onclick = function () { vaultEdit(null); }; });
-    $$('[data-vtc]').forEach(function (b) { b.onclick = function () { st.vtCat = b.dataset.vtc; vaultRender(); }; });
-    $$('[data-vtv]').forEach(function (b) { b.onclick = function () { vaultView(b.dataset.vtv); }; });
-    var qi = $('#vtq');
-    qi.oninput = function () { st.vtQ = qi.value; var pos = qi.selectionStart; vaultRender(); var n = $('#vtq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
-  }
   function vaultView(id) {
     var x = vaultFind(id); if (!x) return;
     var k = vaultCat(x.cat), link = safeUrl(x.link), key = 'v:' + x.id;
@@ -3997,12 +3850,12 @@
       $('#vtDel').disabled = true;
       api('vaultDel', { id: x.id }).then(function (r) {
         if (!r.ok) { $('#vtDel').disabled = false; if (!told(r)) toast(r.err); return; }
-        st.vault = r; closeDlg(); toast('지웠습니다.'); if (st.page === 'vault') vaultRender();
+        st.vault = r; closeDlg(); toast('지웠습니다.'); if (st.page === 'lib') libRender();
       });
     };
   }
   function vaultEdit(x) {
-    var isNew = !x, cat = x ? x.cat : (st.vtCat && st.vtCat !== 'all' ? st.vtCat : ''), key = 'v:' + (x ? x.id : '');
+    var isNew = !x, cat = x ? x.cat : (vaultCat(st.libC)[0] === st.libC ? st.libC : ''), key = 'v:' + (x ? x.id : '');
     var only = !!(x && x.only), canOnly = !!(st.vault && st.vault.priv) && (isNew || x.own);   // 서버가 나만 보기를 알 때만, 올린 계정만 고름
     var tail = function () { return only ? '나만 보고, 나만 고치고 지울 수 있어요.' : (isNew ? '올리면 모든 매장과 지역장이 바로 봐요. ' : '') + (st.vault && st.vault.editAll ? '어느 매장이든 고치고 지울 수 있어요.' : '고치기·지우기는 올린 매장과 지역장만 할 수 있어요.'); };
     var body = (canOnly ? '<div class="fld">누가 보나요 <span class="req">*</span><div class="vtpick vtwho">' + [['0', 'store', '모든 매장'], ['1', 'lock', '나만 보기']].map(function (c) {
@@ -4032,7 +3885,7 @@
       api('vaultSave', o).then(function (r) {
         if (!r.ok) { $('#vtSave').disabled = false; if (!told(r)) toast(r.err); return; }
         st.vault = r; closeDlg(); toast(isNew ? '「' + o.title + '」 올렸습니다.' + (o.only ? ' (나만 보기)' : '') : '저장했습니다.');
-        if (st.page === 'vault') vaultRender();
+        if (st.page === 'lib') libRender();
       });
     };
     if (isNew) setTimeout(function () { var t = $('#vtT'); if (t) t.focus(); }, 30);
@@ -4224,7 +4077,7 @@
     card.addEventListener('change', function (e) { if (e.target.type === 'checkbox' && e.target.dataset.hd) { hdS()[e.target.dataset.hd] = e.target.checked; hdPaint(); } });
     card.addEventListener('click', function (e) {
       var s = hdS(), b = e.target.closest('button'); if (!b || !card.contains(b)) return;
-      if (b.id === 'hdTog') { s.open = !s.open; card.dataset.b = ''; hdRedraw(); hdBind(); return; }
+      if (b.id === 'hdTog') { s.open = false; card.remove(); return; }
       if (b.dataset.hddel) {
         var f = b.dataset.hddel, i = +b.dataset.i, r = s[f][i];
         if (!(f === 'mv' ? hdBlankMv(r) : hdBlankHc(r)) && !confirm((i + 1) + '번 줄을 지울까요?')) return;
@@ -4254,16 +4107,6 @@
       }
     });
     hdPaint();
-  }
-  function drawMenu(p) {
-    var m = menuOf(p), items = st.home.menus.filter(function (x) { return x.menu === p; });
-    $('#page').innerHTML = '<div class="ph"><div><div class="crumb">홈<span>›</span>' + m[1] + '</div><h1>' + m[1] + phs(m[5] || '') + '</h1></div></div>' +
-      '<section class="card"><h2>' + ico(m[2]) + '도구와 바로가기</h2>' + (items.length ? '<div class="tools">' + items.map(function (x) { return toolCard(x, false); }).join('') + '</div>' : '<p class="empty">아직 연결된 도구가 없습니다.</p>') + '</section>' +
-      (p === 'hr' && isAdmin() ? hdCardHtml() : '') + (TOOL_KEYS[p] ? toolCardHtml(p) : '') + (p === 'ops' ? masterCardHtml() : '');
-    updPaint();
-    if (p === 'hr' && isAdmin()) hdBind();
-    if (p === 'ops') masterLoad();
-    if (TOOL_KEYS[p]) loadToolCard();
   }
 
   /* ---------- 매출 경신 (2026-12-29) ----------
@@ -4387,7 +4230,7 @@
     api('fixGet', {}).then(function (r) { if (!r.ok || !st.home) return; fixIn(r); if (st.page === 'home' && fixAsk() !== was) { var y = window.scrollY; drawHome(); window.scrollTo(0, y); } });
   }
   function drawFix() {
-    $$('#sbnav [data-p="ops"], #mbar [data-p="ops"]').forEach(function (b) { b.classList.add('on'); });
+    $$('#sbnav [data-p="tools"], #mbar [data-p="tools"]').forEach(function (b) { b.classList.add('on'); });
     var A = isAdmin(), n = A ? '매장 수선 현황' : '우리 매장 수선 현황';
     $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#ops">매장 운영</a><span>›</span>' + n + '</div><h1>' + n + phs('수선처(리더스코리아) 시트를 읽어서 보여 줍니다. 접수는 지금처럼 구글 폼으로 합니다') + '</h1></div><div class="pha"><button class="btn" id="fxRe">' + ico('swap') + '새로 읽기</button></div></div><div id="fB"><section class="card">' + skel(5) + '</section></div>';
     $('#fxRe').onclick = function () { fixGo(true); }; fixGo(false);
@@ -4537,7 +4380,7 @@
   function cdYm(ym) { return +String(ym).slice(5) + '월'; }
   function cdDue(r) { if (!r.due) return ''; var n = dDiff(st.home.today, r.due); return dchip(n, r.due); }
   function drawCard() {
-    $$('#sbnav [data-p="hr"], #mbar [data-p="hr"]').forEach(function (b) { b.classList.add('on'); });
+    $$('#sbnav [data-p="tools"], #mbar [data-p="tools"]').forEach(function (b) { b.classList.add('on'); });
     if (isAdmin()) return cdAdmin();
     if (CD && Date.now() - CD.t0 > 18e5) { CD = null; cdPass = ''; }   // 30분 지나면 다시 비밀번호
     if (CD) return cdDraw();
@@ -5317,7 +5160,7 @@
       if (!d.ok) { if (!told(d)) $('#shBody').innerHTML = '<div class="hb-alert r">' + ico('alert') + '<span>' + esc(oldServer(d)) + '</span></div>'; return; }
       S.data = d; d.days = weekDays(from, R.n);
       if (A) { $('#shBody').innerHTML = shiftAdminHtml(d); bindShiftBody(d); }
-      else { $('#shBody').innerHTML = shiftStoreHtml(d); bindShiftBody(d); }
+      else { $('#shBody').innerHTML = shiftStoreHtml(d); bindShiftBody(d); var sf = $('.shf'); if (sf) sf.ontoggle = function () { st.shfOpen = sf.open; }; }
     });
   }
   function bindShiftHead() {
@@ -5440,7 +5283,8 @@
     var rows = d.share.rows, self = d.share.self;   // 지역장 줄: 도장만 (비고는 서버가 보내지 않음)
     if (self) { rows = Object.assign({}, rows); Object.keys(self).forEach(function (dd) { rows['지역장|' + dd] = { store: '지역장', date: dd, status: self[dd], staff: null, send: [], etc: 0 }; }); }
     var v = { days: d.days, hol: d.hol, rows: rows, recv: d.share.recv, pend: {}, pendList: [], imported: true, allStores: d.allStores, stores: self ? ['지역장'].concat(d.allStores) : d.allStores, me: d.stores[0] };
-    return shiftAdminHtml(v, true);
+    var H = shiftAdminHtml(v, true);
+    return window.matchMedia('(max-width:700px)').matches ? '<details class="shf"' + (st.shfOpen ? ' open' : '') + '><summary>' + ico('people') + '지역 전체 근무 보기</summary>' + H + '</details>' : H;   // 휴대폰은 접어 둠 (2026-12-29)
   }
 
   /* ---------- 지역장 일정 시트에 넣을 글자 (2026-12-25) ----------
@@ -5568,7 +5412,7 @@
         '<div class="ec e-h" data-r="h" data-d="' + dd + '">' + edDateHtml(ed, dd, hm) + '</div>' + cell('st', dd, ' title="도장 찍기"') +
         (ed.self ? '' : cell('n', dd) + cell('mv', dd, ' title="지원 보냄·받음 적기"') + cell('rn', dd)) + cell('nt', dd) + '</div>';
     }).join('');
-    return pal + '<div class="etb' + (P.length && !ed.pastOn ? ' pshut' : '') + '">' + pb + head + rows + '</div><div class="edet" id="edDet">' + edDetHtml(ed) + '</div>' +
+    return pal + '<div class="etb' + (P.length && !ed.pastOn ? ' pshut' : '') + '">' + pb + head + rows + '</div>' + (ed.self || !window.matchMedia('(max-width:700px)').matches ? '<div class="edet" id="edDet">' + edDetHtml(ed) + '</div>' : '<details class="edf"><summary>' + ico('people') + '지원 인원 보냄·받음</summary><div class="edet" id="edDet">' + edDetHtml(ed) + '</div></details>') +
       '<div class="etools">' + (ed.self ? '' : '<button class="btn sm" data-fill>' + ico('copy') + '빈 날 인원을 앞 날과 같게</button>') +
       '<span class="mut sm">① 도장을 고르고 ② 날짜의 점장 근무 칸을 누르세요' + (window.matchMedia && matchMedia('(hover:hover)').matches ? ' · 아래로 끌면 여러 날 · 숫자키로 도장 바꾸기' : '') + ' · 같은 도장을 다시 누르면 지워집니다</span></div>';
   }
@@ -5665,7 +5509,7 @@
       inp.onfocus = function () { setCur(dd); };
     });
     q('.ec[data-r="mv"], .ec[data-r="rn"], .ec[data-r="h"]').forEach(function (c) {
-      c.onclick = function () { setCur(c.dataset.d); if (c.dataset.r === 'mv') { var f = root.querySelector('[data-sto="0"]'); if (f && f.focus) f.focus(); } };
+      c.onclick = function () { setCur(c.dataset.d); if (c.dataset.r === 'mv') { var w = root.querySelector('.edf'); if (w && !w.open) { w.open = true; w.scrollIntoView({ block: 'nearest' }); } var f = root.querySelector('[data-sto="0"]'); if (f && f.focus) f.focus(); } };
     });
     q('[data-fill]').forEach(function (b) {
       b.onclick = function () {
