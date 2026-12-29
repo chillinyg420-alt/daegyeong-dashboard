@@ -1922,28 +1922,37 @@
     { t: '단체판매 발생', ch: ['msg', 'tel'], f: ['일자', '구매자 정보', '구매 희망 상품', '수량', '추가 할인 희망'] },
     { t: '공실 보고', ch: ['msg'], f: ['주소', '층', '예상 면적', '권리금', '보증금', '이전 업종·매장', '임대 문의 연락처·대상'], op: ['공실 상태', ['공실 유지', '입점 협의·공사 중', '입점 완료', '확인 필요']], ph: '현장 사진 · 지도 위치' },
     { t: '상권 이슈', ch: ['msg'], f: ['일자', '동향·특이사항', '이벤트', '대응 전략'], ph: '사진 첨부' },
-    { t: '동업계 오픈·폐점', ch: ['msg'], f: ['브랜드 정보', '일자', '위치 정보'], add: '오픈이면 행사 정보, 폐점이면 들어올 매장 정보도 함께', ph: '현장 사진' },
+    { t: '동업계 오픈·폐점', ch: ['msg'], f: ['브랜드 정보', '일자', '위치 정보'], add: '오픈이면 행사 정보, 폐점이면 들어올 매장 정보도 함께', fx: ['행사 정보(오픈)', '들어올 매장(폐점)'], ph: '현장 사진' },
     { t: '근무 특이사항', sub: '지각 · 일정 변경 · 조퇴 등', ch: ['note', 'tel'], how: [['note', '「근무현황」 그날 칸 <b>비고</b>에 적어요'], ['tel', '급한 내용은 <b>전화</b>로 바로 알려요']] }
   ];
   var EZCH = { msg: ['chat', '문자·카톡', 'm'], tel: ['phone', '전화', 't'], note: ['edit', '비고', 'n'] };
   function ezChip(k) { var c = EZCH[k]; return '<span class="ezc ' + c[2] + '">' + ico(c[0]) + c[1] + '</span>'; }
+  /* 붙여넣고 내용만 적는 양식 (2026-12-29): 항목은 EZ에서 그대로 만듦 — 화면의 순서와 늘 같음. 매장 이름은 저절로 들어감 */
+  function ezText(e, pick) {
+    var L = ['[' + e.t + ']', '매장: ' + (isAdmin() ? '' : st.home.account)].concat(e.f.concat(e.fx || []).map(function (x) { return x + ': '; }));
+    if (e.op) L.push(e.op[0] + ': ' + (pick || e.op[1].join(' / ')));
+    return L.join('\n');
+  }
   function ezCard(e, i) {
     return '<article class="ezk">' +
       '<div class="ezh"><span class="ezn">' + (i + 1) + '</span><div class="ezt"><h2>' + esc(e.t) + '</h2>' + (e.sub ? '<small>' + esc(e.sub) + '</small>' : '') + '</div><div class="ezch">' + e.ch.map(ezChip).join('') + '</div></div>' +
       (e.f ? '<div class="ezl">이 순서로 적어요</div><ol class="ezf">' + e.f.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '') +
-      (e.op ? '<div class="ezo"><b>' + esc(e.op[0]) + '</b>' + e.op[1].map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+      (e.op ? '<div class="ezo"><b>' + esc(e.op[0]) + '</b>' + e.op[1].map(function (x) { return '<button type="button" data-ezo="' + esc(x) + '" aria-pressed="false">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
       (e.add ? '<p class="eza">' + ico('plus') + esc(e.add) + '</p>' : '') +
       (e.how ? '<ul class="ezw">' + e.how.map(function (x) { return '<li>' + ico(EZCH[x[0]][0]) + '<span>' + x[1] + '</span></li>'; }).join('') + '</ul>' : '') +
       (e.ph ? '<p class="ezp">' + ico('img') + '<b>사진</b>' + esc(e.ph) + '</p>' : '') +
+      (e.f ? '<button type="button" class="btn ezcp" data-ezcp="' + i + '">' + ico('copy') + '양식 복사</button>' : '') +
       '</article>';
   }
   function drawEasy() {
     var A = isAdmin();
     $('#page').innerHTML =
       '<div class="ph"><div><div class="crumb">홈<span>›</span>일정·취합<span>›</span>간편보고</div><h1>일정·취합' + phs('보고서 대신 문자·카톡이나 전화로 바로 알리는 보고예요.') + '</h1></div><div class="pha"></div></div>' + sxHtml() +
-      '<div class="ezb"><p>' + ico('info') + '<span>따로 양식 없이 <b>아래 순서대로 적어서</b> 보내면 돼요.</span></p><div class="ezlg">' + ezChip('msg') + ezChip('tel') + ezChip('note') + '</div></div>' +
+      '<div class="ezb"><p>' + ico('info') + '<span><b>「양식 복사」</b>를 누르고 문자·카톡에 붙여넣어 내용만 적으면 돼요.</span></p><div class="ezlg">' + ezChip('msg') + ezChip('tel') + ezChip('note') + '</div></div>' +
       '<div class="ezg">' + EZ.map(ezCard).join('') + '</div>' +
       (A ? '<p class="ezsrc">' + ico('lock') + '지역장님만 보여요 · 내용은 드라이브 「링크 내비게이션」 시트 기준이에요. 바뀌면 말씀해 주세요.</p>' : '');
+    $$('#page [data-ezo]').forEach(function (b) { b.onclick = function () { var on = b.getAttribute('aria-pressed') !== 'true'; [].forEach.call(b.parentNode.querySelectorAll('button'), function (y) { y.setAttribute('aria-pressed', y === b && on); }); }; });
+    $$('#page [data-ezcp]').forEach(function (b) { b.onclick = function () { var e = EZ[+b.dataset.ezcp], o = b.closest('.ezk').querySelector('[data-ezo][aria-pressed="true"]'); copyText(ezText(e, o && o.dataset.ezo), '「' + e.t + '」 양식을 복사했습니다. 붙여넣고 내용만 적으세요.' + (e.ph ? ' 사진도 함께 보내 주세요.' : '')); }; });
     sxBind();
     bindPage();
   }
