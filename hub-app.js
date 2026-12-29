@@ -595,7 +595,7 @@
    * 뒤에서 최신 자료를 받아 바꿈. 날짜가 바뀌면 D-day가 틀어지므로 쓰지 않음. 보관 방식은 로그인 정보와 같음(로그인 유지 안 하면 그 창에서만). */
   function kstToday() { return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
   function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); h.sites = h.menus.filter(function (m) { return m.menu === 'site' && safeUrl(m.url); }); h.menus = h.menus.filter(function (m) { return m.menu !== 'site'; }); h.menus.forEach(function (m) { if (m.card) m.url = '#card'; });
-    var wr = (Array.isArray(h.reg) ? h.reg : []).filter(isWear); if (h.wear) { wr.forEach(function (r) { r.wear = h.wear; r.link = '#wear'; }); h.menus = h.menus.filter(function (m) { return !WEAR_RE.test(m.name); }); h.menus.push({ menu: 'hr', name: '의류 구매 대장', desc: h.role === 'admin' ? '매장이 적은 구매를 확인해 본사 시트에 넣기' : '직원 의류 구매를 적기', url: '#wear', order: 500, guide: '' }); }
+    var wr = (Array.isArray(h.reg) ? h.reg : []).filter(isWear); if (h.wear) { wr.forEach(function (r) { r.wear = h.wear; r.link = '#wear'; }); h.menus = h.menus.filter(function (m) { return !WEAR_RE.test(m.name); }); }
     if (h.rec && h.rec.list) {   // 매출 경신: 예전 시트 바로가기 자리를 허브 화면으로 바꾸고, 시트 주소는 화면 안에서 씀
       h.recUrl = (h.menus.filter(function (m) { return REC_RE.test(m.name); })[0] || {}).url || ''; h.menus = h.menus.filter(function (m) { return !REC_RE.test(m.name); });
       (Array.isArray(h.reg) ? h.reg : []).forEach(function (r) { if (r.when !== REG_HQ && REC_RE.test(r.title)) r.link = '#rec'; });
@@ -4572,8 +4572,8 @@
      매장: 구매를 적음 → 지역장: 확인하고 「본사 시트에 넣기」 → 본사 시트 다음 빈 줄에 들어감. 규정 안내는 표시만 하고 막지 않음 */
   var WD = null, wEd = null;   // WD: 서버 자료, wEd: 고치는 건 ID
   function drawWear() {
-    $$('#sbnav [data-p="hr"], #mbar [data-p="hr"]').forEach(function (b) { b.classList.add('on'); });
-    var A = isAdmin(); $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#hr">인사·근태</a><span>›</span>의류 구매 대장</div><h1>의류 구매 대장' + phs(A ? '매장이 적은 구매를 확인하고 본사 시트에 한 번에 넣습니다' : '직원이 산 의류를 적으면 지역장이 확인하고 본사에 냅니다') + '</h1></div>' + (A ? '<div class="pha"><button class="btn" id="wAdd">' + ico('plus') + '대신 적기</button></div>' : '') + '</div><div id="wB">' + '<section class="card">' + skel(5) + '</section></div>';
+    $$('#sbnav [data-p="sched"], #mbar [data-p="sched"]').forEach(function (b) { b.classList.add('on'); });
+    var A = isAdmin(); $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#sched">일정·취합</a><span>›</span>의류 구매 대장</div><h1>의류 구매 대장' + phs(A ? '매장이 적은 구매를 확인하고 본사 시트에 한 번에 넣습니다' : '직원이 산 의류를 적으면 지역장이 확인하고 본사에 냅니다') + '</h1></div>' + (A ? '<div class="pha"><button class="btn" id="wAdd">' + ico('plus') + '대신 적기</button></div>' : '') + '</div><div id="wB">' + '<section class="card">' + skel(5) + '</section></div>';
     if (A) $('#wAdd').onclick = function () { wearDlg(null); };
     api('wearGet', {}).then(function (r) { if (st.page !== 'wear') return; if (!r.ok) { if (!told(r)) $('#wB').innerHTML = '<section class="card"><p class="empty">' + esc(oldServer(r)) + '</p></section>'; return; } wPaint(r); });
   }
