@@ -599,7 +599,6 @@
     if (h.rec && h.rec.list) {   // 매출 경신: 예전 시트 바로가기 자리를 허브 화면으로 바꾸고, 시트 주소는 화면 안에서 씀
       h.recUrl = (h.menus.filter(function (m) { return REC_RE.test(m.name); })[0] || {}).url || ''; h.menus = h.menus.filter(function (m) { return !REC_RE.test(m.name); });
       (Array.isArray(h.reg) ? h.reg : []).forEach(function (r) { if (r.when !== REG_HQ && REC_RE.test(r.title)) r.link = '#rec'; });
-      h.menus.push({ menu: 'ops', name: '매출 경신', desc: h.role === 'admin' ? '최고 매출을 넘긴 매장 확인' : '우리 매장 최고 매출과 경신 확인', url: '#rec', order: 510, guide: '' });
     }
     if (h.fix) h.menus.push({ menu: 'ops', name: h.role === 'admin' ? '매장 수선 현황' : '우리 매장 수선 현황', desc: '수선 보낸 신발이 어디까지 됐는지 보기', url: '#fix', order: 500, guide: '' });
     st.home = h;
@@ -4460,8 +4459,8 @@
   function recHome() { if (!st.home.rec || st.recD || st.recTry) return; st.recTry = 1; setTimeout(function () { recData().then(function () { if (st.page === 'home' && (recEvAll().length || (!isAdmin() && recNeed(st.home.rec.list[0])))) { var y = window.scrollY; drawHome(); window.scrollTo(0, y); } }, function (e) { console.warn('매출 자료', e); }); }, 1200); }
   function rDay(d) { return d.length === 7 ? d.slice(0, 4) + '년 ' + (+d.slice(5)) + '월' : d.replace(/-0?/g, '.'); }
   function drawRec() {
-    $$('#sbnav [data-p="ops"], #mbar [data-p="ops"]').forEach(function (b) { b.classList.add('on'); });
-    $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#ops">매장 운영</a><span>›</span>매출 경신</div><h1>매출 경신' + phs('매장매출과 재고통합(온라인)을 더한 금액입니다') + '</h1></div></div><div id="rB"><section class="card">' + skel(5) + '</section></div>';
+    $$('#sbnav [data-p="sched"], #mbar [data-p="sched"]').forEach(function (b) { b.classList.add('on'); });
+    $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#sched">일정·취합</a><span>›</span>매출 경신</div><h1>매출 경신' + phs('매장매출과 재고통합(온라인)을 더한 금액입니다') + '</h1></div></div><div id="rB"><section class="card">' + skel(5) + '</section></div>';
     recData().then(function () { if (st.page === 'rec') recPaint(); }, function () { if (st.page === 'rec') $('#rB').innerHTML = '<section class="card"><p class="empty">매출 자료를 열지 못했습니다. 로그아웃했다가 다시 로그인해 보세요.</p></section>'; });
   }
   function recSend(store, items, msg, btn) {
