@@ -102,7 +102,7 @@
   ];
   /* 왼쪽 메뉴 색 (네이비 바탕에서 보이도록 밝은 톤, 칩 바탕은 옅게) */
   var NAVC = { home: ['#dbe4f5', 'rgba(219,228,245,.16)'], g1: ['#6b9bff', 'rgba(107,155,255,.2)'], g8: ['#34d399', 'rgba(52,211,153,.18)'], g7: ['#38bdf8', 'rgba(56,189,248,.18)'], g2: ['#a78bfa', 'rgba(167,139,250,.2)'], g3: ['#2dd4bf', 'rgba(45,212,191,.18)'], g4: ['#fbbf24', 'rgba(251,191,36,.18)'], g5: ['#fb7185', 'rgba(251,113,133,.2)'], g9: ['#d8a6ff', 'rgba(216,166,255,.2)'], g6: ['#a9b6cc', 'rgba(169,182,204,.18)'] };
-  var TYPE = { '일정': ['일정', 'bd-cal', 'calev'], '링크': ['링크 취합', 'bd-link', 'link'], '양식': ['양식 취합', 'bd-form', 'clipb'] };
+  var TYPE = { '일정': ['일정', 'bd-cal', 'calev'], '링크': ['링크 취합', 'bd-link', 'link'], '양식': ['양식 취합', 'bd-form', 'clipb'], '명단': ['명단 취합', 'bd-ros', 'grid'] };
   var QT = [['short', '단답'], ['long', '장문'], ['num', '숫자'], ['one', '하나 선택'], ['multi', '여러 개 선택'], ['date', '날짜'], ['photo', '사진']];
   var st = { idToken: '', who: null, me: null, home: null, page: 'home', lastPw: '', tab: 'all', kind: 'all' };
 
@@ -292,13 +292,13 @@
       document.execCommand('insertParagraph'); document.execCommand('insertText', false, m[1] + nx + ' ');
     });
   })();
-  function safeUrl(u) { if (u === '#card') return u; return /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : ''; }
+  function safeUrl(u) { if (u === '#card' || u === '#wear' || u === '#fix' || u === '#rec') return u; return /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : ''; }
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function remembered() { return ls(K_REM) === '1'; }
   function save(k, v) { ss(k, v); if (remembered()) ls(k, v); }
   function load(k) { return ss(k) || ls(k); }
-  function clearAll() { [K_TOK, K_KEY, K_EXP, K_HOMEC].forEach(function (k) { ss(k, null); ls(k, null); }); ls(K_REM, null); ls('dg_pw', null); CS = null; }
+  function clearAll() { [K_TOK, K_KEY, K_EXP, K_HOMEC, 'dg_rec'].forEach(function (k) { ss(k, null); ls(k, null); }); ls(K_REM, null); ls('dg_pw', null); CS = null; recP = null; st.recD = null; st.recTry = 0; st.fix = null; st.fixAt = 0; }
   function show(id) { ['#v-login', '#v-app', '#loading'].forEach(function (s) { $(s).hidden = s !== id; }); }
   function isAdmin() { return st.home && st.home.role === 'admin'; }
   function toast(msg) {
@@ -322,7 +322,7 @@
      화면마다 따로 적지 않고 api()가 알아서 붙임. 여기서 실패를 보여 줬으면 res.shown = true → 각 화면의 알림(told)은 건너뜀 */
   var hotB = null;
   var HOT_NO = { noticeRead: 1, attUpload: 1, noticeUpload: 1, formUpload: 1 };          // 단추와 상관없이 뒤에서 하는 일
-  var HOT_REDRAW = { regDone: 1, regStep: 1, myDone: 1, attSet: 1, login: 1, changePassword: 1 };  // 화면을 되돌리며 따로 알려 주는 일(또는 이미 자기 자리에 보여 주는 일)
+  var HOT_REDRAW = { regDone: 1, regStep: 1, myDone: 1, attSet: 1, login: 1, changePassword: 1, forgotPassword: 1 };  // 화면을 되돌리며 따로 알려 주는 일(또는 이미 자기 자리에 보여 주는 일)
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button'); hotB = b || null;
     if (b && b._sayErr) { b._sayErr.remove(); b._sayErr = null; }
@@ -510,11 +510,18 @@
       $('#whoName').textContent = r.role === 'admin' ? '지역장님' : r.account + ' 점장님';
       $('#lsUser').value = r.account;
       $('#lsErr').textContent = r.lockedMin ? '잠겨 있습니다. ' + r.lockedMin + '분 뒤 다시 시도해 주세요.' : '';
+      $('#lsForgot').hidden = !r.reset; $('#lsAskBoss').hidden = !!r.reset;   // 새 서버에서만 스스로 새로 정하기
       $('#lsRemember').checked = ls(K_NOREM) !== '1';   // 처음부터 체크 (2026-12-24). 이 기기에서 한 번 풀고 로그인했으면 계속 풀린 채로
       step(2); $('#lsPw').value = ''; $('#lsPw').focus();
     });
   }
   $('#otherAcct').onclick = function () { st.idToken = ''; if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); toLogin(); };
+  function signedIn(r, rem) {
+    ls(K_NOREM, rem ? null : '1');
+    if (rem) ls(K_REM, '1'); else { ls(K_REM, null); ls(K_TOK, null); ls(K_KEY, null); }
+    save(K_TOK, r.token);
+    st.me = { account: r.account, role: r.role, mustChange: r.mustChange };
+  }
   $('#ls2').onsubmit = function (e) {
     e.preventDefault();
     var pw = $('#lsPw').value, rem = $('#lsRemember').checked, b = $('#lsGo');
@@ -524,23 +531,25 @@
     api('login', { idToken: st.idToken, password: pw, remember: rem }).then(function (r) {
       b.disabled = false; b.textContent = '로그인';
       if (!r.ok) { $('#lsErr').textContent = r.err; if (/구글 로그인/.test(r.err || '')) toLogin(r.err); return; }
-      ls(K_NOREM, rem ? null : '1');
-      if (rem) ls(K_REM, '1'); else { ls(K_REM, null); ls(K_TOK, null); ls(K_KEY, null); }
-      save(K_TOK, r.token);
-      st.me = { account: r.account, role: r.role, mustChange: r.mustChange };
+      signedIn(r, rem);
       if (r.mustChange) { st.lastPw = pw; openChange(true); } else enterApp();
     });
   };
 
+  /* 비밀번호를 잊은 매장: 구글 확인만으로 새로 정하고 바로 들어감. 관리자 카드는 지역장이 확인할 때까지 잠김 (2026-12-29) */
+  $('#lsForgot').onclick = function () { st.forgot = true; openChange(false); };
+
   /* ---------- 비밀번호 바꾸기 ---------- */
   function openChange(forced) {
     show('#v-login'); step(3);
-    $('#ls3Msg').textContent = forced ? '처음 받은 비밀번호는 바로 바꿔야 합니다. 본인만 아는 비밀번호로 정해 주세요.' : '새 비밀번호를 정해 주세요.';
-    $('#curWrap').hidden = forced && !!st.lastPw;
+    var fg = !!st.forgot && !forced; if (!fg) st.forgot = false;
+    $('#fgNote').hidden = !fg; $('#cpGo').textContent = fg ? '새로 정하고 들어가기' : '비밀번호 바꾸기';
+    $('#ls3Msg').textContent = fg ? st.who.account + ' · 구글 계정을 확인했습니다. 새 비밀번호를 정해 주세요.' : forced ? '처음 받은 비밀번호는 바로 바꿔야 합니다. 본인만 아는 비밀번호로 정해 주세요.' : '새 비밀번호를 정해 주세요.';
+    $('#curWrap').hidden = fg || (forced && !!st.lastPw);
     $('#cpCancel').hidden = forced;
     ['#cpCur', '#cpNew', '#cpNew2'].forEach(function (s) { $(s).value = ''; });
     $('#cpErr').textContent = ''; checkRules();
-    (forced && st.lastPw ? $('#cpNew') : $('#cpCur')).focus();
+    (fg || (forced && st.lastPw) ? $('#cpNew') : $('#cpCur')).focus();
   }
   function checkRules() {
     var a = $('#cpNew').value, b = $('#cpNew2').value;
@@ -549,12 +558,21 @@
     return ok.len && ok.same;
   }
   $('#cpNew').oninput = checkRules; $('#cpNew2').oninput = checkRules;
-  $('#cpCancel').onclick = function () { enterApp(); };
+  $('#cpCancel').onclick = function () { if (st.forgot) { st.forgot = false; step(2); $('#lsPw').focus(); return; } enterApp(); };
   $('#ls3').onsubmit = function (e) {
     e.preventDefault();
     if (!checkRules()) { $('#cpErr').textContent = '위 조건을 모두 맞춰 주세요.'; return; }
     var cur = $('#curWrap').hidden ? st.lastPw : $('#cpCur').value, b = $('#cpGo');
-    pwHide(); b.disabled = true; b.textContent = '바꾸는 중…';
+    pwHide(); b.disabled = true; b.textContent = '바꾸는 중…'; $('#cpErr').textContent = '';
+    if (st.forgot) {
+      var rem = $('#lsRemember').checked;
+      api('forgotPassword', { idToken: st.idToken, newPassword: $('#cpNew').value, remember: rem }).then(function (r) {
+        b.disabled = false; b.textContent = '새로 정하고 들어가기';
+        if (!r.ok) { if (/구글 로그인/.test(r.err || '')) { st.forgot = false; toLogin(r.err); } else $('#cpErr').textContent = r.err; return; }
+        st.forgot = false; signedIn(r, rem); enterApp('비밀번호를 새로 정했습니다. 다른 기기에서는 다시 로그인해야 합니다.');
+      });
+      return;
+    }
     api('changePassword', { current: cur, newPassword: $('#cpNew').value, remember: remembered() }).then(function (r) {
       b.disabled = false; b.textContent = '비밀번호 바꾸기';
       if (!r.ok) { $('#cpErr').textContent = r.err; if (/지금 비밀번호/.test(r.err || '')) $('#curWrap').hidden = false; return; }
@@ -576,8 +594,18 @@
   /* 다시 열 때 바로 보여 주기 (2026-12-23): 마지막 홈 자료를 이 기기에 두었다가, 같은 날 다시 열면 기다리지 않고 먼저 그려 놓고
    * 뒤에서 최신 자료를 받아 바꿈. 날짜가 바뀌면 D-day가 틀어지므로 쓰지 않음. 보관 방식은 로그인 정보와 같음(로그인 유지 안 하면 그 창에서만). */
   function kstToday() { return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
-  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); h.sites = h.menus.filter(function (m) { return m.menu === 'site' && safeUrl(m.url); }); h.menus = h.menus.filter(function (m) { return m.menu !== 'site'; }); h.menus.forEach(function (m) { if (m.card) m.url = '#card'; }); st.home = h;
+  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); h.sites = h.menus.filter(function (m) { return m.menu === 'site' && safeUrl(m.url); }); h.menus = h.menus.filter(function (m) { return m.menu !== 'site'; }); h.menus.forEach(function (m) { if (m.card) m.url = '#card'; });
+    var wr = (Array.isArray(h.reg) ? h.reg : []).filter(isWear); if (h.wear) { wr.forEach(function (r) { r.wear = h.wear; r.link = '#wear'; }); h.menus = h.menus.filter(function (m) { return !WEAR_RE.test(m.name); }); h.menus.push({ menu: 'hr', name: '의류 구매 대장', desc: h.role === 'admin' ? '매장이 적은 구매를 확인해 본사 시트에 넣기' : '직원 의류 구매를 적기', url: '#wear', order: 500, guide: '' }); }
+    if (h.rec && h.rec.list) {   // 매출 경신: 예전 시트 바로가기 자리를 허브 화면으로 바꾸고, 시트 주소는 화면 안에서 씀
+      h.recUrl = (h.menus.filter(function (m) { return REC_RE.test(m.name); })[0] || {}).url || ''; h.menus = h.menus.filter(function (m) { return !REC_RE.test(m.name); });
+      (Array.isArray(h.reg) ? h.reg : []).forEach(function (r) { if (r.when !== REG_HQ && REC_RE.test(r.title)) r.link = '#rec'; });
+      h.menus.push({ menu: 'ops', name: '매출 경신', desc: h.role === 'admin' ? '최고 매출을 넘긴 매장 확인' : '우리 매장 최고 매출과 경신 확인', url: '#rec', order: 510, guide: '' });
+    }
+    if (h.fix) h.menus.push({ menu: 'ops', name: h.role === 'admin' ? '매장 수선 현황' : '우리 매장 수선 현황', desc: '수선 보낸 신발이 어디까지 됐는지 보기', url: '#fix', order: 500, guide: '' });
+    st.home = h;
     window.DG_STORE = h.role === 'admin' ? '대경지역' : h.account || ''; }   // 매출 화면이 처음 보여 줄 매장 (app.js myStore)
+  var REC_RE = /매출\s*경신/;
+  var WEAR_RE = /^의류\s*구매\s*대장/; function isWear(r) { return r.when !== REG_HQ && WEAR_RE.test(r.title); }
   function homeKeep(h) { try { save(K_HOMEC, JSON.stringify(h)); } catch (e) { /* 저장 공간이 모자라면 그냥 넘어감 */ } }
   function homeCached() {
     var raw = load(K_HOMEC); if (!raw) return null;
@@ -671,13 +699,16 @@
   function fromHash() {
     var want = location.hash.slice(1) || 'home';
     want = ({ week: 'sched', ai: 'home', lib: 'home' })[want] || want;   // 매출 대시보드 왼쪽 메뉴에서 넘어올 때
-    return want === 'card' || menus().some(function (m) { return m[0] === want; }) ? want : 'home';
+    return want === 'card' || (want === 'wear' && st.home && st.home.wear) || (want === 'fix' && st.home && st.home.fix) || (want === 'rec' && st.home && st.home.rec) || menus().some(function (m) { return m[0] === want; }) ? want : 'home';
   }
   /* 일정·취합: 휴대폰 ↔ PC 폭이 바뀌면 보기(주간 띠 ↔ 흐름·달력)를 다시 그림 */
   (function () { var mq = window.matchMedia('(max-width:700px)'), f = function () { if (st.home && st.page === 'sched') drawSched(); else if (st.home && st.page === 'shift' && !shiftDirty() && st.sh && st.sh.view !== 'month') drawShift(); };
     if (mq.addEventListener) mq.addEventListener('change', f); else if (mq.addListener) mq.addListener(f); })();
   window.addEventListener('hashchange', function () { if (st.home && !$('#v-app').hidden) { var p = fromHash(); if (p !== st.page) { if (!leaveOk()) { history.replaceState(null, '', '#' + st.page); return; } go(p, false, true); } } });
 
+  /* 문 닫은 매장 (서버 STORE_END: 마지막 영업일). 그 다음 날부터 고르는 목록·미입력 수에서 뺌. 이미 골라 둔 건에서는 보임 */
+  function goneOn(s, d) { var e = ((st.home || {}).ended || {})[s]; return !!e && d > e; }
+  function pickStores(sel) { return (st.home.stores || []).filter(function (x) { return !goneOn(x, st.home.today) || (sel || []).indexOf(x) >= 0; }); }
   function menus() { return MENUS.filter(function (m) { return !m[3] || isAdmin(); }); }
   function menuOf(k) { return MENUS.filter(function (m) { return m[0] === k; })[0]; }
 
@@ -929,7 +960,33 @@
     var again = function () { if ($('#sq').value.trim() && !$('#sres').hidden) search(); };
     myLoad().then(again);
     if (!st.vault) api('vaultList', {}, true).then(function (r) { if (r.ok) { st.vault = r; again(); } });
+    if (!st.find) { st.find = { forms: [], tel: [] }; api('findList', {}, true).then(function (r) { if (r.ok) { st.find = r; again(); } }); }
     if (!st.vmd) api('vmd', {}, true).then(function (r) { if (r.ok) { st.vmd = r; if (!st.vmdCh) { var c = myCh(); st.vmdCh = !isAdmin() && r.channels.indexOf(c) >= 0 ? c : 'all'; } again(); } });
+  }
+  /* 양식·연락처 검색 (2026-12-29): 띄어쓰기·가운뎃점은 무시. 브랜드는 한글로 쳐도 찾음 */
+  var BR_KO = [['나이키', 'NIKE'], ['아디다스', 'ADIDAS'], ['아식스', 'ASICS'], ['뉴발란스', 'NEWBALANCE'], ['반스', 'VANS'], ['컨버스', 'CONVERSE'], ['크록스', 'CROCS'], ['푸마', 'PUMA'], ['휠라 필라', 'FILA'], ['리복', 'REEBOK'], ['스케쳐스 스케처스', 'SKECHERS'], ['닥터마틴', 'DR.MARTENS'], ['팀버랜드', 'TIMBERLAND'], ['어그', 'UGG'], ['라코스테', 'LACOSTE'], ['챔피온', 'CHAMPION'], ['디스커버리', 'DISCOVERY'], ['핏플랍', 'FITFLOP'], ['헌터', 'HUNTER'], ['허쉬파피', 'HUSHPUPPIES'], ['잔스포츠', 'JANSPORT'], ['뉴에라', 'NEWERA'], ['베자', 'VEJA'], ['베어파우', 'BEARPAW'], ['노티카', 'NAUTICA'], ['멜리사', 'MELISSA'], ['이파네마', 'IPANEMA'], ['폴로', 'POLO'], ['블라도', 'VLADO'], ['하우트로즈', 'HAUTROSE'], ['롤리팝', 'LOLLIPOP'], ['스타터', 'STARTER'], ['에어컨 냉난방기 냉방 난방 히터', '에어컨'], ['간판 로고사인', '사인'], ['전등 전구 등기구', '조명']];
+  function fnorm(x) { return String(x || '').replace(/[\s·ㆍ・._\-()\[\]]/g, '').toLowerCase(); }
+  function findOut(q) {
+    var F = st.find || { forms: [], tel: [] }, k = fnorm(q), out = []; if (!k) return out;
+    var al = k.length < 2 ? [] : BR_KO.filter(function (b) { return b[0].split(' ').some(function (w) { return w.indexOf(k) === 0 || (w.length > 1 && k.indexOf(w) === 0); }); }).map(function (b) { return fnorm(b[1]); });
+    F.tel.forEach(function (o) { var t = fnorm(o.t); if (t.indexOf(k) >= 0 || al.some(function (a) { return a.length > 2 || /[가-힣]/.test(a) ? t.indexOf(a) >= 0 : t === a; }) || (k.length > 1 && o.r.some(function (r) { return o.k === '시설' && fnorm(r[0]).indexOf(k) >= 0; }))) out.push({ t: o.t, s: (o.k === '수선' ? '수선·심의' : '시설 협력사') + ' 연락처', ic: 'phone', f: function () { telDlg(o); } }); });
+    F.forms.forEach(function (f) { if (fnorm(f.n).indexOf(k) >= 0) out.push({ t: formName(f.n), s: '양식 · ' + f.d, ic: 'file', f: function () { formOpen(f); } }); });
+    return out;
+  }
+  function formName(n) { return String(n).replace(/\.(xlsx?|docx?|pptx?|pdf|hwp)$/i, '').replace(/^(\d{4,8}|Y{2,4}M{2}(D{2})?)[_\s]+/i, '').trim(); }
+  function formOpen(f) {   // 매장 PC: 구글 문서는 「사본 만들기」로 바로 (원본을 고치지 않게). 휴대폰·지역장: 원본 보기
+    var k = { s: 'spreadsheets', d: 'document', p: 'presentation' }[f.g], copy = k && !isAdmin() && !window.matchMedia('(max-width:700px)').matches;
+    window.open(k ? 'https://docs.google.com/' + k + '/d/' + f.id + (copy ? '/copy' : isAdmin() ? '/edit' : '/preview') : 'https://drive.google.com/' + (f.g === 'f' ? 'open?id=' + f.id : 'file/d/' + f.id + '/view'), '_blank', 'noopener');
+  }
+  function telLink(x) {   // 글 속 전화·메일을 누를 수 있게
+    return esc(x).replace(/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:0\d{1,2}-\d{3,4}|1\d{3})-\d{4}|080-\d{3}-\d{4})/g, function (m, e, t) { return e ? '<a href="mailto:' + e + '">' + e + '</a>' : '<a href="tel:' + t.replace(/-/g, '') + '">' + t + '</a>'; }).replace(/\n/g, '<br>');
+  }
+  function telDlg(o) {
+    openDlg(o.t + ' 연락처', o.r.map(function (r, i) {
+      var fx = o.k === '수선', L = fx ? [['담당', r[1]], ['연락처', r[2]], ['접수 방법', r[3]], ['보낼 곳', r[4]]] : [['담당', r[1]], ['부담당', r[2]], ['메일', r[4]]];
+      return '<section class="tlr"><h4>' + esc(r[0] || '문의') + '</h4><dl>' + L.filter(function (x) { return x[1]; }).map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + telLink(x[1]) + (x[0] === '보낼 곳' && x[1].length > 8 ? ' <button type="button" class="link" data-tcp="' + i + '">복사</button>' : '') + '</dd></div>'; }).join('') + '</dl>' + (r[5] ? '<p class="ww">' + ico('info') + '<span>' + telLink(r[5]) + '</span></p>' : '') + '</section>';
+    }).join(''));
+    $$('#dlg [data-tcp]').forEach(function (b) { b.onclick = function () { copyText(o.r[+b.dataset.tcp][4], '보낼 곳을 복사했습니다.'); }; });
   }
   function search() {
     var q = $('#sq').value.trim().toLowerCase(), box = $('#sres');
@@ -939,6 +996,7 @@
     st.home.items.forEach(function (it) { if (hit(it.title) || hit(fxPlain(it.body))) out.push({ t: it.title, s: TYPE[it.type][0] + ' · ' + period(it), item: it.id, ic: TYPE[it.type][2] }); });
     (st.home.sites || []).forEach(function (m) { if (hit(m.name) || hit(m.desc)) out.push({ t: m.name, s: '자주 가는 사이트', url: safeUrl(m.url), ic: siteIco(m.name) }); });
     st.home.menus.forEach(function (m) { if (!menuOf(m.menu)) return; if (hit(m.name) || hit(m.desc)) out.push({ t: m.name, s: (menuOf(m.menu) || [])[1] || '도구', url: m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url), p: m.menu, ic: 'file' }); });
+    out = out.concat(findOut(q));
     (regList() || []).forEach(function (r) { if (hit(r.title) || hit(r.note) || hit(r.how)) out.push({ t: r.title, s: (regIsHq(r) ? '본사 보고' : '정기 업무') + (r.due ? ' · 마감 ' + md(r.due) : ''), ic: regIsHq(r) ? 'send' : 'swap', f: function () { regFocus(r.id); } }); });
     (st.home.notices || []).forEach(function (n) { if (n.id && (hit(n.title) || hit(fxPlain(n.body)))) out.push({ t: n.title, s: '공지 · ' + n.date, ic: 'mega', f: function () {
       st.nOpen = true; st.nItem = null; go('home'); var b = $('#noticeCard [data-nopen="' + n.id + '"]');
@@ -948,7 +1006,7 @@
     ((st.vault && st.vault.list) || []).forEach(function (x) { if (hit(x.title) || hit(x.body)) out.push({ t: x.title, s: '공용 보관함 · ' + x.cat, ic: 'folder', f: function () { st.vtCat = 'all'; st.vtQ = x.title; go('vault'); } }); });
     ((st.vmd && st.vmd.list) || []).forEach(function (g) { if (hit(g.title)) out.push({ t: g.title, s: '연출·VMD · ' + g.cat, ic: 'img', f: function () { st.vmdCh = 'all'; st.vmdQ = ''; st.vmdSel = g.key; go('vmd'); if (!vmdWide()) vmdOpen(g.key, 0); } }); });
     (st.home.stores || []).forEach(function (x) { if (hit(x)) out.push({ t: x, s: '매장 기본 정보', ic: 'store', f: function () { MS.q = x; go('ops'); setTimeout(function () { var m = $('#msBox'); if (m) m.scrollIntoView({ block: 'start' }); }, 60); } }); });
-    box.innerHTML = out.length ? out.slice(0, 12).map(function (o, i) {
+    box.innerHTML = out.length ? out.slice(0, 20).map(function (o, i) {
       return '<a data-i="' + i + '">' + ico(o.ic) + '<span>' + esc(o.t) + '</span><small>' + esc(o.s) + '</small></a>';
     }).join('') : '<div class="none">찾는 내용이 없습니다.</div>';
     box.hidden = false;
@@ -958,7 +1016,7 @@
         var o = out[+a.dataset.i]; box.hidden = true; $('#sq').value = ''; $('#tbSearch').classList.remove('open');
         if (o.f) o.f();
         else if (o.item) focusItem(o.item);
-        else if (o.url) { if (o.url === SALES_URL) go('sales'); else if (o.url === '#card') go('card'); else if (passKey(o.url)) passOpen(passKey(o.url), o.url); else window.open(o.url, '_blank', 'noopener'); }
+        else if (o.url) { if (o.url === SALES_URL) go('sales'); else if (o.url === '#card') go('card'); else if (o.url === '#wear' || o.url === '#fix' || o.url === '#rec') go(o.url.slice(1)); else if (passKey(o.url)) passOpen(passKey(o.url), o.url); else window.open(o.url, '_blank', 'noopener'); }
         else go(o.p);
       };
     });
@@ -966,7 +1024,7 @@
 
   function go(p, keepScroll, fromBack) {
     if (!fromBack) {
-      if (p === 'card' && p === st.page && keepScroll) return; if (p === st.page && keepScroll) { if (shiftDirty() || (p === 'my' && memoDirty())) return; }   // 적는 중이면 다시 그리지 않음
+      if ((p === 'card' || p === 'wear' || p === 'fix' || p === 'rec') && p === st.page && keepScroll) return; if (p === st.page && keepScroll) { if (shiftDirty() || (p === 'my' && memoDirty())) return; }   // 적는 중이면 다시 그리지 않음
       else if (!leaveOk()) return;
     }
     if (p !== 'sched') st.kf = '';
@@ -976,7 +1034,7 @@
     st.routed = true;
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else if (p === 'vault') drawVault(); else if (p === 'card') drawCard(); else if (p === 'cost') drawCost(); else drawMenu(p);
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'my') drawMy(); else if (p === 'vmd') drawVmd(); else if (p === 'vault') drawVault(); else if (p === 'card') drawCard(); else if (p === 'wear') drawWear(); else if (p === 'fix') drawFix(); else if (p === 'rec') drawRec(); else if (p === 'cost') drawCost(); else drawMenu(p);
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -1057,7 +1115,11 @@
       return '<div class="hb-alert ' + lv + '">' + ico('alert') + '<b>' + esc(t[1]) + '</b><span>[' + TYPE[it.type][0] + '] ' + esc(it.title) + ' · ' + (A ? subTxt(it) : '아직 제출하지 않았어요') + ' · ' + period(it) + '</span>' +
         (A ? '<button class="btn sm warn" data-res="' + esc(it.id) + '">' + (isOpen(it) ? '제출 현황' : '미제출 확인') + '</button>' : '<button class="btn sm warn" data-do="' + esc(it.id) + '">지금 하기</button>') + '</div>';
     };
-    var arow = function (x) { return x.kind === 'reg' ? regAlertRow(x.r) : arow0(x); };
+    var fxN = A ? 0 : fixAsk(); if (!A) fixHome();
+    if (!A && h.wear && h.wear.n) urgent.unshift({ kind: 'wear' }); if (fxN) urgent.unshift({ kind: 'fix' });
+    recHome(); var rcE = recEvAll(), rcN = A ? 0 : recNeed(st.home.rec && st.home.rec.list[0]); if (rcE.length) urgent.unshift({ kind: 'rec' }); if (rcN) urgent.push({ kind: 'rec0' });
+    if (A && (h.holds || []).length) urgent = h.holds.map(function (x) { return { kind: 'hold', h: x }; }).concat(urgent);   // 확인해야 열리므로 맨 위
+    var arow = function (x) { return x.kind === 'rec' ? '<div class="hb-alert b">' + ico('chart') + '<b>매출 경신</b><span>' + (A ? esc(recNames(rcE)) + '이 최고 매출을 넘겼습니다.' : '우리 매장이 ' + (rcE.length > 1 ? '최고 매출을 ' + rcE.length + '번 ' : rcE[0].k === 'm' ? '최고 월매출을 ' : '최고 일매출을 ') + '넘겼습니다. 확인하고 경신 내역을 적어 주세요.') + '</span><a class="btn sm" href="#rec">확인하기</a></div>' : x.kind === 'rec0' ? '<div class="hb-alert y">' + ico('edit') + '<b>한 번만</b><span>우리 매장 최고 매출을 확인해 주세요. 앞으로 넘기면 허브가 알려 줍니다.</span><a class="btn sm warn" href="#rec">확인하기</a></div>' : x.kind === 'fix' ? '<div class="hb-alert y">' + ico('alert') + '<b>답 필요</b><span>수선 ' + fxN + '건의 수선비가 나왔습니다. 고객에게 안내하고 진행·반송을 골라 주세요.</span><a class="btn sm warn" href="#fix">보기</a></div>' : x.kind === 'wear' ? '<div class="hb-alert y">' + ico('alert') + '<b>다시 확인</b><span>의류 구매 ' + h.wear.n + '건을 지역장이 돌려보냈습니다. 고쳐서 다시 내 주세요.</span><a class="btn sm warn" href="#wear">고치기</a></div>' : x.kind === 'hold' ? '<div class="hb-alert y">' + ico('lock') + '<b>확인</b><span>' + esc(x.h.store) + ' 비밀번호를 새로 정함 · 확인할 때까지 관리자 카드 잠김</span><button class="btn sm warn" data-hold="' + esc(x.h.store) + '" data-at="' + esc(x.h.at) + '">확인하기</button></div>' : x.kind === 'reg' ? regAlertRow(x.r) : arow0(x); };
     var al;
     if (urgent.length) {
       al = '<div class="nstack" id="nstack">' + arow(urgent[0]).replace('</div>', '') +
@@ -1093,7 +1155,7 @@
     todo = byD(todo.concat(rDue.filter(function (r) { var n = regD(r); return !r.done && n >= -7 && n <= 7; }).map(function (r) { return { kind: 'reg', r: r }; }))).slice(0, 8);
     var todoHtml = todo.length ? '<ul class="todo">' + todo.map(function (it) {
       if (it.kind === 'reg') return '<li class="' + uc(urgCls(regD(it.r))).trim() + '" data-rgfocus="' + esc(it.r.id) + '">' + regTag(it.r) + '<div><div class="tt">' + esc(it.r.title) + '</div><div class="ts">' + regDd(it.r) + ' · 마감 ' + md(it.r.due) + '</div></div><span class="trw"><span class="tr">' + (regGo(it.r) ? regLb(it.r) + ' ›' : '보기 ›') + '</span>' + regMineBtn(it.r) + '</span></li>';
-      var right = isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : it.done + '/' + it.total + '곳') : (it.type === '양식' ? '작성하기 ›' : '바로 이동 ›')) : '일정';
+      var right = isColl(it) ? (A ? (isOpen(it) ? '제출 ' + it.done + '곳' : it.done + '/' + it.total + '곳') : (it.type !== '링크' ? '작성하기 ›' : '바로 이동 ›')) : '일정';
       return '<li class="' + uc(tagOf(it)[0]).trim() + '" data-item="' + esc(it.id) + '">' + ctag(it) + '<div><div class="tt">' + esc(it.title) + '</div><div class="ts">' + ddTxt(it) + ' · ' + period(it) + (!A && isColl(it) && isOpen(it) ? ' · 해당 매장만' : '') + '</div></div><span class="tr">' + right + '</span></li>';
     }).join('') + '</ul>' : '<p class="empty">이번 주에 챙길 업무가 없습니다.</p>';
 
@@ -1451,7 +1513,7 @@
   }
 
   function editNotice(n) {
-    var h = st.home, isNew = !n, stores = h.stores || [];
+    var h = st.home, isNew = !n, stores = pickStores(n && n.targets);
     n = n || { title: '', body: '', link: '', important: false, target: '전체', targets: [], pub: true };
     var pick = !!(n.targets && n.targets.length), sel = pick ? n.targets.slice() : [];
     var body =
@@ -1474,7 +1536,7 @@
     var B = $('#dlgB');
     var cnt = function () { var k = 0; B.querySelectorAll('[data-nst]').forEach(function (b) { if (b.checked) k++; }); $('#nCnt').textContent = '(' + k + ' / ' + stores.length + '곳)'; };
     B.querySelectorAll('input[name="ntm"]').forEach(function (r) { r.onchange = function () { $('#nPickW').hidden = B.querySelector('input[name="ntm"]:checked').value !== 'pick'; }; });
-    B.querySelectorAll('[data-nst]').forEach(function (b) { b.onchange = cnt; }); cnt(); chatBoxSync('n');
+    B.querySelectorAll('[data-nst]').forEach(function (b) { b.onchange = cnt; }); cnt(); grpMount($('#nPickW .stores'), stores, 'data-nst'); chatBoxSync('n');
     var files = (n.files || []).map(function (x) { return { id: x.id, name: x.name, mime: x.mime, size: x.size }; }), busy = 0;
     var drawFiles = function () {
       $('#nFiles').innerHTML = files.map(function (x, i) {
@@ -1562,7 +1624,9 @@
     fitIb(P);
     P.querySelectorAll('[data-goto]').forEach(function (b) { b.onclick = function () { go(b.dataset.goto); }; });
     P.querySelectorAll('[data-item]').forEach(function (b) { b.onclick = function () { focusItem(b.dataset.item); }; if (b.tagName === 'LI') b.onkeydown = function (e) { if (e.key === 'Enter') focusItem(b.dataset.item); }; });
-    P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && rr.card) go('card'); else if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
+    P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && rr.card) go('card'); else if (b.tagName === 'LI' && rr && rr.wear) go('wear'); else if (b.tagName === 'LI' && rr && regGo(rr) === '#rec') go('rec'); else if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
+    P.querySelectorAll('.nstack [data-hold]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); holdDlg(b.dataset.hold, b.dataset.at); }; });
+    P.querySelectorAll('[data-rgauto]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); regAutoGet(b.dataset.rgauto); }; });
     P.querySelectorAll('[data-rgmine]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); regMineSet(b.dataset.rgmine, !b.dataset.on); }; });
     P.querySelectorAll('[data-rgdone]').forEach(function (b) {
       b.onclick = function (e) {
@@ -1597,7 +1661,7 @@
     P.querySelectorAll('[data-do]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); doItem(b.dataset.do); }; });
     P.querySelectorAll('[data-pmo]').forEach(function (b) {
       var open = function () { promoView(find(b.dataset.pmo)); };
-      b.onclick = function (e) { if (e.target.closest('[data-edit],[data-del]')) return; open(); };
+      b.onclick = function (e) { if (e.target.closest('[data-edit],[data-del],[data-copy]')) return; open(); };
       b.onkeydown = function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); open(); } };
     });
     P.querySelectorAll('[data-iview]').forEach(function (b) {
@@ -1605,6 +1669,7 @@
       b.onkeydown = function (e) { if (e.key === 'Enter' && e.target === b) { e.preventDefault(); itemView(b.dataset.iview); } };
     });
     P.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { editItem(find(b.dataset.edit)); }; });
+    P.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copyItem(find(b.dataset.copy)); }; });
     P.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { delItem(find(b.dataset.del)); }; });
     P.querySelectorAll('[data-mark]').forEach(function (b) { b.onclick = function () { markLink(find(b.dataset.mark), b.dataset.v === '1', b); }; });
     P.querySelectorAll('[data-none]').forEach(function (b) { b.onclick = function () { markNone(find(b.dataset.none), b.dataset.v === '1', b); }; });
@@ -1662,7 +1727,7 @@
       (url ? '<a class="btn pri" href="' + esc(url) + '" target="_blank" rel="noopener">' + ico('ext') + '프로모션 파일 열기</a>' : '') + '<span style="flex:1"></span>' + (isAdmin() ? '<button class="btn" id="pmE">' + ico('edit') + '수정</button><button class="btn warn" id="pmD">' + ico('trash') + '삭제</button>' : '') + '<button class="btn" data-close>닫기</button>');
     if (isAdmin()) { $('#pmE').onclick = function () { editItem(it); }; $('#pmD').onclick = function () { closeDlg(); delItem(it); }; }
   }
-  function doItem(id) { var it = find(id); if (!it) return; if (it.type === '양식') fillForm(it); else focusItem(id); }
+  function doItem(id) { var it = find(id); if (!it) return; if (it.type === '양식') fillForm(it); else if (it.type === '명단') fillRoster(it); else focusItem(id); }
 
   /* 근무현황 화면으로 옮겨서 예전 「주요 일정·근무인원」 시트 바로가기는 숨김 */
   function cleanMenus(a) { return (a || []).filter(function (m) { return !/주요\s*일정.*근무\s*인원/.test(String(m.name || '').replace(/[·.ㆍ\s]/g, ' ')); }); }
@@ -1745,7 +1810,7 @@
    * 반복이 「매주 월」이면 마감일이 늘 다가오는 월요일(서버가 계산). */
   var REG_HQ = '본사', REG_WEEKLY = '매주 월';
   function regIsHq(r) { return !!r && r.when === REG_HQ; }
-  function regGo(r) { if (r.card) return '#card'; var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
+  function regGo(r) { if (r.card) return '#card'; if (r.wear) return '#wear'; var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
   function schedSx() { var v = st.sx || ls('dg_sx'); return v === 'reg' ? 'reg' : v === 'easy' ? 'easy' : v === 'mine' && isAdmin() ? 'mine' : 'items'; }   // mine = 지역장 「내 업무」(본사 보고)
   function regList() {
     var R = Array.isArray(st.home.reg) ? st.home.reg : null;
@@ -1760,7 +1825,27 @@
   function regTag(r) { return regIsHq(r) ? '<span class="tag rg hq">본사</span>' : '<span class="tag rg">정기</span>'; }
   function regD(r) { return r.due && r.dday !== null && r.dday !== undefined ? r.dday : null; }
   function regDd(r) { var n = regD(r); return n === null ? '<b class="dd g">마감 미정</b>' : '<b class="dd ' + urgCls(n) + '">' + dLabel(n) + '</b>'; }
-  function regMineBtn(r) { return isAdmin() || r.mine === undefined || (r.done && !r.mine) ? '' : r.mine ? '<button class="btn sm rgmn" data-rgmine="' + esc(r.id) + '" data-on="1">제출 취소</button>' : '<button class="btn sm rgmn" data-rgmine="' + esc(r.id) + '" aria-label="' + esc(r.title) + ' 제출 완료로 표시">' + ico('check') + '제출했어요</button>'; }
+  function regMineBtn(r) {
+    if (r.auto && !isAdmin()) return r.auto.ok ? '<span class="rgau">' + ico('check') + '본사 시트에서 확인됨</span>' : r.done ? '' : '<button class="btn sm rgmn" data-rgauto="' + esc(r.id) + '" aria-label="' + esc(r.title) + ' 본사 시트 다시 확인">' + ico('swap') + '제출 확인</button>';
+    return isAdmin() || r.mine === undefined || (r.done && !r.mine) ? '' : r.mine ? '<button class="btn sm rgmn" data-rgmine="' + esc(r.id) + '" data-on="1">제출 취소</button>' : '<button class="btn sm rgmn" data-rgmine="' + esc(r.id) + '" aria-label="' + esc(r.title) + ' 제출 완료로 표시">' + ico('check') + '제출했어요</button>';
+  }
+  /* 본사 시트를 읽어 제출을 확인하는 업무 (서버 REG_AUTO). 단추를 누르거나, 시트를 열었다가 허브로 돌아오면 다시 확인 */
+  function regAutoGet(id, quiet) {
+    var r = regFind(id); if (!r || !r.auto) return;
+    api('regAuto', { id: id }).then(function (m) {
+      if (!m.ok) { if (!quiet && !told(m)) toast(oldServer(m)); return; }
+      var was = r.auto.ok; Object.keys(m.r).forEach(function (k) { r[k] = m.r[k]; }); if (!m.r.auto) delete r.auto;
+      if (!typing() && !document.querySelector('dialog[open]')) { var y = window.scrollY; if (st.page === 'home') drawHome(); else if (st.page === 'sched') drawSched(); window.scrollTo(0, y); }
+      if (isAdmin()) { if (!quiet) toast(r.auto ? '본사 시트를 다시 읽었습니다.' : '본사 시트를 읽지 못했습니다.'); }
+      else if (r.auto && r.auto.ok && !was) toast('본사 시트에서 확인했습니다. 「' + r.title + '」 제출 완료');
+      else if (!quiet) toast(r.auto ? '아직 본사 시트의 우리 매장 줄이 비어 있습니다. 적은 뒤 다시 눌러 주세요.' : '본사 시트를 읽지 못했습니다. 「제출했어요」로 표시해 주세요.');
+    });
+  }
+  document.addEventListener('click', function (e) {   // 어느 시트를 열었는지 기억
+    var a = e.target.closest && e.target.closest('a[target="_blank"],li[data-rgfocus]'); if (!a || !st.home || isAdmin()) return;
+    var l = a.getAttribute('href'), f = (st.home.reg || []).filter(function (r) { return r.auto && !r.auto.ok && (a.dataset.rgfocus ? a.dataset.rgfocus === r.id : l === r.link); })[0]; if (f) st.rgWait = f.id;
+  }, true);
+  document.addEventListener('visibilitychange', function () { if (document.hidden || !st.rgWait || !st.home) return; var id = st.rgWait; st.rgWait = ''; regAutoGet(id, true); });
   function regMineSet(id, on, quiet) {   // 매장이 냈다고 표시 → 우리 매장 홈에서 빠짐, 지역장 화면에 낸 곳으로
     var r = regFind(id); if (!r) return;
     api('regMine', { id: id, on: on }).then(function (m) {
@@ -1769,7 +1854,7 @@
       if (on) toastUndo('「' + r.title + '」 제출 완료로 표시했습니다.', function (x, end) { end(); regMineSet(id, false); }); else toast('제출 표시를 취소했습니다.');
     });
   }
-  function regLb(r) { return !r.card ? '바로가기' : isAdmin() ? '취합 현황' : '작성하기'; }
+  function regLb(r) { return r.wear ? (isAdmin() ? '확인하기' : '작성하기') : !r.card ? '바로가기' : isAdmin() ? '취합 현황' : '작성하기'; }
   function regHot(r) { var n = regD(r); return !r.done && n !== null && n <= (isAdmin() ? 2 : 3); }   // 매장은 취합과 똑같이 3일 전부터
   function regNear() {   // 홈 「마감 임박」(매장: 3일 안·지난 것) · 「오늘·내일 마감」(지역장)에 같이 세는 정기 업무
     return regDueList().filter(function (r) { var n = regD(r); return !regIsHq(r) && (isAdmin() ? !r.done && (n === 0 || n === 1) : regHot(r)); });
@@ -1832,7 +1917,7 @@
     return n === null ? '<span class="chp c-g">' + ico('cal') + '마감 미정</span>' : '<span class="chp c-' + urgCls(n) + '">' + ico('cal') + esc(dLabel(n)) + '<i>' + md(due) + (extra || '') + '</i></span>';
   }
   function regCard(r) {
-    var A = isAdmin(), link = r.card ? '#card' : safeUrl(r.link), n = regD(r), steps = A ? regFlowSteps(r.flow) : [];
+    var A = isAdmin(), link = r.card ? '#card' : r.wear ? '#wear' : safeUrl(r.link), n = regD(r), steps = A ? regFlowSteps(r.flow) : [];
     var hq = regIsHq(r), wk = hq && r.rep === REG_WEEKLY, dn = !!r.done;
     var tg = A && !hq && r.target && r.target !== '전체' ? (r.targets || []).length : 0;
     var sd = (r.steps || []).filter(function (i) { return i < steps.length; }), kids = A ? regKids(r) : [], kd = kids.filter(kidDone).length;
@@ -1843,9 +1928,10 @@
     var bars = (steps.length ? thinBar(sd.length, steps.length, '단계') : '') + (kids.length ? thinBar(kd, kids.length, '하위 취합', 'kid') : '') + (r.card && A ? thinBar(r.card.done, r.card.n, '매장 제출', 'kid') : A && r.sub ? thinBar(r.sub.done, r.sub.n, '매장 제출', 'kid') : '');
     var open = !!(st.rgOpen || {})[r.id];
     var more = [];
+    if (r.auto) more.push(A ? '<p class="rgnote">본사 시트에서 저절로 확인 · ' + esc(r.auto.at) + ' 기준 <button class="link" data-rgauto="' + esc(r.id) + '">다시 확인</button>' + '</p>' + ((r.auto.lost || []).length ? '<p class="rgtg"><b>본사 시트에 없는 매장</b>' + esc(r.auto.lost.join(', ')) + ' · 매장이 「제출했어요」로 표시합니다</p>' : '') : '<p class="rgnote">본사 시트에 적으면 저절로 제출로 바뀝니다. 허브에서 따로 누르지 않아도 됩니다.</p>');
     if (r.note) more.push('<p class="rgnote">' + esc(r.note) + '</p>');
     if (tg) more.push('<p class="rgtg"><b>대상 ' + tg + '곳</b>' + esc((r.targets || []).join(', ')) + '</p>');
-    if (A && r.sub && r.sub.done && r.sub.left.length) more.push('<p class="rgtg"><b>아직 안 낸 ' + r.sub.left.length + '곳</b>' + esc(r.sub.left.join(', ')) + '</p>');
+    if (A && r.sub && r.sub.done && r.sub.left.length) more.push('<p class="rgtg"><b>아직 안 낸 ' + r.sub.left.length + '곳</b>' + esc(r.sub.left.join(', ')) + '</p>' + (r.pub ? ndBtn('r', r.id, r.sub.left.length, 1) : ''));
     if (A && r.how) more.push('<p class="rghow"><b>작성 방식</b>' + esc(r.how) + '</p>');
     if (steps.length) more.push('<div class="rgsec"><h4>' + ico('flow') + '진행 순서 <span class="mut">이번 회차 · 다음 주·다음 달이면 처음부터</span></h4><ul class="rgsteps">' + steps.map(function (x, i) {
       var on = sd.indexOf(i) >= 0;
@@ -1864,7 +1950,7 @@
     var cnt = '';   // 단계·하위 취합 수는 바로 위 막대에 있음
     return '<article class="item rg rg2' + (dn ? ' dn' : '') + (regHot(r) ? ' hot' : '') + '" id="rg-' + esc(r.id) + '">' +
       '<div class="rgtop">' + (A && (hq || r.sd) ? regDoneBtn(r) : '') + '<h3>' + esc(r.title) + '</h3>' +
-      (link ? '<a class="rggo" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.title) + (r.card ? (A ? ' 취합 현황">취합 현황' : r.done ? ' 보기">제출함' : ' 작성하기">작성하기') : ' 시트 열기">바로가기' + ico('ext')) + '</a>' : '') + '</div>' +
+      (link ? '<a class="rggo" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.title) + (r.card ? (A ? ' 취합 현황">취합 현황' : r.done ? ' 보기">제출함' : ' 작성하기">작성하기') : r.wear ? ' 열기">' + regLb(r) : ' 시트 열기">바로가기' + ico('ext')) + '</a>' : '') + '</div>' +
       '<div class="chips">' + chips + '</div>' + bars + (A ? '' : regMineBtn(r)) +
       (more.length ? '<details class="rgmore" data-rgopen="' + esc(r.id) + '"' + (open ? ' open' : '') + '><summary>자세히' + (cnt ? ' <span class="mut">' + cnt + '</span>' : '') + '</summary>' + more.join('') + '</details>' : '') +
       '</article>';
@@ -2000,7 +2086,7 @@
     paint();
   }
   function regEdit(r, when0) {
-    var h = st.home, isNew = !r, stores = h.stores || [];
+    var h = st.home, isNew = !r, stores = pickStores(r && r.targets);
     r = r || { title: '', when: when0 || '월초', link: '', note: '', how: '', flow: '', setDue: '', target: '전체', targets: [], pub: true };
     var pick = r.target && r.target !== '전체', sel = pick ? (r.targets || []).slice() : stores.slice();
     var steps = regFlowSteps(r.flow), hqMode = r.when === REG_HQ;
@@ -2032,7 +2118,7 @@
       $('#gCnt').textContent = B.querySelectorAll('[data-gs]:checked').length + ' / ' + stores.length + '곳 골랐습니다';
     };
     B.querySelectorAll('input[name="gtm"]').forEach(function (x) { x.onchange = syncTm; });
-    B.querySelectorAll('[data-gs]').forEach(function (x) { x.onchange = syncTm; });
+    B.querySelectorAll('[data-gs]').forEach(function (x) { x.onchange = syncTm; }); grpMount($('#gPickW .stores'), stores, 'data-gs');
     syncTm();
     var isHqSel = function () { var w = B.querySelector('input[name="gwhen"]:checked'); return !!w && w.value === REG_HQ; };
     var isWkSel = function () { var x = B.querySelector('input[name="grep"]:checked'); return isHqSel() && !!x && x.value === REG_WEEKLY; };
@@ -2406,6 +2492,7 @@
 
   function ihintHtml(it, link, mine) {   // 카드에는 상세 창에 무엇이 있는지만 짧게
     var A = isAdmin(), n = attCount('i:' + it.id), h = [];
+    if (it.rn) h.push('<span>' + ico('grid') + (A ? '명단 ' : '우리 매장 ') + it.rn + '줄</span>');
     if (it.body) h.push('<span>' + ico('file') + '내용</span>');
     if (!A && it.my && it.my.v) h.push('<span>' + ico('edit') + '우리 매장 값</span>');
     if (n) h.push('<span>' + ico('clip') + '첨부 ' + n + '개</span>');
@@ -2424,8 +2511,8 @@
       '<div data-attb="i:' + esc(it.id) + '">' + attBlock('i:' + it.id) + '</div>' +
       (meta ? '<div class="im">' + meta.innerHTML + '</div>' : '') + (prog ? prog.outerHTML : '') +
       cmBlock('i:' + it.id, it.cm, isOpen(it) || (A && it.target === '전체') ? 2 : 0);
-    var acts = ia ? Array.prototype.filter.call(ia.querySelectorAll('button[data-fill],button[data-mark],button[data-none],button[data-res],button[data-fin],button[data-edit],button[data-del]'), function (b) { return !b.closest('summary'); }) : [];
-    openDlg(it.title, body, acts.map(function (b, i) { var c = b.cloneNode(true); c.removeAttribute('data-fill'); c.removeAttribute('data-mark'); c.removeAttribute('data-none'); c.removeAttribute('data-res'); c.removeAttribute('data-fin'); c.removeAttribute('data-edit'); c.removeAttribute('data-del'); c.setAttribute('data-ivact', i); return c.outerHTML; }).join('') + '<span style="flex:1"></span><button class="btn" data-close>닫기</button>');
+    var acts = ia ? Array.prototype.filter.call(ia.querySelectorAll('button[data-fill],button[data-mark],button[data-none],button[data-res],button[data-fin],button[data-edit],button[data-copy],button[data-del]'), function (b) { return !b.closest('summary'); }) : [];
+    openDlg(it.title, body, acts.map(function (b, i) { var c = b.cloneNode(true); c.removeAttribute('data-fill'); c.removeAttribute('data-mark'); c.removeAttribute('data-none'); c.removeAttribute('data-res'); c.removeAttribute('data-fin'); c.removeAttribute('data-edit'); c.removeAttribute('data-copy'); c.removeAttribute('data-del'); c.setAttribute('data-ivact', i); return c.outerHTML; }).join('') + '<span style="flex:1"></span><button class="btn" data-close>닫기</button>');
     $$('#dlg [data-ivact]').forEach(function (b) { b.onclick = function () { var src = acts[+b.dataset.ivact]; closeDlg(); if (src) src.click(); }; });
     cmMount($('#dlgB .cmt'));
   }
@@ -2534,12 +2621,12 @@
       btn.push('<button class="btn sm" data-none="' + esc(it.id) + '" data-v="0">해당없음 취소</button>');
     } else {
     if (!A && it.type === '링크') btn.push(myDone(it) ? '<button class="btn sm" data-mark="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-mark="' + esc(it.id) + '" data-v="1">' + ico('check') + '다 했어요</button>');
-    if (!A && it.type === '양식') btn.push('<button class="btn sm ' + (myDone(it) ? '' : 'pri') + '" data-fill="' + esc(it.id) + '">' + ico('form') + (myDone(it) ? '제출 내용 고치기' : '작성하기') + '</button>');
+    if (!A && (it.type === '양식' || it.type === '명단')) btn.push('<button class="btn sm ' + (myDone(it) ? '' : 'pri') + '" data-fill="' + esc(it.id) + '">' + ico('form') + (myDone(it) ? '제출 내용 고치기' : '작성하기') + '</button>');
     if (!A && coll && !myDone(it) && noneOk(it)) btn.push('<button class="btn sm na" data-none="' + esc(it.id) + '" data-v="1" title="낼 내용이 없으면 눌러 주세요. 제출로 기록됩니다.">해당없음</button>');
     }
     if (A && coll) btn.push('<button class="btn sm pri" data-res="' + esc(it.id) + '">' + ico('list') + '제출 현황</button>');
     if (A) btn.push(it.closed ? '<button class="btn sm" data-fin="' + esc(it.id) + '" data-v="0">완료 취소</button>' : '<button class="btn sm ok" data-fin="' + esc(it.id) + '" data-v="1">' + ico('check') + '완료하기</button>');
-    if (A) btn.push('<details class="imore"><summary class="btn sm" aria-label="더 보기" title="수정·삭제">' + ico('more') + '</summary><div class="imenu"><button class="btn sm" data-edit="' + esc(it.id) + '">' + ico('edit') + '수정</button><button class="btn sm warn" data-del="' + esc(it.id) + '">' + ico('trash') + '삭제</button></div></details>');
+    if (A) btn.push('<details class="imore"><summary class="btn sm" aria-label="더 보기" title="수정·삭제">' + ico('more') + '</summary><div class="imenu"><button class="btn sm" data-edit="' + esc(it.id) + '">' + ico('edit') + '수정</button><button class="btn sm" data-copy="' + esc(it.id) + '">' + ico('copy') + '복사해서 새로 만들기</button><button class="btn sm warn" data-del="' + esc(it.id) + '">' + ico('trash') + '삭제</button></div></details>');
     var par = A && it.parent ? regFind(it.parent) : null;
     return '<article class="item' + (coll ? '' : ' ev') + (hot ? ' hot' : '') + (it.closed ? ' closed' : '') + (!A && coll && myDone(it) ? ' mine-done' : '') + '" id="it-' + esc(it.id) + '" data-iview="' + esc(it.id) + '" tabindex="0" title="눌러서 자세히 보기">' +
       '<div class="ih">' + (A && !it.pub ? '<span class="badge bd-off">비공개</span>' : '') + (perN ? '<span class="badge bd-adm">매장별 ' + perN + '곳</span>' : '') + (isOpen(it) ? '<span class="badge bd-adm">' + (A ? '대상 지정 안 함' : '해당 매장만') + '</span>' : '') + (par ? '<button class="badge bd-par" data-rgfocus="' + esc(par.id) + '" title="묶인 업무로 가기">' + ico('flow') + esc(par.title) + '</button>' : '') + '<span class="ihd">' + ddChip(it) + '</span></div>' +
@@ -2772,7 +2859,7 @@
     qrLoad = new Promise(function (ok) { var sc = document.createElement('script'); sc.src = 'qrcode.js?v=20261217k'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); })
       .then(function () { var b = $('.qrbig[data-u]'); if (b && !b.innerHTML) b.innerHTML = qrSvg(b.dataset.u); });
   }
-  function qrUrl(u) { if (u === '#card') return ''; if (passKey(u)) return location.origin + location.pathname + '?open=' + passKey(u); try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
+  function qrUrl(u) { if (u === '#card' || u === '#wear' || u === '#fix' || u === '#rec') return ''; if (passKey(u)) return location.origin + location.pathname + '?open=' + passKey(u); try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
   function qrSvg(text) {
     if (!window.qrcode) { needQr(); return ''; }
     if (!text) return '';
@@ -2837,6 +2924,7 @@
 
   /* 양식 작성 (매장) */
   function fillForm(it) {
+    if (it && it.type === '명단') return fillRoster(it);
     if (!it || !it.form || !it.form.length) return;
     var prev = it.mine && it.mine.ans || [], ph = {};
     it.form.forEach(function (q, i) { if (q.t === 'photo') ph[i] = photoRefs(prev[i]).map(function (f) { return { id: f.id, tid: f.tid, name: f.name, src: '' }; }); });
@@ -2933,12 +3021,171 @@
     };
   }
 
+  /* ---------- 명단 취합 (2026-12-29) ----------
+     본사 표(붙여넣기·엑셀) → 매장은 자기 줄만 보고 정한 칸을 채움 → 처음과 같은 줄 순서로 복사. 표를 읽는 일은 모두 이 화면에서 하고 서버에는 대경 매장 줄만 보냄 */
+  var ROS_HEAD = /^(매장|매장명|매장이름|점명|점포|점포명|점|지점|지점명|점포이름)$/, ROS_SUM = /^(합계|소계|총계|총합계|계|total)$/i;
+  function rosNorm(x) { return String(x == null ? '' : x).replace(/\s/g, '').toUpperCase(); }
+  function rosFinder(stores) {   // 적힌 이름 → 매장. 「대구성서점」·「대구성서」처럼 적어도 하나뿐이면 인정, 둘 이상이면 모름
+    var full = {}, bare = {};
+    stores.forEach(function (x) { full[rosNorm(x)] = x; var b = rosNorm(bareSt(x)); bare[b] = b in bare ? '' : x; });
+    return function (v) { var k = rosNorm(v); if (!k) return ''; return full[k] || full[k + '점'] || bare[k] || bare[k + '점'] || ''; };
+  }
+  function rosTsv(t) {   // 엑셀·구글 시트에서 복사한 글자 (칸 안 줄바꿈은 따옴표로 묶여 옴)
+    var R = [], row = [], c = '', q = false; t = String(t).replace(/\r\n?/g, '\n');
+    for (var i = 0; i < t.length; i++) {
+      var x = t.charAt(i);
+      if (q) { if (x === '"') { if (t.charAt(i + 1) === '"') { c += '"'; i++; } else q = false; } else c += x; }
+      else if (x === '"' && !c) q = true; else if (x === '\t') { row.push(c); c = ''; } else if (x === '\n') { row.push(c); R.push(row); row = []; c = ''; } else c += x;
+    }
+    if (c || row.length) { row.push(c); R.push(row); } return R;
+  }
+  function rosHtml(h) {   // 메일·웹 화면의 표
+    var T = new DOMParser().parseFromString(h, 'text/html').querySelectorAll('table'), t = null; Array.prototype.forEach.call(T, function (x) { if (!t || x.rows.length > t.rows.length) t = x; });
+    return t ? Array.prototype.map.call(t.rows, function (r) { var o = []; Array.prototype.forEach.call(r.cells, function (c) { o.push(c.textContent.replace(/\s+/g, ' ').trim()); for (var k = 1; k < c.colSpan; k++) o.push(''); }); return o; }) : [];
+  }
+  function rosParse(R, stores) {
+    var find = rosFinder(stores), hr = -1, sc = -1, w = 0, i, j;
+    R = R.map(function (r) { return r.map(function (c) { return String(c == null ? '' : c).replace(/\s*\n\s*/g, ' ').trim(); }); }); R.forEach(function (r) { w = Math.max(w, r.length); });
+    for (i = 0; i < Math.min(R.length, 20) && hr < 0; i++) for (j = 0; j < R[i].length; j++) if (ROS_HEAD.test(rosNorm(R[i][j]))) { hr = i; sc = j; break; }
+    if (sc >= 0 && !R.some(function (r, k) { return k > hr && find(r[sc]); })) { hr = -1; sc = -1; }
+    if (sc < 0) {   // 제목에 「매장」이 없으면 대경 매장 이름이 가장 많은 칸
+      var best = 0; for (j = 0; j < w; j++) { var n = R.filter(function (r) { return find(r[j]); }).length; if (n > best) { best = n; sc = j; } }
+      if (sc < 0) return { err: '표에서 대경 매장 이름을 찾지 못했습니다. 매장 이름 칸까지 함께 넣어 주세요.' };
+      for (i = 0; i < R.length; i++) if (find(R[i][sc])) { hr = i - 1; break; }
+    }
+    var rows = [], m = [], miss = {}, last = '', at = [], cut = 0;
+    for (i = hr + 1; i < R.length; i++) {
+      var r = R[i], v = r[sc] || '', any = r.some(function (c) { return c; }); if (!any) continue;
+      if (r.some(function (c) { return ROS_SUM.test(rosNorm(c)); }) && !find(v)) { last = ''; continue; }
+      var st = v ? find(v) : last; if (v) last = st;   // 합쳐진 칸이라 비어 있으면 바로 윗줄 매장
+      if (!st) { if (v) { miss[v] = 1; cut++; } continue; }
+      rows.push(r); m.push(st); at.push(i);
+    }
+    if (!rows.length) return { err: '대경 매장 줄을 찾지 못했습니다. 매장 이름을 확인해 주세요.' };
+    var used = function (c) { return (hr >= 0 && R[hr][c]) || rows.some(function (r) { return r[c]; }); }, a0 = 0, z = w - 1; while (a0 < sc && !used(a0)) a0++; while (z > sc && !used(z)) z--;
+    var H = [], cols = []; for (j = a0; j <= z; j++) { cols.push(j); H.push((hr >= 0 && R[hr][j]) || ''); }
+    rows = rows.map(function (r) { return cols.map(function (c) { return r[c] || ''; }); });
+    H = H.map(function (t, k) { return t || (k + 1) + '번째 칸'; });
+    var o = { h: H, s: sc - a0, r: rows, m: m, q: 1, x: at[at.length - 1] - at[0] + 1 - at.length, a: [] };
+    H.forEach(function (_, k) { if (k !== o.s && !rows.some(function (r) { return r[k]; })) o.a.push(k); });
+    return { ros: o, miss: Object.keys(miss), cut: cut };
+  }
+  function rosTable(o, cell, max) {
+    var L = max ? o.r.slice(0, max) : o.r;
+    return '<div class="tblw rosw"><table class="tbl rost"><thead><tr>' + o.h.map(function (t, c) { return '<th' + (o.a.indexOf(c) >= 0 ? ' class="an"' : '') + '>' + esc(t) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      L.map(function (r, i) { return '<tr>' + r.map(function (v, c) { var k = o.a.indexOf(c); return k >= 0 ? '<td class="an">' + cell(i, k, v) + '</td>' : '<td' + (/^-?[\d,]+(\.\d+)?$/.test(v) ? ' class="nu"' : '') + '>' + esc(c === o.s ? o.m[i] : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
+      (o.r.length > L.length ? '<p class="sm mut" style="margin:6px 0 0">앞 ' + L.length + '줄만 보입니다. 모두 ' + o.r.length + '줄이 들어 있습니다.</p>' : '');
+  }
+  /* 새 일정·취합 창의 「명단」 칸 */
+  function rosEd(W, it, lock) {
+    var o = null, note = null, changed = false, sheets = null, stores = st.home.stores || [];   // 문 닫은 매장도 본사가 지난 거래를 물을 수 있어 포함
+    var had = !!(it.id && it.type === '명단');
+    var load = function (R) { var p = rosParse(R, stores); if (p.err) { o = had ? o : null; note = { err: p.err }; } else { o = p.ros; note = p; changed = true; } draw(); };
+    function draw() {
+      var ns = o ? o.m.filter(function (x, i) { return o.m.indexOf(x) === i; }) : [];
+      W.innerHTML = '명단 <span class="mut">(본사가 준 표)</span>' +
+        (lock ? '<p class="sm mut" style="margin:6px 0 8px">이미 낸 매장이 있어 명단은 바꿀 수 없습니다. 제목·내용·마감일은 고칠 수 있습니다.</p>' :
+          '<div class="rosin"><textarea class="inp" id="rosT" rows="2" placeholder="엑셀이나 구글 시트에서 표를 제목 줄까지 복사한 뒤, 여기를 누르고 붙여넣어 주세요 (Ctrl+V)"></textarea><label class="btn" id="rosFL">' + ico('file') + '엑셀 파일 고르기<input type="file" id="rosF" accept=".xlsx,.xls,.xlsm" hidden></label></div>') +
+        (sheets ? '<div class="rostab" role="group" aria-label="시트 고르기">' + sheets.names.map(function (n, i) { return '<button type="button" class="' + (i === sheets.i ? 'on' : '') + '" aria-pressed="' + (i === sheets.i) + '" data-rosh="' + i + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '') +
+        (note && note.err ? '<p class="hb-alert r" role="alert">' + ico('alert') + '<span>' + esc(note.err) + '</span></p>' : '') +
+        (o ? '<div class="rosok">' + ico('check') + '<span><b>매장 ' + ns.length + '곳 · ' + o.r.length + '줄</b>을 찾았습니다. 이 ' + ns.length + '곳에만 보냅니다.</span></div>' +
+          (note && note.miss && note.miss.length ? '<p class="sm rosmiss">' + ico('info') + '<span>대경 매장이 아니거나 이름을 알 수 없는 ' + note.cut + '줄은 뺐습니다: ' + esc(note.miss.slice(0, 6).join(', ')) + (note.miss.length > 6 ? ' 외 ' + (note.miss.length - 6) : '') + '</span></p>' : '') +
+          '<div class="rosq"><b>매장이 채울 칸</b><div class="rosc">' + o.h.map(function (t, c) { if (c === o.s) return ''; var on = o.a.indexOf(c) >= 0; return '<button type="button" data-rosc="' + c + '" aria-pressed="' + on + '" class="' + (on ? 'on' : '') + '"' + (lock ? ' disabled' : '') + '>' + (on ? ico('check') : '') + esc(t) + '</button>'; }).join('') + (lock ? '' : '<button type="button" data-rosadd>+ 칸 추가</button>') + '</div></div>' +
+          rosTable(o, function (i, k, v) { return '<span class="mut">' + (v ? esc(v) : '매장이 채움') + '</span>'; }, 6) +
+          '<label class="chk" style="margin:10px 0 0"><input type="checkbox" id="rosQ"' + (o.q ? ' checked' : '') + (lock ? ' disabled' : '') + '> 빈칸 없이 모두 적어야 제출</label>' : had && !note ? '<p class="muted sm">명단 불러오는 중…</p>' : '');
+      if (lock) return;
+      $('#rosT').addEventListener('paste', function (e) {
+        var d = e.clipboardData; if (!d) return; e.preventDefault(); var t = d.getData('text/plain'), h = d.getData('text/html'), R = t.indexOf('\t') >= 0 ? rosTsv(t) : h && /<table/i.test(h) ? rosHtml(h) : [];
+        sheets = null; dlgTouched = true; if (R.length < 2) { note = { err: d.files && d.files.length ? '사진은 읽을 수 없습니다. 표를 복사하거나 엑셀 파일을 골라 주세요.' : '표로 읽지 못했습니다. 엑셀이나 시트에서 칸을 드래그해 복사해 주세요.' }; draw(); return; } load(R);
+      });
+      $('#rosF').onchange = function () {
+        var f = this.files[0]; if (!f) return; dlgTouched = true; if (f.size > 1e7) { note = { err: '10MB가 넘는 파일은 읽을 수 없습니다.' }; draw(); return; }
+        $('#rosFL').firstChild.nextSibling.textContent = '읽는 중…';
+        Promise.all([f.arrayBuffer(), loadJs(XLSXJS)]).then(function (x) {
+          var wb = window.XLSX.read(new Uint8Array(x[0]), { type: 'array' }), names = wb.SheetNames.filter(function (n) { return wb.Sheets[n] && wb.Sheets[n]['!ref']; }), get = function (i) { return window.XLSX.utils.sheet_to_json(wb.Sheets[names[i]], { header: 1, raw: false, defval: '', blankrows: true }); };
+          var i = names.findIndex(function (_, k) { return !rosParse(get(k), stores).err; }); i = i < 0 ? 0 : i;   // 대경 매장이 있는 첫 시트
+          sheets = names.length > 1 ? { names: names, i: i, get: get } : null; load(get(i));
+        }).catch(function () { note = { err: '엑셀 파일을 읽지 못했습니다. 암호가 걸려 있으면 푼 뒤 다시 골라 주세요.' }; draw(); });
+      };
+      W.querySelectorAll('[data-rosh]').forEach(function (b) { b.onclick = function () { sheets.i = +b.dataset.rosh; load(sheets.get(sheets.i)); }; });
+      W.querySelectorAll('[data-rosc]').forEach(function (b) { b.onclick = function () { var c = +b.dataset.rosc, k = o.a.indexOf(c); if (k >= 0) o.a.splice(k, 1); else { o.a.push(c); o.a.sort(function (x, y) { return x - y; }); } changed = dlgTouched = true; draw(); var n = W.querySelector('[data-rosc="' + c + '"]'); if (n) n.focus(); }; });
+      var ad = W.querySelector('[data-rosadd]'); if (ad) ad.onclick = function () { var n = prompt('새 칸 이름을 적어 주세요. 표 맨 오른쪽에 생깁니다.', '사유'); n = n && n.trim().slice(0, 60); if (!n) return; o.h.push(n); o.r.forEach(function (r) { r.push(''); }); o.a.push(o.h.length - 1); changed = dlgTouched = true; draw(); };
+      var q = $('#rosQ'); if (q) q.onchange = function () { o.q = q.checked ? 1 : 0; changed = true; };
+    }
+    draw();
+    if (had) api('rosterGet', { id: it.id }).then(function (r) { if (!r.ok) { note = { err: r.err }; } else if (!o) o = r.roster; if (W.isConnected) draw(); });
+    return { val: function () { if (had && !changed) return {}; if (!o) return { err: '명단을 넣어 주세요. 표를 붙여넣거나 엑셀 파일을 고르면 됩니다.' }; if (!o.a.length) return { err: '「매장이 채울 칸」을 하나 이상 골라 주세요.' }; return { roster: o }; } };
+  }
+  /* 매장: 우리 줄만 보고 채우기 */
+  function fillRoster(it) {
+    openDlg(it.title, skel(4), false);
+    api('rosterGet', { id: it.id }).then(function (r) {
+      if (!r.ok) { if (!told(r)) openDlg(it.title, '<p class="err">' + esc(r.err) + '</p>'); return; }
+      var pa = it.mine && it.mine.ans || {}, n = r.rows.length;
+      openDlg(it.title, (it.body ? '<p class="muted fxv" style="margin-top:0">' + fxHtml(it.body) + '</p>' : '') + '<p class="sm mut">' + period(it) + (myDone(it) ? ' · ' + esc(it.mine.at) + '에 제출함 (다시 내면 바뀝니다)' : '') + '</p><div class="ffp" id="rfP" role="status"></div><div id="rfL">' +
+        r.rows.map(function (x, no) {
+          return '<section class="rfr"><div class="rfn">' + (no + 1) + '</div><dl>' + r.h.map(function (h, c) { return c === r.s || r.a.indexOf(c) >= 0 || !x.c[c] ? '' : '<div><dt>' + esc(h) + '</dt><dd>' + esc(x.c[c]) + '</dd></div>'; }).join('') + '</dl>' +
+            r.a.map(function (c, k) { var v = pa[x.i] ? pa[x.i][k] : x.c[c]; return '<label class="fld">' + esc(r.h[c]) + '<textarea class="inp" rows="1" maxlength="500" data-ri="' + x.i + '" data-rk="' + k + '">' + esc(v || '') + '</textarea></label>'; }).join('') + '</section>';
+        }).join('') + '</div><p class="err" id="rfE" role="alert"></p>', '<button class="btn" data-close>취소</button><button class="btn pri" id="rfG">' + ico('send') + '제출하기</button>');
+      var T = $$('#rfL textarea'), fit = function (t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 200) + 'px'; };
+      var cnt = function () { var ok = r.rows.filter(function (x) { return T.filter(function (t) { return +t.dataset.ri === x.i; }).every(function (t) { return t.value.trim(); }); }).length; $('#rfP').innerHTML = '<span class="tb"><i style="width:' + Math.round(ok / n * 100) + '%"></i></span><b>우리 매장 ' + n + '줄 중 ' + ok + '줄 적음</b>' + (ok === n ? '<em class="ok">' + ico('check') + '제출할 수 있어요</em>' : ''); };
+      T.forEach(function (t) { fit(t); t.addEventListener('input', function () { fit(t); cnt(); }); }); cnt();
+      $('#rfG').onclick = function () {
+        var bad = r.q ? T.filter(function (t) { return !t.value.trim(); })[0] : null; if (bad) { $('#rfE').textContent = '비어 있는 칸이 있습니다. 모두 적은 뒤 제출해 주세요.'; bad.focus(); return; }
+        var a = {}; T.forEach(function (t) { (a[t.dataset.ri] = a[t.dataset.ri] || [])[+t.dataset.rk] = t.value.trim(); }); var b = $('#rfG'); b.disabled = true; b.textContent = '보내는 중…';
+        api('submit', { id: it.id, answers: a }).then(function (x) { b.disabled = false; b.innerHTML = ico('send') + '제출하기'; if (!x.ok) { if (!told(x)) $('#rfE').textContent = x.err; return; } it.mine = { done: true, at: x.at, ans: x.ans || a }; closeDlg(); toast('제출했습니다.'); drawChrome(); go(st.page, true); });
+      };
+    });
+  }
+  /* 지역장: 답이 채워진 표 */
+  function rosResults(r) {
+    var o = r.roster, it = r.item, by = {}, miss = r.rows.filter(function (x) { return !x.done; }).map(function (x) { return x.store; }), dn = r.rows.length - miss.length; r.rows.forEach(function (x) { by[x.store] = x; });
+    var val = function (i, k) { var x = by[o.m[i]]; return x && x.done && x.ans && x.ans[i] ? x.ans[i][k] || '' : null; };
+    var cl = function (v) { v = String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); return /^[=+@]/.test(v) ? "'" + v : v; };
+    var full = function () { return o.r.map(function (L, i) { return L.map(function (v, c) { var k = o.a.indexOf(c); if (k < 0) return v; var a = val(i, k); return a === null ? v : a; }); }); };
+    openDlg(it.title, '<div class="rosp"><b>매장 ' + dn + ' / ' + r.rows.length + '곳 제출</b><span class="tb"><i style="width:' + (r.rows.length ? dn / r.rows.length * 100 : 0) + '%"></i></span></div>' + (miss.length ? '<p class="sm" style="margin:0 0 10px"><b>미제출:</b> ' + miss.map(esc).join(', ') + '</p>' : '') +
+      '<div class="cpbar"><b>' + ico('copy') + '본사 시트에 붙여 넣기</b><label class="chk"><input type="checkbox" id="rsH"> 제목 줄도 함께</label>' + (o.x ? '' : '<button type="button" class="btn sm" id="rsA">채운 칸만 복사</button>') + '<button type="button" class="btn sm pri" id="rsT">표 전체 복사</button></div>' +
+      rosTable(o, function (i, k) { var v = val(i, k); return v === null ? '<span class="stt r">미제출</span>' : esc(v); }) + (o.x ? '<p class="sm mut" style="margin:8px 0 0">처음 표에서 대경 매장이 아닌 줄을 뺐기 때문에 줄 위치가 본사 표와 다릅니다. 표 전체를 복사해 주세요.</p>' : ''),
+      ndBtn('i', it.id, miss.length) + '<button class="btn" id="rsM"' + (miss.length ? '' : ' disabled') + '>' + ico('copy') + '미제출 매장 복사</button><button class="btn" id="rsX">' + ico('down') + '엑셀로 받기</button><button class="btn pri" data-close>닫기</button>');
+    var warn = miss.length ? ' (미제출 ' + miss.length + '곳은 빈칸)' : '';
+    $('#rsT').onclick = function () { var L = full(); if ($('#rsH').checked) L.unshift(o.h); copyText(L.map(function (x) { return x.map(cl).join('\t'); }).join('\n'), '표를 복사했습니다.' + warn); };
+    if ($('#rsA')) $('#rsA').onclick = function () { var L = full().map(function (x) { return o.a.map(function (c) { return x[c]; }); }); if ($('#rsH').checked) L.unshift(o.a.map(function (c) { return o.h[c]; })); copyText(L.map(function (x) { return x.map(cl).join('\t'); }).join('\n'), '채운 칸만 복사했습니다. 본사 시트의 첫 줄에 맞춰 붙여 넣어 주세요.' + warn); };
+    $('#rsM').onclick = function () { copyText('[' + it.title + '] 미제출 매장 (' + miss.length + '곳)\n' + miss.join('\n'), '미제출 매장 목록을 복사했습니다.'); };
+    $('#rsX').onclick = function () {
+      var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, blob = new Blob(['\ufeff' + [o.h].concat(full()).map(function (L) { return L.map(cell).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = it.title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) + '_' + st.home.today + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    };
+  }
+
+  /* 안 낸 매장 단톡방 알리기 (지역장): 보낼 글을 먼저 보여 주고, 「보내기」를 눌러야 나감. back: 취소·끝난 뒤 돌아갈 창 */
+  function ndBtn(kind, id, n, sm) { return st.home.nudge && n ? '<button type="button" class="btn' + (sm ? ' sm' : '') + '" data-nudge="' + kind + '" data-nid="' + esc(id) + '">' + ico('chat') + '단톡방에 알리기</button>' : ''; }
+  function nudgeDlg(kind, id, back) {
+    var end = function () { if (back) back(); else closeDlg(); };
+    openDlg('단톡방에 알리기', skel(3), false);
+    api('nudge', { kind: kind, id: id }).then(function (r) {
+      if (!r.ok) { if (!told(r)) openDlg('단톡방에 알리기', '<p class="err">' + esc(oldServer(r)) + '</p>'); return; }
+      if (!r.left.length) { toast('모든 매장이 냈습니다. 보낼 내용이 없습니다.'); end(); return; }
+      openDlg('단톡방에 알리기', '<p class="sm mut" style="margin-top:0">구글챗 단톡방에 아래 글이 올라갑니다.</p><div class="ndp"><b>' + esc(r.head) + '</b>' + r.lines.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '<small>🔔 허브에서 제출 → 허브 주소</small></div>' +
+        (r.last ? '<p class="hb-alert y" style="margin:12px 0 0">' + ico('info') + '<span>오늘 ' + esc(r.last) + '에 이미 보냈습니다. 한 번 더 보낼까요?</span></p>' : ''), '<button class="btn" id="ndX">취소</button><button class="btn pri" id="ndG">' + ico('send') + (r.last ? '한 번 더 보내기' : '보내기') + '</button>');
+      $('#ndX').onclick = end;
+      $('#ndG').onclick = function () {
+        var b = $('#ndG'); b.disabled = true; b.textContent = '보내는 중…';
+        api('nudge', { kind: kind, id: id, go: true }).then(function (x) {
+          if (!x.ok) { b.disabled = false; b.textContent = '보내기'; if (!told(x)) toast(x.err); return; }
+          toast(!x.left.length ? '그 사이 모든 매장이 냈습니다. 보내지 않았습니다.' : x.chat === 'sent' ? '단톡방에 ' + x.left.length + '곳을 알렸습니다.' : x.chat === 'nohook' ? '단톡방 연결(IFTTT 키)이 없어 보내지 못했습니다.' : '단톡방에 보내지 못했습니다. 잠시 뒤 다시 해 주세요.'); if (x.chat === 'sent' || !x.left.length) end(); else { b.disabled = false; b.textContent = '다시 보내기'; }
+        });
+      };
+    });
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-nudge]'); if (!b) return; e.preventDefault(); e.stopPropagation(); var k = b.dataset.nudge, id = b.dataset.nid; nudgeDlg(k, id, k === 'i' ? function () { results(id); } : null); });
+
   /* 제출 현황 (지역장) */
   function results(id) {
     var it0 = find(id);
     openDlg(it0 ? it0.title : '제출 현황', '<p class="muted">불러오는 중…</p>', false);
     api('itemResults', { id: id }).then(function (r) {
       if (!r.ok) { if (!told(r)) openDlg('제출 현황', '<p class="err">' + esc(r.err) + '</p>'); return; }
+      if (r.item.type === '명단' && r.roster) return rosResults(r);
       var it = r.item, rows = r.rows.slice().sort(function (a, b) { return (a.done === b.done) ? a.store.localeCompare(b.store, 'ko') : a.done ? 1 : -1; });
       var done = rows.filter(function (x) { return x.done; }), miss = rows.filter(function (x) { return !x.done; });
       var nas = done.filter(function (x) { return x.none; }), ansd = done.filter(function (x) { return !x.none; });   // 해당없음도 제출로 셈, 답 표에서는 뺌
@@ -2954,7 +3201,7 @@
       openDlg(it.title,
         '<div class="sum"><div class="t-g">제출<b>' + done.length + '곳</b>' + (nas.length ? '<small class="sumna">해당없음 ' + nas.length + '곳 포함</small>' : '') + '</div>' + (it.open ? '<div class="t-b">대상<b style="font-size:16px;margin-top:6px">지정 안 함</b></div>' : '<div class="t-r">미제출<b>' + miss.length + '곳</b></div>') + '<div class="t-b">' + (it.due ? '마감' : '기간') + '<b style="font-size:16px;margin-top:6px">' + (it.due ? md(it.due) : '-') + '</b></div></div>' +
         (miss.length ? '<p class="sm" style="margin:0 0 10px"><b>미제출:</b> ' + miss.map(function (x) { return esc(x.store); }).join(', ') + '</p>' : '') + (form.length && ansd.length ? '<div class="cpbar"><b>' + ico('copy') + '본부 시트에 붙여 넣기</b><label class="chk"><input type="checkbox" id="rsStore" checked> 매장 이름 칸</label><label class="chk"><input type="checkbox" id="rsHead"> 질문 줄</label><button class="btn sm pri" id="rsTsv">제출한 ' + ansd.length + '곳 표 복사</button><p class="sm mut">본부 시트에서 첫 칸을 누르고 붙여 넣으면 질문 순서대로 칸이 나뉩니다.' + (nas.length ? ' 해당없음 ' + nas.length + '곳은 답이 없어 빼고 복사합니다.' : '') + '</p></div>' : '') + table,
-        '<button class="btn" id="rsCopy"' + (miss.length ? '' : ' disabled') + '>' + ico('copy') + '미제출 매장 복사</button><button class="btn" id="rsCsv">' + ico('down') + '엑셀로 받기</button><button class="btn pri" data-close>닫기</button>');
+        ndBtn('i', it.id, it.open ? 0 : miss.length) + '<button class="btn" id="rsCopy"' + (miss.length ? '' : ' disabled') + '>' + ico('copy') + '미제출 매장 복사</button><button class="btn" id="rsCsv">' + ico('down') + '엑셀로 받기</button><button class="btn pri" data-close>닫기</button>');
       if (form.some(function (q) { return q.t === 'photo'; }) && $('#dlgB').querySelector('[data-rpf]')) {
         var tb = $('#dlgB').querySelectorAll('[data-rpf]');
         api('formPhoto', { id: it.id, mode: 'thumbs' }).then(function (pr) {
@@ -3108,20 +3355,57 @@
   }
 
 
+  /* ---------- 매장 묶음: 「매장 고르기」 위에 놓는 단추 줄. 누르면 그 매장들을 체크, 다시 누르면 풀기. 모두 체크된 상태에서 누르면 그 묶음만 남김 ---------- */
+  function grpMount(el, stores, attr) {
+    if (!el || !Array.isArray(st.home.groups)) return;
+    var W = document.createElement('div'); W.className = 'grpb'; el.parentNode.insertBefore(W, el);
+    var box = function () { return Array.prototype.slice.call(el.querySelectorAll('[' + attr + ']')); }, nm = function (b) { return stores[+b.getAttribute(attr)]; };
+    var ch = {}; stores.forEach(function (x) { var k = (x.match(/^[A-Z]+/) || [''])[0]; if (k) (ch[k] = ch[k] || []).push(x); });
+    var base = Object.keys(ch).filter(function (k) { return ch[k].length > 1 && ch[k].length < stores.length; }).map(function (k) { return { n: k === 'KM' ? '키즈마트' : k, s: ch[k] }; });
+    var wear = stores.filter(function (x) { return /^(GS|SP|FH)\s|^SE (?!경산)/.test(x); }); if (wear.length > 1) base.push({ n: '의류 매장', s: wear });
+    var list = function () { return base.concat(st.home.groups.map(function (g) { return { n: g.n, s: g.s.filter(function (x) { return stores.indexOf(x) >= 0; }), own: 1 }; }).filter(function (g) { return g.s.length; })); };
+    var draw = function () {
+      var B = box(), on = B.filter(function (b) { return b.checked; }).map(nm), L = list(), full = on.length === B.length;
+      W.innerHTML = L.map(function (g, i) { var a = !full && g.s.every(function (x) { return on.indexOf(x) >= 0; }); return '<span class="grp' + (a ? ' on' : '') + '"><button type="button" data-g="' + i + '" aria-pressed="' + a + '">' + (a ? ico('check') : '') + esc(g.n) + ' <small>' + g.s.length + '</small></button>' + (g.own ? '<button type="button" class="gx" data-gx="' + i + '" aria-label="' + esc(g.n) + ' 묶음 지우기" title="묶음 지우기">×</button>' : '') + '</span>'; }).join('') +
+        (on.length > 1 && !full && !L.some(function (g) { return g.s.length === on.length && g.s.every(function (x) { return on.indexOf(x) >= 0; }); }) ? '<button type="button" class="link" data-gs0>고른 ' + on.length + '곳을 묶음으로 저장</button>' : '');
+      W.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () {
+        var g = L[+b.dataset.g], a = b.getAttribute('aria-pressed') === 'true', i = b.dataset.g, X = box(); if (X.every(function (x) { return x.checked; })) X.forEach(function (x) { x.checked = false; });
+        X.forEach(function (x) { if (g.s.indexOf(nm(x)) >= 0) x.checked = !a; }); X[0].dispatchEvent(new Event('change', { bubbles: true })); var f = W.querySelector('[data-g="' + i + '"]'); if (f) f.focus();
+      }; });
+      var send = function (q, msg) { api('groupSave', q).then(function (r) { if (!r.ok) { if (!told(r)) toast(oldServer(r)); return; } st.home.groups = r.groups; toast(msg); if (W.isConnected) draw(); }); };
+      W.querySelectorAll('[data-gx]').forEach(function (b) { b.onclick = function () { var g = L[+b.dataset.gx]; if (confirm('「' + g.n + '」 묶음을 지울까요? 이미 보낸 취합은 그대로입니다.')) send({ name: g.n, del: true }, '묶음을 지웠습니다.'); }; });
+      var sv = W.querySelector('[data-gs0]'); if (sv) sv.onclick = function () {
+        var n = prompt('묶음 이름을 적어 주세요. (' + on.length + '곳)', ''); n = n && n.replace(/\s+/g, ' ').trim().slice(0, 20); if (!n) return;
+        if (base.some(function (g) { return g.n === n; })) { toast('이미 있는 이름입니다. 다른 이름으로 적어 주세요.'); return; }
+        if (st.home.groups.some(function (g) { return g.n === n; }) && !confirm('「' + n + '」 묶음이 이미 있습니다. 지금 고른 매장으로 바꿀까요?')) return;
+        send({ name: n, stores: on }, '「' + n + '」 묶음을 저장했습니다.');
+      };
+    };
+    el.addEventListener('change', draw); draw();
+  }
+  /* 지난 일정·취합을 복사해 새로 만들기: 제목·내용·링크·질문·대상은 그대로, 날짜·첨부·제출 기록은 비움. 매장별 내용은 링크만 이어 감 */
+  function copyItem(it) {
+    if (!it) return; var c = {}, tg = (it.targets || []).filter(function (x) { return !goneOn(x, st.home.today); }), per = {}; Object.keys(it).forEach(function (k) { c[k] = it[k]; });
+    Object.keys(it.per || {}).forEach(function (k) { if (it.per[k].l && !goneOn(k, st.home.today)) per[k] = { l: it.per[k].l }; });
+    c.id = ''; c.start = ''; c.due = ''; c.closed = ''; c.done = 0; c.per = per; c.pub = true; c.targets = tg; if (it.target !== '전체' && !it.open) c.target = tg.join(', ') || '전체';
+    var L = ['제목의 달', '마감일']; if (it.type === '명단') L.push('새 명단'); if (attCount('i:' + it.id)) L.push('첨부');
+    editItem(null, { copy: c, note: '「' + it.title + '」을 복사했습니다. ' + L.join(', ') + '만 새로 넣어 주세요.' });
+  }
+
   /* 새로 만들기·수정 (지역장) */
   function editItem(it, pre) {
     var h = st.home, isNew = !it;
-    it = it || { type: pre && pre.parent ? '링크' : '일정', title: '', body: '', start: '', due: '', link: '', form: [], target: '전체', targets: [], pub: true, parent: pre && pre.parent || '' };
-    var stores = h.stores || [], sel = it.target === '전체' || it.open ? stores.slice() : (it.targets || []).slice();
+    it = it || pre && pre.copy || { type: pre && pre.parent ? '링크' : '일정', title: '', body: '', start: '', due: '', link: '', form: [], target: '전체', targets: [], pub: true, parent: pre && pre.parent || '' };
+    var stores = pickStores((it.targets || []).concat(Object.keys(it.per || {}))), sel = it.target === '전체' || it.open ? stores.slice() : (it.targets || []).slice();
     var tmode = it.open ? 'open' : it.target === '전체' ? 'all' : 'pick';
     var qs = (it.form || []).map(function (q) { return { q: q.q, t: q.t, req: !!q.req, opts: (q.opts || []).slice() }; });
     var type = it.type, hasSubs = !isNew && isColl(it) && it.done > 0;
-    var perVals = {};
+    var ros = null, perVals = {};
     Object.keys(it.per || {}).forEach(function (k) { if (stores.indexOf(k) < 0) return; var p = it.per[k] || {}; perVals[k] = [p.v || '', p.l || ''].filter(Boolean).join(' '); });
     var perKeys = Object.keys(perVals);
     var perOnly0 = perKeys.length > 0 && tmode === 'pick' && sel.length === perKeys.length && perKeys.every(function (k) { return sel.indexOf(k) >= 0; });
-    var body =
-      '<div class="fld">구분<div class="seg">' + [['일정', '일정 (공유만)'], ['링크', '링크 취합'], ['양식', '양식 취합']].map(function (x) {
+    var body = (pre && pre.note ? '<p class="cpn">' + ico('copy') + '<span>' + esc(pre.note) + '</span></p>' : '') +
+      '<div class="fld">구분<div class="seg sg4">' + [['일정', '일정 (공유만)'], ['링크', '링크 취합'], ['양식', '양식 취합']].concat(h.ros ? [['명단', '명단 취합']] : []).map(function (x) {
         return '<label><input type="radio" name="etype" value="' + x[0] + '"' + (type === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>';
       }).join('') + '</div></div>' +
       '<p class="sm mut" id="eTypeHint" style="margin:-4px 0 6px"></p>' +
@@ -3140,7 +3424,8 @@
       '<label class="chk" id="ePerOnlyW" style="margin:8px 0 0" hidden><input type="checkbox" id="ePerOnly"' + (perOnly0 ? ' checked' : '') + '> 체크한 매장에만 보내기 (아래 「대상 매장」도 같은 매장으로 맞춥니다)</label></div>' +
 
       '<div class="fld" id="eFormW">양식 질문' + (hasSubs ? '<p class="sm" style="color:#a15c00;margin:4px 0 0">이미 제출한 매장이 있습니다. 질문 순서를 바꾸거나 지우면 답이 어긋날 수 있으니 끝에 추가만 해 주세요.</p>' : '') + '<div id="eQs"></div><button type="button" class="btn sm" id="eAddQ">' + ico('plus') + '질문 추가</button></div>' +
-      '<div class="fld">대상 매장<div class="seg">' + [['all', '전체 매장'], ['pick', '매장 고르기'], ['open', '지정 안 함']].map(function (x) {
+      '<div class="fld" id="eRosW" hidden></div>' +
+      '<div class="fld" id="eTmW">대상 매장<div class="seg">' + [['all', '전체 매장'], ['pick', '매장 고르기'], ['open', '지정 안 함']].map(function (x) {
         return '<label><input type="radio" name="etm" value="' + x[0] + '"' + (tmode === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>';
       }).join('') + '</div><p class="sm mut" id="eTmHint" style="margin:6px 0 0"></p>' +
       '<div id="ePickW"><span class="mut sm" id="eCnt"></span><div class="stores"><label class="all"><input type="checkbox" id="eAll"> 모두 고르기</label>' +
@@ -3153,10 +3438,10 @@
 
     function syncType() {
       type = B.querySelector('input[name="etype"]:checked').value;
-      $('#eLinkW').hidden = false; $('#eFormW').hidden = type !== '양식';
+      $('#eLinkW').hidden = false; $('#eFormW').hidden = type !== '양식'; var ro = type === '명단'; $('#ePerW').hidden = $('#eTmW').hidden = ro; $('#eRosW').hidden = !ro; if (ro && !ros) ros = rosEd($('#eRosW'), it, hasSubs);
       $('#eLinkOpt').textContent = type === '링크' ? '(필수: 매장이 이 링크로 가서 작성)' : '(선택)';
       $('#eDueOpt').textContent = type === '일정' ? '(선택)' : '(필수)';
-      $('#eTypeHint').textContent = type === '일정' ? '매장에 일정만 알립니다. 제출은 받지 않습니다.' : type === '링크' ? '구글 시트·폼 등 링크를 넣으면 매장이 그곳에서 작성하고 「다 했어요」를 눌러 완료합니다.' : '허브 안에서 질문을 만들고, 매장이 바로 답합니다. 결과는 엑셀로 받을 수 있습니다.';
+      $('#eTypeHint').textContent = type === '일정' ? '매장에 일정만 알립니다. 제출은 받지 않습니다.' : type === '명단' ? '본사가 준 표를 넣으면 매장은 자기 줄만 보고 빈칸을 채웁니다. 답은 처음과 같은 줄 순서로 돌려받습니다.' : type === '링크' ? '구글 시트·폼 등 링크를 넣으면 매장이 그곳에서 작성하고 「다 했어요」를 눌러 완료합니다.' : '허브 안에서 질문을 만들고, 매장이 바로 답합니다. 결과는 엑셀로 받을 수 있습니다.';
       if (type === '양식' && !qs.length) { qs.push({ q: '', t: 'short', req: true, opts: [] }); drawQs(); }
     }
     function syncTm() {
@@ -3231,6 +3516,7 @@
       $('#ePerSame').value = ''; drawPer();
     };
     $('#ePerOnly').onchange = function () { var ck = perChecked(); if ($('#ePerOnly').checked && ck.length) perTargets(ck); };
+    grpMount($('#ePickW .stores'), stores, 'data-st');
     var ated = attEd($('#eAt'), 'i:' + (it.id || ''));
     drawQs(); syncType(); syncStores(); syncTm(); drawPer(); chatBoxSync('e');
     var parHint = function () {   // 묶을 업무의 마감일 안내 · 하위 마감이 더 늦으면 경고
@@ -3259,7 +3545,7 @@
       if (type !== '일정' && !due) return err('취합은 마감일이 있어야 합니다.');
       if (type === '링크' && !safeUrl(link)) return err('링크는 https:// 로 시작하는 주소를 넣어 주세요.');
       if (link && !safeUrl(link)) return err('링크는 https:// 로 시작하는 주소만 넣을 수 있습니다.');
-      if (tmode === 'pick' && !targets.length) return err('「매장 고르기」에서 매장을 한 곳 이상 골라 주세요. 정하기 어려우면 「지정 안 함」을 고르세요.');
+      if (type !== '명단' && tmode === 'pick' && !targets.length) return err('「매장 고르기」에서 매장을 한 곳 이상 골라 주세요. 정하기 어려우면 「지정 안 함」을 고르세요.');
       if (ated.busy()) return err('첨부를 올리는 중입니다. 끝나면 다시 눌러 주세요.');
       var form = [];
       if (type === '양식') {
@@ -3271,7 +3557,9 @@
         }
         if (!form.length) return err('질문을 하나 이상 만들어 주세요.');
       }
+      if (type === '명단') { var rv = ros.val(); if (rv.err) return err(rv.err); tmode = 'all'; pm = {}; }
       var payload = { type: type, title: title, body: fxVal('#eBody'), start: start, due: due, link: link, form: form, targets: tmode === 'pick' && targets.length < stores.length ? targets : [], open: tmode === 'open', pub: $('#ePub').checked, per: pm };
+      if (type === '명단' && rv.roster) payload.roster = rv.roster;
       payload.chat = payload.pub && $('#eChat').checked;
       if ($('#ePar')) payload.parent = $('#ePar').value;
       if (!isNew) payload.id = it.id;
@@ -4122,6 +4410,245 @@
     if (TOOL_KEYS[p]) loadToolCard();
   }
 
+  /* ---------- 매출 경신 (2026-12-29) ----------
+     매출 자료(주차 갱신, 2025-01-01부터 매장별 일매출)와 매장이 적은 최고 기록을 이 화면에서 비교함. 매장매출 + 재고통합 (지역장 결정). 재고통합의 날짜별 금액은 주·월 공식값을 나눈 추정이라 매장이 실제 금액으로 고칠 수 있게 함.
+     기준(본사 시트): 일매출은 백만 원 자리, 월매출은 억 원 자리가 올라가야 경신. 오픈·리뉴얼 뒤 일 3개월, 월 1년이 지나야 대상 */
+  var REC_BASE = '2026-12-27', RU = { d: 1e6, m: 1e8 }, RNM = { d: '일매출', m: '월매출' };   // REC_BASE: 2025년 이후 문을 연 매장은 이날까지의 최고를 처음 기록으로 봄
+  function b64u(t) { return Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); }); }
+  function gunz(u8) {
+    if (window.DecompressionStream) return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    return (window.fflate ? Promise.resolve() : new Promise(function (ok, no) { var e = document.createElement('script'); e.src = 'fflate.min.js'; e.onload = ok; e.onerror = no; document.head.appendChild(e); })).then(function () { return window.fflate.gunzipSync(u8); });
+  }
+  function recSeq(day, d0, asof) {   // 일별 매장매출·재고통합 → 그때까지의 최고를 넘긴 날(달)만 [[날짜, 합계, 재고통합], …]
+    var d = [], m = [], top = 0, mt = 0, sum = 0, si = 0, F = day.off || [], N = day['int'] || [], t = Date.parse(d0 + 'T00:00:00Z');
+    for (var i = 0; i < F.length; i++) {
+      var k = new Date(t + i * 864e5).toISOString().slice(0, 10), n = Number(N[i]) || 0, v = (Number(F[i]) || 0) + n; if (k > asof) break; if (k.slice(8) === '01') sum = si = 0; sum += v; si += n;
+      if (v > top) { top = v; d.push([k, v, n]); }
+      if (new Date(t + (i + 1) * 864e5).toISOString().slice(8, 10) === '01' && sum > mt) { mt = sum; m.push([k.slice(0, 7), sum, si]); }   // 끝난 달만
+    }
+    return { d: d, m: m };
+  }
+  var recP = null;
+  function recData() {   // 매출 자료는 주 1회 바뀌므로 한 번 계산한 것을 이 기기에 두고 다시 씀
+    if (recP) return recP; var key = load(K_KEY), enc = new TextEncoder(), man; if (!key || !window.crypto || !crypto.subtle) return Promise.reject(new Error('nokey'));
+    recP = fetch('manifest.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (x) {
+      man = x; var f = man.parts.wk.f, who = isAdmin() ? '*' : st.home.account, old = null; try { old = JSON.parse(load('dg_rec') || 'null'); } catch (e) { old = null; }
+      if (old && old.f === f && old.who === who) return old;
+      return crypto.subtle.importKey('raw', enc.encode(key), 'PBKDF2', false, ['deriveKey']).then(function (km) { return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64u(man.salt), iterations: man.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); })
+        .then(function (k) { return fetch(f).then(function (r) { if (!r.ok) throw new Error('file'); return r.arrayBuffer(); }).then(function (b) { b = new Uint8Array(b); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); }); })
+        .then(function (b) { return gunz(new Uint8Array(b)); }).then(function (b) {
+          var w = JSON.parse(new TextDecoder().decode(b)), o = { f: f, who: who, asof: w.asof, d0: w.d0, s: {} };
+          Object.keys(w.day).forEach(function (n) { if (n !== '대경지역' && (who === '*' || n === who)) o.s[n] = recSeq(w.day[n], w.d0, w.asof); });
+          try { save('dg_rec', JSON.stringify(o)); } catch (e) { /* 저장 공간이 모자라면 그냥 넘어감 */ } return o;
+        });
+    }).then(function (o) { st.recD = o; return o; }, function (e) { recP = null; throw e; }); return recP;
+  }
+  function recTop(q, k, till) { var L = (q && q[k]) || [], o = null; L.forEach(function (x) { if (!till || x[0] <= till) o = { day: x[0], amt: x[1], int: x[2] }; }); return o; }
+  function addMon(d, n) { var x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + n, 1)), last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate(); x.setUTCDate(Math.min(+d.slice(8, 10), last)); return x.toISOString().slice(0, 10); }
+  function monEnd(m) { return new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10); }
+  /** 매장 하나의 지금 기록과 경신 목록. need: 매장이 확인해야 함, now: 지금 최고, ev: 확인 안 한 경신 */
+  function recCalc(x, k) {
+    var D = st.recD, q = D && D.s[x.store], auto = !!(D && x.open && x.open >= D.d0), e = x[k] || (auto ? recTop(q, k, k === 'm' ? REC_BASE.slice(0, 7) : REC_BASE) : null), o = { need: !x[k] && !auto, now: e, ev: [], auto: !x[k] && auto };
+    if (!e || !q) return o; var u = RU[k], from = [x.open, x.renew].sort().pop(), okD = from ? addMon(from, k === 'm' ? 12 : 3) : '';
+    q[k].forEach(function (r) { if (r[0] <= e.day || r[1] <= o.now.amt) return; if (Math.floor(r[1] / u) > Math.floor(o.now.amt / u) && (k === 'm' ? monEnd(r[0]) : r[0]) >= okD) o.ev.push({ store: x.store, k: k, p: o.now, day: r[0], amt: r[1], int: r[2], x: x }); o.now = { day: r[0], amt: r[1] }; });
+    return o;
+  }
+  function recNeed(x) { return x && st.recD && st.recD.s[x.store] ? (recCalc(x, 'd').need ? 1 : 0) + (recCalc(x, 'm').need ? 1 : 0) : 0; }
+  function recEvAll() { var o = []; if (st.recD && st.home.rec) st.home.rec.list.forEach(function (x) { o = o.concat(recCalc(x, 'd').ev, recCalc(x, 'm').ev); }); return o; }
+  function recNames(E) { var n = []; E.forEach(function (e) { if (n.indexOf(e.store) < 0) n.push(e.store); }); return n.slice(0, 3).join(', ') + (n.length > 3 ? ' 등 ' + n.length + '곳' : ''); }
+  function recHome() { if (!st.home.rec || st.recD || st.recTry) return; st.recTry = 1; setTimeout(function () { recData().then(function () { if (st.page === 'home' && (recEvAll().length || (!isAdmin() && recNeed(st.home.rec.list[0])))) { var y = window.scrollY; drawHome(); window.scrollTo(0, y); } }, function (e) { console.warn('매출 자료', e); }); }, 1200); }
+  function rDay(d) { return d.length === 7 ? d.slice(0, 4) + '년 ' + (+d.slice(5)) + '월' : d.replace(/-0?/g, '.'); }
+  function drawRec() {
+    $$('#sbnav [data-p="ops"], #mbar [data-p="ops"]').forEach(function (b) { b.classList.add('on'); });
+    $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#ops">매장 운영</a><span>›</span>매출 경신</div><h1>매출 경신' + phs('매장매출과 재고통합(온라인)을 더한 금액입니다') + '</h1></div></div><div id="rB"><section class="card">' + skel(5) + '</section></div>';
+    recData().then(function () { if (st.page === 'rec') recPaint(); }, function () { if (st.page === 'rec') $('#rB').innerHTML = '<section class="card"><p class="empty">매출 자료를 열지 못했습니다. 로그아웃했다가 다시 로그인해 보세요.</p></section>'; });
+  }
+  function recSend(store, items, msg, btn) {
+    if (btn) btn.disabled = true;
+    api('recSave', { store: store, items: items }).then(function (r) { if (btn) btn.disabled = false; if (!r.ok) { if (!told(r)) toast(oldServer(r)); return; } st.home.rec = { list: r.list }; if ($('#dlg').open) closeDlg(); if (st.page === 'rec') recPaint(); toast(msg); });
+  }
+  function recEvHtml(E, A) {
+    return '<ul class="wl">' + E.map(function (e, i) {
+      return '<li class="wr"><div class="wm"><div class="wt"><i class="chp c-s">' + ico('chart') + (e.k === 'm' ? '월매출' : '일매출') + ' 경신</i>' + (A ? '<b>' + esc(e.store) + '</b>' : '') + '</div><div class="rcv"><strong>' + won0(e.amt) + '</strong><span>' + rDay(e.day) + (e.k === 'd' ? ' (' + '일월화수목금토'.charAt(new Date(e.day + 'T00:00:00Z').getUTCDay()) + ')' : '') + '</span></div><div class="wx"><span>기존 ' + won0(e.p.amt) + '</span><span>' + rDay(e.p.day) + '</span></div>' + (e.int ? '<div class="wx"><span>매장 ' + won0(e.amt - e.int) + '</span><span>재고통합 ' + won0(e.int) + ' (추정)</span></div>' : '') + (A ? '' : '<label class="fld rca">실제 금액 (다르면 고쳐 주세요)<input data-rcm="' + i + '" inputmode="numeric" maxlength="14" value="' + e.amt.toLocaleString('ko-KR') + '"></label>') + '</div>' +
+        (A ? '' : '<div class="wa"><button class="btn sm" data-rcp="' + i + '">' + ico('copy') + '시트에 적을 줄 복사</button></div>') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function recLine(e) { var end = function (k, d) { return k === 'm' ? monEnd(d) : d; }; return [e.store, e.x.open || '', e.x.renew || '', end(e.k, e.p.day), e.p.amt.toLocaleString('ko-KR'), end(e.k, e.day), e.amt.toLocaleString('ko-KR')].join('\t'); }
+  function recPaint() {
+    var B = $('#rB'), A = isAdmin(), L = st.home.rec.list, E = recEvAll(), D = st.recD, u = safeUrl(st.home.recUrl), sheet = u ? '<a class="link" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">경신 내역 시트 열기 ›</a>' : '';
+    var foot = '<details class="card wrule"><summary>경신 기준</summary><ul class="endu"><li>일매출: 백만 원 자리가 올라가야 합니다 (예: 886만 → 938만). 오픈·리뉴얼 뒤 3개월이 지난 매장</li><li>월매출: 억 원 자리가 올라가야 합니다 (예: 2.8억 → 3.1억). 오픈·리뉴얼 뒤 1년이 지난 매장</li><li>매장매출과 재고통합을 더한 금액으로 봅니다</li><li>리뉴얼한 매장도 처음 문을 연 때부터의 최고 매출과 비교합니다</li></ul></details><p class="sm mut fxf">' + rDay(D.asof) + '까지의 매출 자료와 비교했습니다. 자료는 매주 바뀝니다.</p>';
+    if (A) {
+      var need = L.filter(recNeed);
+      B.innerHTML = '<section class="card"><h2>' + ico('chart') + '최고 매출을 넘긴 매장 <span class="cnt">' + E.length + '</span><span style="margin-left:auto">' + sheet + '</span></h2>' + (E.length ? recEvHtml(E, true) : '<p class="empty">새로 넘긴 매장이 없습니다.</p>') + '</section>' +
+        '<section class="card"><h2>' + ico('list') + '매장별 최고 매출' + (need.length ? ' <span class="chp c-y">확인 안 한 매장 ' + need.length + '곳</span><button class="btn sm" id="rNm" style="margin-left:auto">' + ico('copy') + '이름 복사</button>' : '') + '</h2><div class="rct"><table><thead><tr><th>매장</th><th>최고 일매출</th><th>최고 월매출</th><th></th></tr></thead><tbody>' + L.map(function (x, i) {
+          var c = function (k) { var r = recCalc(x, k); return r.need ? '<i class="chp c-y">확인 전</i>' : r.now ? '<b>' + won0(r.now.amt) + '</b><small>' + rDay(r.now.day) + '</small>' : '<small>자료 없음</small>'; }; return '<tr><td>' + esc(x.store) + '</td><td>' + c('d') + '</td><td>' + c('m') + '</td><td><button class="btn sm" data-red="' + i + '" aria-label="' + esc(x.store) + ' 고치기">고치기</button></td></tr>'; }).join('') + '</tbody></table></div></section>' + foot;
+      if ($('#rNm')) $('#rNm').onclick = function () { copyText(need.map(function (x) { return x.store; }).join(', '), '매장 이름을 복사했습니다.'); };
+      B.querySelectorAll('[data-red]').forEach(function (b) { b.onclick = function () { recDlg(L[+b.dataset.red]); }; }); return;
+    }
+    var x = L[0]; if (!x || !D.s[x.store]) { B.innerHTML = '<section class="card"><p class="empty">우리 매장 매출 자료가 아직 없습니다.</p></section>'; return; }
+    var cd = recCalc(x, 'd'), cm = recCalc(x, 'm'), need2 = cd.need || cm.need, box = function (k, r) { return '<div class="rcb"><span>최고 ' + RNM[k] + '</span>' + (r.now ? '<b>' + won0(r.now.amt) + '</b><small>' + rDay(r.now.day) + '</small><p>다음 경신은 <strong>' + won0((Math.floor(r.now.amt / RU[k]) + 1) * RU[k]) + '</strong>부터</p>' : '<small>아직 기록이 없습니다</small>') + '</div>'; };
+    B.innerHTML = (E.length ? '<section class="card"><h2>' + ico('chart') + '최고 매출을 넘겼습니다 <span class="cnt">' + E.length + '</span></h2>' + recEvHtml(E, false) + '<ol class="endu rcs"><li>ARS에서 실제 금액을 확인합니다. 재고통합의 날짜별 금액은 추정이라 조금 다를 수 있습니다.</li><li>「시트에 적을 줄 복사」를 누르고 ' + (sheet ? sheet.replace('시트 열기 ›', '시트') : '경신 내역 시트') + '의 매장명 칸에 붙여넣습니다.</li><li>인원을 적습니다.</li><li>다 적었으면 아래 단추를 누릅니다. 홈 알림이 사라집니다.</li></ol><div class="wgo"><button class="btn pri" id="rOk">' + ico('check') + '시트에 적었어요</button></div></section>' : '') +
+      (need2 ? '<section class="card" id="rF"></section>' : '<section class="card"><h2>' + ico('store') + '우리 매장 기록<button class="btn sm" id="rEd" style="margin-left:auto">고치기</button></h2><div class="rcg">' + box('d', cd) + box('m', cm) + '</div></section>') + foot;
+    var amtOf = function (i) { return Number(B.querySelector('[data-rcm="' + i + '"]').value.replace(/\D/g, '')) || 0; };
+    B.querySelectorAll('[data-rcm]').forEach(function (a) { a.addEventListener('input', function () { var n = Number(a.value.replace(/\D/g, '')); a.value = n ? n.toLocaleString('ko-KR') : ''; }); });
+    B.querySelectorAll('[data-rcp]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.rcp, e = E[i], pi = -1; E.forEach(function (z, j) { if (j < i && z.k === e.k) pi = j; }); var p = pi < 0 ? e.p : { day: e.p.day, amt: E[pi].day === e.p.day ? amtOf(pi) : e.p.amt }; copyText(recLine({ store: e.store, x: e.x, k: e.k, p: p, day: e.day, amt: amtOf(i) }), '복사했습니다. 시트의 매장명 칸에 붙여넣어 주세요.'); }; });
+    if ($('#rOk')) $('#rOk').onclick = function () { var it = [['d', cd], ['m', cm]].filter(function (z) { return z[1].ev.length; }).map(function (z) { var n = z[1].now, a = n.amt; E.forEach(function (e, i) { if (e.k === z[0] && e.day === n.day) a = amtOf(i); }); return { k: z[0], day: n.day, amt: a, ev: 1 }; }); if (it.some(function (z) { return !z.amt; })) { toast('실제 금액을 적어 주세요.'); return; } recSend(x.store, it, '새 최고 기록으로 바꿨습니다.', $('#rOk')); };
+    if ($('#rEd')) $('#rEd').onclick = function () { recDlg(x); }; if (need2) recForm($('#rF'), x);
+  }
+  function recDlg(x) { openDlg(x.store + ' 최고 매출', '<div id="rDF"></div>', false); recForm($('#rDF'), x, true); }
+  function recForm(W, x, dlg) {
+    var q = st.recD.s[x.store], id = dlg ? 'd' : 'f', T = { d: recTop(q, 'd'), m: recTop(q, 'm') }, y0 = st.recD.d0.slice(0, 4);
+    var part = function (k) {
+      var t = T[k], e = x[k], older = e && (!t || e.day !== t.day || e.amt !== t.amt), v = older ? e : t;
+      return '<fieldset class="rcf" data-k="' + k + '"><legend>최고 ' + RNM[k] + '</legend>' + (t ? '<p>' + y0 + '년부터 자료에서 가장 높은 ' + (k === 'm' ? '달은' : '날은') + ' <b>' + rDay(t.day) + ', ' + won0(t.amt) + '</b>입니다.' + (t.int ? ' (재고통합 ' + won0(t.int) + (k === 'd' ? ' 추정' : '') + ' 포함)' : '') + '</p>' : '') +
+        '<label class="ro"><input type="radio" name="rc' + k + id + '" value="0"' + (!older && t ? ' checked' : '') + (t ? '' : ' disabled') + '><span>이 기록이 가장 높습니다</span></label><label class="ro"><input type="radio" name="rc' + k + id + '" value="1"' + (older || !t ? ' checked' : '') + '><span>금액이 다르거나, ' + (+y0 - 1) + '년까지 중에 더 높은 ' + (k === 'm' ? '달이' : '날이') + ' 있습니다</span></label>' +
+        '<div class="row2" hidden><label class="fld">' + (k === 'm' ? '달<input type="month" data-rd max="' + st.recD.asof.slice(0, 7) + '"' : '날짜<input type="date" data-rd max="' + st.recD.asof + '"') + ' value="' + (v ? esc(v.day) : '') + '"></label><label class="fld">금액(원)<input data-ra inputmode="numeric" maxlength="14" placeholder="' + (k === 'm' ? '310,000,000' : '9,388,100') + '" value="' + (v ? v.amt.toLocaleString('ko-KR') : '') + '"></label></div></fieldset>';
+    };
+    W.innerHTML = (dlg ? '' : '<h2>' + ico('edit') + '우리 매장 최고 매출 확인</h2><p class="sm mut" style="margin:0 0 10px">한 번만 하면 됩니다. 다음부터는 매출 자료가 바뀔 때 허브가 비교해서 알려 줍니다.</p>') + '<form class="wf" novalidate>' + part('d') + part('m') + '<p class="err" role="alert"></p><div class="wfb">' + (dlg ? '<button type="button" class="btn" data-wx>취소</button>' : '') + '<button class="btn pri" type="submit">' + ico('check') + '저장</button></div></form>';
+    var F = W.querySelectorAll('.rcf'), on = function (f) { return f.querySelector('input[value="1"]').checked; }, sync = function () { F.forEach(function (f) { f.querySelector('.row2').hidden = !on(f); }); }; sync();
+    F.forEach(function (f) { f.addEventListener('change', sync); var a = f.querySelector('[data-ra]'); a.addEventListener('input', function () { var n = Number(a.value.replace(/\D/g, '')); a.value = n ? n.toLocaleString('ko-KR') : ''; }); });
+    var er = W.querySelector('.err'); if (dlg) W.querySelector('[data-wx]').onclick = function () { closeDlg(); };
+    W.querySelector('form').onsubmit = function (ev) {
+      ev.preventDefault(); er.textContent = ''; var it = [], bad = null;
+      F.forEach(function (f) {
+        var k = f.dataset.k, t = T[k]; if (bad) return; if (!on(f)) { it.push({ k: k, day: t.day, amt: t.amt }); return; }
+        var d = f.querySelector('[data-rd]').value, a = Number(f.querySelector('[data-ra]').value.replace(/\D/g, '')), nm = '최고 ' + RNM[k] + ': ';
+        if (!d) bad = [f, nm + (k === 'm' ? '달을' : '날짜를') + ' 골라 주세요.']; else if (!a) bad = [f, nm + '금액을 적어 주세요.']; else if (t && a < t.amt * (d >= st.recD.d0.slice(0, d.length) ? 0.9 : 1)) bad = [f, nm + '자료의 ' + won0(t.amt) + '보다 낮습니다. 날짜와 금액을 확인하거나 「이 기록이 가장 높습니다」를 골라 주세요.'];
+        else it.push({ k: k, day: d, amt: a });
+      });
+      if (bad) { er.textContent = bad[1]; bad[0].querySelector('[data-rd]').focus(); return; }
+      recSend(x.store, it, '최고 매출을 저장했습니다.', W.querySelector('[type=submit]'));
+    };
+  }
+
+  /* ---------- 우리 매장 수선 현황 (2026-12-29) ----------
+     수선처 시트를 읽기만 함. 매장이 할 일은 수선비가 나왔을 때 진행·반송을 고르는 것 하나 → 시트의 그 칸을 바로 열어 줌 */
+  var FX = { ask: ['답 필요', 'c-r', 'alert'], pre: ['입고 전', '', 'clock'], wait: ['입고 · 판정 대기', 'c-s', 'clock'], work: ['수선 중', 'c-s', 'wrench'], back: ['반송 준비', 'c-y', 'swap'], ship: ['출고 대기', 'c-gn', 'send'], out: ['수선 출고', 'c-ok', 'check'], ret: ['반송 출고', 'c-y', 'swap'], rej: ['접수 반려', 'c-y', 'alert'] };
+  function fixAsk() { return st.fix && st.fix.acc === st.home.account ? st.fix.rows.filter(function (o) { return o.k === 'ask'; }).length : 0; }
+  function fixIn(r) { r.acc = st.home.account; st.fix = r; st.fixAt = Date.now(); }
+  function fixHome() {   // 매장 홈: 수선 시트는 느려서 홈을 먼저 그리고 뒤에서 확인. 답할 것이 있을 때만 한 줄
+    if (!st.home.fix || Date.now() - (st.fixAt || 0) < 6e5) return; st.fixAt = Date.now(); var was = fixAsk();
+    api('fixGet', {}).then(function (r) { if (!r.ok || !st.home) return; fixIn(r); if (st.page === 'home' && fixAsk() !== was) { var y = window.scrollY; drawHome(); window.scrollTo(0, y); } });
+  }
+  function drawFix() {
+    $$('#sbnav [data-p="ops"], #mbar [data-p="ops"]').forEach(function (b) { b.classList.add('on'); });
+    var A = isAdmin(), n = A ? '매장 수선 현황' : '우리 매장 수선 현황';
+    $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#ops">매장 운영</a><span>›</span>' + n + '</div><h1>' + n + phs('수선처(리더스코리아) 시트를 읽어서 보여 줍니다. 접수는 지금처럼 구글 폼으로 합니다') + '</h1></div><div class="pha"><button class="btn" id="fxRe">' + ico('swap') + '새로 읽기</button></div></div><div id="fB"><section class="card">' + skel(5) + '</section></div>';
+    $('#fxRe').onclick = function () { fixGo(true); }; fixGo(false);
+  }
+  function fixGo(fresh) {
+    var b = $('#fxRe'); if (b) b.disabled = true;
+    api('fixGet', { fresh: fresh ? 1 : 0 }).then(function (r) {
+      if (r.ok) fixIn(r); if (st.page !== 'fix') return; if (b) b.disabled = false;
+      if (!r.ok) { if (!told(r)) { if (fresh && $('#fB .fxl')) toast(r.err); else $('#fB').innerHTML = '<section class="card"><p class="empty">' + esc(oldServer(r)) + '</p></section>'; } return; }
+      fixPaint(r); if (fresh) toast('새로 읽었습니다.');
+    });
+  }
+  function fixRow(o, r) {
+    var A = isAdmin(), f = FX[o.k] || FX.wait, d = function (x) { return Math.round((new Date(r.today) - new Date(x)) / 864e5); }, end = o.k === 'out' || o.k === 'ret', w = '';
+    if (o.k === 'pre' && d(o.day) >= 10) w = '접수한 지 ' + d(o.day) + '일인데 입고 기록이 없습니다. 보냈는지 확인해 주세요.';
+    else if (['wait', 'work', 'back', 'ship'].indexOf(o.k) >= 0 && o.in && d(o.in) >= 14) w = '입고한 지 ' + d(o.in) + '일 됐습니다. 수선처에 확인해 보세요.';
+    var job = o.fix || o.want;
+    return '<li class="wr' + (o.k === 'ask' ? ' ask' : '') + '"><div class="wm"><div class="wt"><i class="chp ' + f[1] + '">' + ico(f[2]) + f[0] + (end ? ' ' + md(o.out) : '') + '</i><b>' + esc(o.no) + '</b>' + (A ? '<em>' + esc(o.store) + '</em>' : '') + '</div>' +
+      '<div class="wp">' + esc(o.b + ' ' + o.s) + ' <span>' + esc(o.z) + '</span></div>' +
+      (job || o.cost ? '<div class="wp">' + (o.cost ? '<strong>수선비 ' + esc(/^[\d,]+$/.test(o.cost) ? won0(o.cost.replace(/,/g, '')) : o.cost) + '</strong>' : '') + (job ? (o.cost ? ' ' : '') + '<span>' + esc(job) + '</span>' : '') + '</div>' : '') +
+      '<div class="wx"><span>접수 ' + md(o.day) + '</span>' + (o.in ? '<span>입고 ' + md(o.in) + '</span>' : '') + (o.ans ? '<span>매장 답: ' + esc(o.ans.replace('요청', '')) + '</span>' : '') + '</div>' +
+      (o.memo ? '<p class="ww mm"><span>수선처: ' + esc(o.memo) + '</span></p>' : '') + (w ? '<p class="ww">' + ico('alert') + '<span>' + w + '</span></p>' : '') + '</div>' +
+      (o.k === 'ask' ? '<div class="wa"><a class="btn sm' + (A ? '' : ' pri') + '" data-fxgo target="_blank" rel="noopener noreferrer" href="' + esc(r.url + '#gid=' + o.gid + '&range=' + o.col + o.row) + '">' + (A ? '시트에서 보기' : '시트에서 답하기') + '</a></div>' : '') + '</li>';
+  }
+  function fixPaint(r) {
+    var B = $('#fB'), P = function (L) { return '<ul class="wl fxl">' + L.map(function (o) { return fixRow(o, r); }).join('') + '</ul>'; }, G = function (ks) { return r.rows.filter(function (o) { return ks.indexOf(o.k) >= 0; }); };
+    var a = G(['ask']), g = G(['pre', 'wait', 'work', 'back', 'ship']), e = G(['out', 'ret', 'rej']), top = e.slice(0, 5), more = e.slice(5);
+    B.innerHTML = (a.length ? '<section class="card fxa"><h2>' + ico('alert') + '매장 답이 필요한 수선 <span class="cnt">' + a.length + '</span></h2><p class="sm mut" style="margin:0 0 8px">고객에게 수선비를 안내한 뒤, 시트의 「진행여부」 칸에서 진행요청이나 반송요청을 골라 주세요. 답이 없으면 수선하지 않고 돌아올 수 있습니다.</p>' + P(a) + '</section>' : '') +
+      '<section class="card"><h2>' + ico('wrench') + '진행 중 <span class="cnt">' + g.length + '</span></h2>' + (g.length ? P(g) : '<p class="empty">진행 중인 수선이 없습니다.</p>') + '</section>' +
+      '<section class="card"><h2>' + ico('check') + '끝난 수선 <span class="mut sm">최근 4개월</span></h2>' + (e.length ? P(top) + (more.length ? '<details class="fxm"><summary>' + more.length + '건 더 보기</summary>' + P(more) + '</details>' : '') : '<p class="empty">최근 4개월 동안 끝난 수선이 없습니다.</p>') + '</section>' +
+      '<p class="sm mut fxf">' + esc(r.at.slice(5).replace('-', '/')) + ' 기준 · 10분마다 새로 읽습니다. 매장명을 다르게 적은 접수는 안 보일 수 있습니다. <a class="link" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">수선 시트 열기 ›</a></p>';
+    B.querySelectorAll('[data-fxgo]').forEach(function (x) { x.addEventListener('click', function () { st.fxWait = 1; }); });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden || !st.fxWait) return; st.fxWait = 0; if (st.page === 'fix') fixGo(true); });   // 시트에서 답하고 돌아오면 저절로 새로 읽음
+
+  /* ---------- 의류 구매 대장 (2026-12-29) ----------
+     매장: 구매를 적음 → 지역장: 확인하고 「본사 시트에 넣기」 → 본사 시트 다음 빈 줄에 들어감. 규정 안내는 표시만 하고 막지 않음 */
+  var WD = null, wEd = null;   // WD: 서버 자료, wEd: 고치는 건 ID
+  function drawWear() {
+    $$('#sbnav [data-p="hr"], #mbar [data-p="hr"]').forEach(function (b) { b.classList.add('on'); });
+    var A = isAdmin(); $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#hr">인사·근태</a><span>›</span>의류 구매 대장</div><h1>의류 구매 대장' + phs(A ? '매장이 적은 구매를 확인하고 본사 시트에 한 번에 넣습니다' : '직원이 산 의류를 적으면 지역장이 확인하고 본사에 냅니다') + '</h1></div>' + (A ? '<div class="pha"><button class="btn" id="wAdd">' + ico('plus') + '대신 적기</button></div>' : '') + '</div><div id="wB">' + '<section class="card">' + skel(5) + '</section></div>';
+    if (A) $('#wAdd').onclick = function () { wearDlg(null); };
+    api('wearGet', {}).then(function (r) { if (st.page !== 'wear') return; if (!r.ok) { if (!told(r)) $('#wB').innerHTML = '<section class="card"><p class="empty">' + esc(oldServer(r)) + '</p></section>'; return; } wPaint(r); });
+  }
+  function wPaint(r) {
+    WD = r; if (st.home.wear) st.home.wear.n = r.open.filter(function (o) { return o.st === (isAdmin() ? '확인전' : '돌려보냄'); }).length;
+    var B = $('#wB'); if (!B || st.page !== 'wear') return;
+    B.innerHTML = (r.err ? '<div class="hb-alert y">' + ico('info') + '<span>' + esc(r.err) + '</span></div>' : '') + (isAdmin() ? wAdmin(r) : wStore(r));
+    if (!isAdmin()) wearForm($('#wF'), null);
+    B.querySelectorAll('[data-wed]').forEach(function (b) { b.onclick = function () { wearDlg(r.open.filter(function (o) { return o.id === b.dataset.wed; })[0]); }; });
+    B.querySelectorAll('[data-wdel]').forEach(function (b) { b.onclick = function () { var o = r.open.filter(function (x) { return x.id === b.dataset.wdel; })[0]; if (!confirm(o.name + '님 구매를 지울까요?')) return; api('wearDel', { id: o.id }).then(function (x) { if (!x.ok) { if (!told(x)) toast(x.err); return; } wPaint(x); toast('지웠습니다.'); }); }; });
+    B.querySelectorAll('[data-wbk]').forEach(function (b) { b.onclick = function () { var o = r.open.filter(function (x) { return x.id === b.dataset.wbk; })[0], w = prompt(o.store + '에 돌려보내는 까닭을 적어 주세요.', o.w[0] || ''); if (!w || !w.trim()) return; api('wearBack', { id: o.id, why: w }).then(function (x) { if (!x.ok) { if (!told(x)) toast(x.err); return; } wPaint(x); toast('매장에 돌려보냈습니다. 매장 홈에 알림이 뜹니다.'); }); }; });
+    var ck = B.querySelectorAll('[data-wck]'), go2 = $('#wPush'); if (!go2) return;
+    var cnt = function () { var n = Array.prototype.filter.call(ck, function (c) { return c.checked; }).length; go2.disabled = !n; go2.innerHTML = ico('send') + '본사 시트에 ' + n + '건 넣기'; }; ck.forEach(function (c) { c.onchange = cnt; }); cnt();
+    go2.onclick = function () {
+      var ids = Array.prototype.filter.call(ck, function (c) { return c.checked; }).map(function (c) { return c.dataset.wck; }); if (!confirm('본사 시트 대경지역 탭에 ' + ids.length + '건을 넣을까요?\n넣은 뒤에는 허브에서 고칠 수 없습니다.')) return;
+      go2.disabled = true; go2.textContent = '넣는 중…';
+      api('wearPush', { ids: ids }).then(function (x) {
+        if (!x.ok) { cnt(); if (!told(x)) toast(x.err); return; } wPaint(x);
+        var ok = x.res.filter(function (z) { return z.ok; }), bad = x.res.filter(function (z) { return !z.ok; }), nt = ok.filter(function (z) { return z.note || z.dup; });
+        if (!bad.length && !nt.length) { toast('본사 시트에 ' + ok.length + '건을 넣었습니다. (' + ok[0].row + (ok.length > 1 ? '~' + ok[ok.length - 1].row : '') + '행)'); return; }
+        openDlg('넣은 결과', '<p><b>' + ok.length + '건을 넣었습니다.</b></p>' + (bad.length ? '<p class="err">넣지 못한 ' + bad.length + '건</p><ul class="endu">' + bad.map(function (z) { return '<li>' + esc(z.store + ' ' + z.name) + ': ' + esc(z.err) + '</li>'; }).join('') + '</ul>' : '') + (nt.length ? '<p class="sm"><b>확인할 것</b></p><ul class="endu">' + nt.map(function (z) { return '<li>' + z.row + '행 ' + esc(z.name) + ': ' + (z.dup ? '본사 시트에 이미 있어 새로 적지 않았습니다' : esc(z.note)) + '</li>'; }).join('') + '</ul>' : ''));
+      });
+    };
+  }
+  function won0(n) { return n ? Number(n).toLocaleString('ko-KR') + '원' : ''; }
+  function wRow(o, A) {
+    var p = o.prod, back = o.st === '돌려보냄', done = o.st === '넣음';
+    return '<li class="wr' + (back ? ' bk' : '') + '">' + (A && !done ? (back ? '<span class="wck0"></span>' : '<input type="checkbox" class="wck" data-wck="' + esc(o.id) + '"' + (o.w.length ? '' : ' checked') + ' aria-label="' + esc(o.name) + ' 고르기">') : '') +
+      '<div class="wm"><div class="wt"><b>' + esc(o.name) + '</b><span>' + esc(o.no) + '</span>' + (A ? '<em>' + esc(o.store) + '</em>' : '') + (done ? '<i class="chp c-ok">' + ico('check') + '본사 ' + esc(o.row) + '행</i>' : back ? '<i class="chp c-r">돌려보냄</i>' : A ? '' : '<i class="chp">지역장 확인 전</i>') + '</div>' +
+      '<div class="wp">' + (p ? esc((p.b + ' ' + p.n).trim()) + ' <span>' + (p.man ? '직접 적음 · 입고 ' + md(p.d) : esc(p.s + ' / ' + p.c)) + '</span>' : '<span>상품 정보 없음</span>') + '</div><div class="wx"><span>' + esc(o.code) + '</span><span>' + esc(o.kind + ' ' + o.size) + '</span><span>구매 ' + md(o.day) + '</span>' + (p && p.p ? '<span>결제 ' + won0(Math.round(p.p / 2)) + '</span>' : '') + '</div>' +
+      (back && o.why ? '<p class="ww rd">' + ico('alert') + '<span>지역장: ' + esc(o.why) + '</span></p>' : '') + ((o.w || []).map(function (w) { return '<p class="ww">' + ico('info') + '<span>' + esc(w) + '</span></p>'; }).join('')) + '</div>' +
+      (done ? '' : '<div class="wa"><button class="btn sm" data-wed="' + esc(o.id) + '">고치기</button>' + (A ? (back ? '' : '<button class="btn sm" data-wbk="' + esc(o.id) + '">돌려보내기</button>') : '') + '<button class="btn sm" data-wdel="' + esc(o.id) + '" aria-label="' + esc(o.name) + ' 구매 지우기">' + ico('trash') + '</button></div>') + '</li>';
+  }
+  function wAdmin(r) {
+    var P = r.open.filter(function (o) { return o.st === '확인전'; }), K = r.open.filter(function (o) { return o.st === '돌려보냄'; }), warn = P.filter(function (o) { return o.w.length; }).length;
+    return '<section class="card"><h2>' + ico('hglass') + '확인할 구매 <span class="cnt">' + P.length + '</span></h2>' + (P.length ? (warn ? '<p class="sm mut" style="margin:0 0 8px">확인할 점이 있는 ' + warn + '건은 체크를 풀어 두었습니다. 괜찮으면 체크하고 넣어 주세요.</p>' : '') + '<ul class="wl">' + P.map(function (o) { return wRow(o, true); }).join('') + '</ul><div class="wgo"><button class="btn pri" id="wPush"></button></div>' : '<p class="empty">새로 적은 구매가 없습니다.</p>') + '</section>' +
+      (K.length ? '<section class="card"><h2>' + ico('swap') + '매장에 돌려보낸 것 <span class="cnt">' + K.length + '</span></h2><ul class="wl">' + K.map(function (o) { return wRow(o, true); }).join('') + '</ul></section>' : '') +
+      '<section class="card"><h2>' + ico('check') + '본사 시트에 넣은 것 <span class="mut sm">최근 20건</span><a class="link" style="margin-left:auto" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">본사 시트 열기 ›</a></h2>' + (r.done.length ? '<ul class="wl">' + r.done.map(function (o) { return wRow(o, true); }).join('') + '</ul>' : '<p class="empty">아직 없습니다.</p>') + '</section>';
+  }
+  function wStore(r) {
+    return '<div class="wg"><section class="card" id="wF"></section><div><section class="card"><h2>' + ico('clist') + '우리 매장 구매</h2>' + (r.open.length + r.done.length ? '<ul class="wl">' + r.open.concat(r.done).map(function (o) { return wRow(o, false); }).join('') + '</ul>' : '<p class="empty">아직 적은 구매가 없습니다.</p>') + '</section>' +
+      '<details class="card wrule"><summary>구매 규정</summary><ul class="endu"><li>한 사람이 한 달에 한 번, 상·하의 1벌까지</li><li>같은 상품은 한 매장에서 2장까지</li><li>정상가의 50% (카드 결제 가능)</li><li>근무할 때 입을 수 있는 옷만 (파카·패딩·민소매·스커트 등은 안 됨)</li><li>입고 후 3주가 지난 상품만</li></ul></details></div></div>';
+  }
+  function wearDlg(o) { openDlg(o ? '구매 고치기' : '구매 대신 적기', '<div id="wDF"></div>', false); wearForm($('#wDF'), o, true); }
+  function wearForm(W, o, dlg) {
+    var A = isAdmin(), x = o || { store: A ? '' : st.home.account, name: '', no: '', code: '', size: '', kind: '', day: st.home.today }, prod = o ? o.prod : null, asked = o ? o.code : '';
+    var id = dlg ? 'd' : 'f', F = function (k) { return W.querySelector('[data-w="' + k + '"]'); };
+    W.innerHTML = (dlg ? '' : '<h2>' + ico('edit') + '구매 적기</h2>') + '<form class="wf" autocomplete="off" novalidate>' + (A ? '<label class="fld">매장<select data-w="store"><option value="">매장 고르기</option>' + WD.stores.map(function (n) { return '<option' + (n === x.store ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<div class="row2"><label class="fld">구매자 이름<input data-w="name" maxlength="20" list="wNm' + id + '" value="' + esc(x.name) + '" placeholder="이름"></label><label class="fld">사번<input data-w="no" inputmode="numeric" maxlength="7" value="' + esc(x.no) + '" placeholder="숫자 7자리"></label></div><datalist id="wNm' + id + '"></datalist>' +
+      '<label class="fld">상품코드<input data-w="code" inputmode="numeric" maxlength="7" value="' + esc(x.code) + '" placeholder="0으로 시작하는 숫자 7자리"></label><div class="wpd" aria-live="polite" hidden></div><div class="wmn" hidden><label class="fld">상품명<input data-w="mn" maxlength="60" placeholder="브랜드와 상품명"></label><div class="row2"><label class="fld">정가<input data-w="mp" inputmode="numeric" maxlength="9" placeholder="109,000"></label><label class="fld">입고일<input type="date" data-w="md" max="' + esc(st.home.today) + '"></label></div></div>' +
+      '<div class="row2"><div class="fld">구분<div class="seg">' + ['상의', '하의'].map(function (k) { return '<label><input type="radio" name="wk' + id + '" value="' + k + '"' + (x.kind === k ? ' checked' : '') + '><span>' + k + '</span></label>'; }).join('') + '</div></div><label class="fld">사이즈<input data-w="size" maxlength="10" value="' + esc(x.size) + '" placeholder="M, 095 등"></label></div>' +
+      '<label class="fld">구매일<input type="date" data-w="day" max="' + esc(st.home.today) + '" value="' + esc(x.day) + '"></label><p class="err" role="alert"></p><div class="wfb">' + (dlg ? '<button type="button" class="btn" data-wx>취소</button>' : '') + '<button class="btn pri" type="submit">' + ico('check') + (o ? (o.st === '돌려보냄' ? '고쳐서 다시 내기' : '저장') : '적기') + '</button></div></form>';
+    var buyers = function () { var s = A ? F('store').value : x.store; return WD.buyers.filter(function (b) { return b.store === s; }); };
+    var dl = function () { W.querySelector('datalist').innerHTML = buyers().map(function (b) { return '<option value="' + esc(b.name) + '">' + esc(b.no) + '</option>'; }).join(''); }; dl(); if (A) F('store').onchange = dl;
+    F('name').addEventListener('input', function () { var n = F('name').value.trim(), b = buyers().filter(function (z) { return z.name === n; })[0]; if (b) F('no').value = b.no; });
+    var pd = W.querySelector('.wpd'), show2 = function (h, c) { pd.hidden = !h; pd.className = 'wpd' + (c ? ' ' + c : ''); pd.innerHTML = h; };
+    var mb = W.querySelector('.wmn'), mpv = function () { return Number(F('mp').value.replace(/\D/g, '')) || 0; };
+    if (prod && prod.man) { F('mn').value = prod.n; F('mp').value = prod.p.toLocaleString('ko-KR'); F('md').value = prod.d; prod = null; }
+    var pp = function () { var none = !prod && F('code').value.length === 7; mb.hidden = !none;
+      if (!prod) { var ok1 = none && F('md').value ? addDays(F('md').value, 21) : '', bad1 = ok1 && F('day').value < ok1; return show2(none ? '<b>본사 상품 목록에 없는 코드입니다.</b><span>숫자를 다시 확인해 주세요. 새 상품이면 아래를 직접 적어 주세요.</span>' + (mpv() ? '<span><strong>결제 ' + won0(Math.round(mpv() / 2)) + '</strong></span>' : '') + (bad1 ? '<em>' + ico('alert') + md(ok1) + '부터 살 수 있는 상품입니다 (입고 후 3주)</em>' : '') : '', 'y'); } var d = F('day').value, e = prod.ok && d < prod.ok; show2('<b>' + esc(prod.b + ' ' + prod.n) + '</b><span>' + esc(prod.s + ' / ' + prod.c) + '</span><span>정가 ' + won0(prod.p) + ' → <strong>결제 ' + won0(Math.round(prod.p / 2)) + '</strong></span>' + (e ? '<em>' + ico('alert') + md(prod.ok) + '부터 살 수 있는 상품입니다 (입고 후 3주)</em>' : ''), e ? 'y' : ''); };
+    if (o) pp(); F('day').onchange = pp; F('md').onchange = pp; F('mp').addEventListener('input', function () { var n = mpv(); F('mp').value = n ? n.toLocaleString('ko-KR') : ''; pp(); });
+    F('code').addEventListener('input', function () {
+      var i = F('code'), c = i.value.replace(/\D/g, ''); if (c !== i.value) i.value = c; if (c.length !== 7) { prod = null; asked = ''; mb.hidden = true; show2(''); return; } if (c === asked) return; asked = c; prod = null; mb.hidden = true; show2('<span>상품 찾는 중…</span>');
+      api('wearLook', { code: c }).then(function (r) { if (F('code').value !== c) return; if (!r.ok) { show2(''); return; } prod = r.prod; pp(); });
+    });
+    F('no').addEventListener('input', function () { F('no').value = F('no').value.replace(/\D/g, ''); });
+    var cx = W.querySelector('[data-wx]'); if (cx) cx.onclick = askClose;
+    W.querySelector('form').onsubmit = function (e) {
+      e.preventDefault(); var k = W.querySelector('input[type=radio]:checked'), v = { store: A ? F('store').value : x.store, name: F('name').value.trim(), no: F('no').value, code: F('code').value, size: F('size').value.trim(), kind: k ? k.value : '', day: F('day').value };
+      var bad = A && !v.store ? ['store', '매장을 골라 주세요.'] : !v.name ? ['name', '구매자 이름을 적어 주세요.'] : !/^\d{6,7}$/.test(v.no) ? ['no', '사번은 숫자 7자리입니다.'] : v.code.length !== 7 ? ['code', '상품코드는 숫자 7자리입니다.'] : !v.kind ? ['', '상의인지 하의인지 골라 주세요.'] : !v.size ? ['size', '사이즈를 적어 주세요.'] : !v.day ? ['day', '구매일을 골라 주세요.'] : null, man = !mb.hidden;
+      if (!bad && man) { bad = !F('mn').value.trim() ? ['mn', '상품명을 적어 주세요.'] : !mpv() ? ['mp', '정가를 적어 주세요.'] : !F('md').value ? ['md', '입고일을 골라 주세요.'] : null; v.man = { n: F('mn').value.trim(), p: mpv(), d: F('md').value }; }
+      var E = W.querySelector('.err'); if (bad) { E.textContent = bad[1]; if (bad[0]) F(bad[0]).focus(); return; } E.textContent = ''; var b = W.querySelector('[type=submit]'), h0 = b.innerHTML; b.disabled = true; b.textContent = '저장 중…';
+      api('wearSave', { id: o ? o.id : '', x: v, manOk: 1 }).then(function (r) { b.disabled = false; b.innerHTML = h0; if (!r.ok) { if (!told(r)) E.textContent = r.err; return; } if (dlg) closeDlg(); wPaint(r); toast(o ? '고쳤습니다.' : '적었습니다.' + (A ? '' : ' 지역장이 확인하면 본사 시트에 들어갑니다.')); });
+    };
+  }
+
   /* ---------- 관리자 카드 (2026-12-25): 점장은 지난 내용에서 바뀐 것만 고쳐 제출 → 취합 시트에 자동 기입. 지역장은 취합 현황 ----------
      평가 이력·지역장 종합의견·현재 등급은 서버가 점장에게 보내지 않음. 적던 내용은 이 기기에 저장하지 않음(개인정보) */
   var CD = null, cdPass = '';   // CD: {ym, due, cards:[{id, who, mgr, f, t, F(고친 값), T(고친 표), pic, sub}], i(보는 카드)}
@@ -4162,7 +4689,13 @@
     cdGate('');
   }
   function cdPaint(h) { $('#page').innerHTML = cdHead() + h; var b = $('[data-cdback]'); if (b) b.onclick = function (e) { e.preventDefault(); go('hr'); }; }
+  function cdHeld() {
+    CD = null; cdPass = '';
+    cdPaint('<section class="card cdgate" id="cdHeld"><h2>' + ico('lock') + '지역장 확인을 기다리고 있어요</h2><p class="mut sm">비밀번호를 새로 정해서 관리자 카드만 잠시 잠갔습니다. 개인정보를 지키기 위한 절차이고, 지역장님이 확인하면 열립니다. 다른 업무는 그대로 쓸 수 있습니다.</p><button class="btn" id="cdRe">다시 확인</button></section>');
+    $('#cdRe').onclick = function () { cdOpen({}); };
+  }
   function cdGate(err) {
+    if (st.home.cardHold) return cdHeld();
     CD = null; cdPass = '';
     cdPaint('<form class="card cdgate" id="cdG"><h2>' + ico('lock') + '비밀번호 확인</h2><p class="mut sm">개인정보가 있어 한 번 더 확인합니다. 허브에 들어올 때 쓰는 비밀번호입니다.</p>' +
       '<label class="fld">비밀번호<input type="password" id="cdPw" autocomplete="current-password" maxlength="60"></label>' + (err ? '<p class="hb-alert r" role="alert">' + ico('alert') + '<span>' + esc(err) + '</span></p>' : '') +
@@ -4174,6 +4707,7 @@
     if (!done) cdPaint('<section class="card">' + skel(6) + '</section>');
     api('cardOpen', q).then(function (r) {
       if (r.code === 'AUTH') return;
+      st.home.cardHold = r.code === 'HOLD';
       if (!r.ok) { cdPass = ''; if (st.page === 'card') cdGate(q.pw || r.code !== 'PW' ? oldServer(r) : ''); return; }
       cdPass = r.pass; var i = CD ? CD.i : 0; r.i = Math.min(i, Math.max(0, r.cards.length - 1)); r.cards.forEach(function (c) { c.F = {}; c.T = {}; }); r.t0 = Date.now(); var w = CD && CD.want; CD = r; if (w) r.cards.forEach(function (c, i) { if (c.id === w) r.i = i; });
       if (st.page === 'card') cdDraw();
@@ -4377,7 +4911,7 @@
       cdPaint('<section class="card cdsum"><div class="cdl"><b>' + cdYm(r.ym) + ' 취합</b>' + (W.length ? cdDue(r) : '<span class="chp c-ok">' + ico('check') + '모두 제출</span>') + '<a class="btn sm" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + ico('ext') + '취합 시트 열기</a></div>' +
         '<div class="cdnum"><div><b>' + D.length + '</b><small>/ ' + r.stores.length + '곳</small><span>제출</span></div><div class="' + (W.length ? 'w' : '') + '"><b>' + W.length + '</b><small>곳</small><span>아직</span></div><div><b>' + chg.length + '</b><small>곳</small><span>바뀐 내용 있음</span></div></div>' +
         '<div class="cdpg"><i style="width:' + (r.stores.length ? D.length / r.stores.length * 100 : 0) + '%"></i></div></section><div class="cda">' +
-        (W.length ? '<section class="card"><h2>' + ico('hglass') + '아직 안 낸 매장 <span class="cnt">' + W.length + '</span></h2><div class="cdch">' + W.map(function (s) { var n = s.cards.filter(function (c) { return !c.sub; }); return '<span>' + esc(s.store) + (n.length < s.cards.length ? ' <small>' + esc(n[0].who) + ' 남음</small>' : '') + '</span>'; }).join('') + '</div></section>' : '') +
+        (W.length ? '<section class="card"><h2>' + ico('hglass') + '아직 안 낸 매장 <span class="cnt">' + W.length + '</span><span style="margin-left:auto">' + ndBtn('c', 'card', W.length, 1) + '</span></h2><div class="cdch">' + W.map(function (s) { var n = s.cards.filter(function (c) { return !c.sub; }); return '<span>' + esc(s.store) + (n.length < s.cards.length ? ' <small>' + esc(n[0].who) + ' 남음</small>' : '') + '</span>'; }).join('') + '</div></section>' : '') +
         (function () { var B = []; r.stores.forEach(function (s) { s.cards.forEach(function (c) { if (c.sub && c.sub.miss) B.push('<li><b>' + esc(s.store) + '</b> ' + esc(c.who) + '<span>' + esc(c.sub.miss) + '</span></li>'); }); }); return B.length ? '<section class="card"><h2>' + ico('alert') + '빈칸이 남은 사람 <span class="cnt">' + B.length + '</span></h2><ul class="cdbl">' + B.join('') + '</ul></section>' : ''; })() +
         (r.moves && r.moves.length ? '<section class="card"><h2>' + ico('people') + '추가·이동·승급·퇴사 <span class="cnt">' + r.moves.length + '</span></h2><ul class="cdbl cdml">' + r.moves.map(function (m) { return '<li><em class="' + (m.kind === '추가' || m.kind === '승급' ? 'a' : m.kind === '퇴사' ? 'x' : 'm') + '">' + esc(m.kind) + '</em><b>' + esc(m.store) + '</b> ' + esc(m.who) + '<span>' + (m.to ? esc(m.to) + '으로 · ' : '') + md(m.day) + '</span></li>'; }).join('') + '</ul></section>' : '') +
         '<section class="card cdc"><h2>' + ico('edit') + '바뀐 내용 <span class="cnt">' + chg.length + '</span></h2>' + (chg.length ? chg.map(function (s) {
@@ -4799,13 +5333,33 @@
   }
 
   /* ---------- 계정 관리 (지역장) ---------- */
+  /* 스스로 비밀번호를 새로 정한 매장: 지역장이 점장에게 물어보고 확인하면 관리자 카드가 열림 */
+  function holdDlg(store, at) {
+    openDlg('비밀번호를 새로 정한 매장', '<p><b>' + esc(store) + '</b>에서 비밀번호를 새로 정했습니다.' + (at ? ' <span class="mut">' + esc(String(at).slice(5).replace('-', '/')) + '</span>' : '') + '</p><p class="muted sm">점장님 본인이 바꾼 것인지 확인해 주세요. 확인하기 전까지 이 매장의 관리자 카드(개인정보)만 잠겨 있습니다.</p>',
+      '<button class="btn" id="hdNo">본인이 아니에요</button><button class="btn pri" id="hdOk">본인이 맞아요 · 잠금 풀기</button>');
+    $('#hdOk').onclick = function () {
+      api('cardHoldOff', { account: store }).then(function (r) {
+        if (!r.ok) { if (!told(r)) toast(oldServer(r)); return; }
+        st.home.holds = (st.home.holds || []).filter(function (x) { return x.store !== store; }); closeDlg(); toast(store + ' 관리자 카드를 열었습니다.');
+        if (st.page === 'acct') drawAcct(); else if (st.page === 'home') drawHome();
+      });
+    };
+    $('#hdNo').onclick = function () { closeDlg(); go('acct'); setTimeout(function () { toast(store + ' 줄의 「초기화」를 누르면 그 비밀번호를 쓸 수 없게 됩니다.'); }, 300); };
+  }
+  /* 매장 운영 종료·되돌리기 */
+  function endDlg(store, day) {
+    var add = !store; openDlg(add ? '운영 종료 매장 추가' : store + ' 운영 종료', (add ? '<label class="fld">매장<select id="enS"><option value="">매장 고르기</option>' + (st.home.stores || []).filter(function (x) { return !(st.home.ended || {})[x]; }).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select></label>' : '') + '<label class="fld">마지막 영업일<input type="date" id="enD" value="' + esc(day || st.home.today) + '"></label><ul class="endu"><li>다음 날부터 「전체 매장」 취합·공지·정기 업무와 근무현황에서 빠집니다.</li><li>지난 기록과 이미 낸 답은 그대로 남습니다.</li><li>그 매장을 직접 골라 보낸 취합은 계속 보입니다. 로그인도 됩니다.</li></ul>',
+      (day ? '<button class="btn" id="enX" style="margin-right:auto">다시 운영 중으로</button>' : '') + '<button class="btn" data-close>취소</button><button class="btn pri" id="enOk">저장</button>');
+    var send = function (d) { api('storeEnd', { store: store, day: d }).then(function (r) { if (!r.ok) { if (!told(r)) toast(oldServer(r)); return; } st.home.ended = r.ended; closeDlg(); toast(d ? store + ' 마지막 영업일 ' + md(d) + ' 저장했습니다.' : store + ' 운영 중으로 되돌렸습니다.'); drawAcct(); reload(true); }); };
+    $('#enOk').onclick = function () { if (add) { store = $('#enS').value; if (!store) { $('#enS').focus(); return; } } var v = $('#enD').value; if (v) send(v); else $('#enD').focus(); }; if (day) $('#enX').onclick = function () { send(''); };
+  }
   function drawAcct() {
     var head = '<div class="ph"><div><div class="crumb">홈<span>›</span>계정 관리</div><h1>계정 관리' + phs('매장 계정의 비밀번호 발급·초기화와 잠금 해제') + '</h1></div></div>';
     $('#page').innerHTML = head + '<div class="card">' + skel(7) + '</div>';
     apiC('acct', 'accounts', {}, function (r) {
       if (st.page !== 'acct') return;
       if (!r.ok) { if (!told(r)) $('#page').innerHTML = head + '<div class="hb-alert r">' + esc(r.err) + '</div>'; return; }
-      var rows = r.rows, stores = rows.filter(function (x) { return x.account !== '지역장'; }), n = stores.length;
+      var rows = r.rows.filter(function (x) { return !x.ended || x.ended >= st.home.today; }), gone = r.rows.filter(function (x) { return x.ended; }), stores = rows.filter(function (x) { return x.account !== '지역장'; }), n = stores.length;
       var issued = stores.filter(function (x) { return x.issued; }).length, changed = stores.filter(function (x) { return x.issued && !x.mustChange; }).length,
         locked = rows.filter(function (x) { return x.locked; }).length, noG = rows.filter(function (x) { return !x.google; }).length;
       var kp = [['t-b', 'key', '발급', issued, '/ ' + n + '곳'], ['t-g', 'check', '본인 비밀번호로 변경', changed, '/ ' + n + '곳'], ['t-r', 'lock', '잠김', locked, '곳'], ['t-y', 'alert', '구글계정 없음', noG, '곳']];
@@ -4813,10 +5367,13 @@
         '<div class="grid">' + kp.map(function (x) { return '<div class="card kpi c3" style="cursor:default"><span class="ki ' + x[0] + '">' + ico(x[1]) + '</span><div><div class="kt">' + x[2] + '</div><div class="kv">' + x[3] + '<small>' + x[4] + '</small></div></div></div>'; }).join('') +
         '<section class="card c12"><div class="tblw" style="max-height:none"><table class="tbl"><thead><tr><th>계정</th><th>상태</th><th class="hide-m">마지막 로그인</th><th><span class="vh">비밀번호 발급</span></th></tr></thead><tbody>' +
         rows.map(function (x) {
-          var s = !x.google ? '<span class="stt r">구글계정 없음</span>' : !x.issued ? '<span class="stt w">미발급</span>' : x.locked ? '<span class="stt r">잠김</span>' : x.mustChange ? '<span class="stt w">초기 비번 사용 중</span>' : '<span class="stt ok">정상</span>';
-          var btns = x.account === '지역장' ? '' : (x.locked ? '<button class="btn sm" data-unlock="' + esc(x.account) + '">잠금 해제</button> ' : '') + '<button class="btn sm" data-reset="' + esc(x.account) + '">' + (x.issued ? '초기화' : '발급') + '</button>';
+          var s = !x.google ? '<span class="stt r">구글계정 없음</span>' : !x.issued ? '<span class="stt w">미발급</span>' : x.locked ? '<span class="stt r">잠김</span>' : x.hold ? '<span class="stt w">새로 정함 · 확인 필요</span>' : x.mustChange ? '<span class="stt w">초기 비번 사용 중</span>' : '<span class="stt ok">정상</span>';
+          var btns = x.account === '지역장' ? '' : (x.hold ? '<button class="btn sm pri" data-hold="' + esc(x.account) + '" data-at="' + esc(x.hold) + '">확인</button> ' : '') + (x.locked ? '<button class="btn sm" data-unlock="' + esc(x.account) + '">잠금 해제</button> ' : '') + '<button class="btn sm" data-reset="' + esc(x.account) + '">' + (x.issued ? '초기화' : '발급') + '</button>';
           return '<tr><td>' + esc(x.account) + '</td><td>' + s + '</td><td class="hide-m mut">' + esc(x.lastLogin || '-') + '</td><td style="text-align:right;white-space:nowrap">' + btns + '</td></tr>';
-        }).join('') + '</tbody></table></div><p class="hint">초기화하면 그 매장은 모든 기기에서 로그아웃되고, 새 초기 비밀번호로 다시 로그인해 바꿔야 합니다. 초기 비밀번호는 이 화면에서 한 번만 보입니다.</p></section></div>';
+        }).join('') + '</tbody></table></div><p class="hint">초기화하면 그 매장은 모든 기기에서 로그아웃되고, 새 초기 비밀번호로 다시 로그인해 바꿔야 합니다. 초기 비밀번호는 이 화면에서 한 번만 보입니다.</p></section>' +
+        (r.rows.some(function (x) { return x.ended !== undefined; }) ? '<section class="card c12 goneb"><h2>' + ico('store') + '운영 종료 매장 <span class="mut sm">새 취합과 근무현황에서 빠짐</span><button class="link" data-end="">+ 추가</button></h2>' + (gone.length ? '' : '<p class="empty">운영을 마친 매장이 없습니다.</p>') + gone.map(function (x) { return '<div class="goner"><b>' + esc(x.account) + '</b><span>마지막 영업일 ' + md(x.ended) + '</span><button class="btn sm" data-end="' + esc(x.account) + '" data-day="' + esc(x.ended) + '">바꾸기</button></div>'; }).join('') + '</section>' : '') + '</div>';
+      $$('#page [data-end]').forEach(function (b) { b.onclick = function () { endDlg(b.dataset.end, b.dataset.day); }; });
+      $$('#page [data-hold]').forEach(function (b) { b.onclick = function () { holdDlg(b.dataset.hold, b.dataset.at); }; });
       $$('#page [data-reset]').forEach(function (b) {
         b.onclick = function () {
           var a = b.dataset.reset;
@@ -4934,7 +5491,7 @@
 
   /* 지역장: 근무표 (1주·2주·한 달 / 한눈에·자세히) */
   function shiftAdminHtml(d, ro) {   // ro: 점장 화면의 지역 전체 보기 (읽기만)
-    var days = d.days, hm = holMap(d), today = st.home.today, nStore = d.allStores.length, S = st.sh, dense = true, SP = ro || shMob() ? 7 : S.span, MOB = shMob();
+    var days = d.days, hm = holMap(d), today = st.home.today, nOn = function (dd) { return d.allStores.filter(function (s) { return !goneOn(s, dd); }).length; }, S = st.sh, dense = true, SP = ro || shMob() ? 7 : S.span, MOB = shMob();
     var focus = days.indexOf(today) >= 0 ? today : days[0], out = '';
     var cellOf = function (s, dd) { var k = s + '|' + dd, o = d.rows[k], p = d.pend[k]; return { o: o, p: p, show: p && p.state === '대기' ? p : o }; };
     var fk = { mgr: 0, real: 0, any: 0, low: 0, notes: 0 };
@@ -4943,7 +5500,7 @@
       var rn = realN(d, o, s, focus); if (rn != null) { fk.real += rn; fk.any++; if (rn <= 1) fk.low++; }
     });
     days.forEach(function (dd) { d.stores.forEach(function (s) { var c = cellOf(s, dd); if (c.show && c.show.note) fk.notes++; }); });
-    var kp = [['b', (focus === today ? '오늘' : md(focus)) + ' 점장 근무', fk.mgr, '/ ' + nStore], ['g', '실 근무 합계', fk.any ? fk.real : '-', fk.any ? '명' : ''],
+    var kp = [['b', (focus === today ? '오늘' : md(focus)) + ' 점장 근무', fk.mgr, '/ ' + nOn(focus)], ['g', '실 근무 합계', fk.any ? fk.real : '-', fk.any ? '명' : ''],
       ['r', '1명 이하', fk.low, '곳'], ['y', '확인 대기', d.pendList.length, '일'], ['n', '비고', fk.notes, '건']];
     var kpi = '<div class="kch">' + kp.filter(function (x) { return x[0] !== 'y' && !(ro && x[0] === 'n'); }).map(function (x) { return '<span class="kc ' + x[0] + (x[0] === 'r' && x[2] ? ' on' : '') + '">' + x[1] + ' <b>' + x[2] + '</b><small>' + x[3] + '</small></span>'; }).join('') + '</div>';
     if (!ro && !d.imported) out += '<div class="hb-alert y">' + ico('alert') + '<span>예전 구글 시트의 12월 근무 기록을 아직 옮기지 않았습니다.</span><button class="btn sm" data-imp>12월 기록 가져오기</button></div>';
@@ -4993,7 +5550,7 @@
         (h && SP !== 31 && !MOB ? '<em>' + esc(h.name) + '</em>' : '') + (h && h.pay ? '<i class="pay">수당</i>' : '') + '</th>';
     }).join('');
     var thead = '<tr><th class="sl"><span class="vh">매장</span></th>' + head + '</tr>';
-    var foot = '<tr class="ft"><th class="sl">' + (MOB ? '점장' : '점장 근무') + '</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '"><b>' + c.mgr + '</b><small>/' + nStore + '</small></td>'; }).join('') + '</tr>' +
+    var foot = '<tr class="ft"><th class="sl">' + (MOB ? '점장' : '점장 근무') + '</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '"><b>' + c.mgr + '</b><small>/' + nOn(days[i]) + '</small></td>'; }).join('') + '</tr>' +
       '<tr class="ft low"><th class="sl">' + (MOB ? '1명↓' : '1명 이하') + '</th>' + cnt.map(function (c, i) { return '<td class="' + (c.low ? 'on' : '') + dcls(days[i], i) + '">' + (c.low ? c.low + (MOB ? '' : '곳') : '–') + '</td>'; }).join('') + '</tr>' +
       '<tr class="ft tot"><th class="sl">' + (MOB ? '실 근무' : '실 근무 합계') + '</th>' + cnt.map(function (c, i) { return '<td class="' + dcls(days[i], i).trim() + '">' + (c.any ? c.real : '–') + '</td>'; }).join('') + '</tr>';
     out += '<section class="card c12 sgcard' + (S.full ? ' sgfull' : '') + '">' + (ro ? '<div class="sgbar"><h2 class="sgh">' + ico('people') + '지역 전체 근무 <small>' + md(days[0]) + ' ~ ' + md(days[days.length - 1]) + ' · 모든 매장에 똑같이 보입니다 · 지역장 확인을 마친 내용</small></h2>' + kpi + '</div>' : rangeNav(d, true, kpi)) +
@@ -5503,15 +6060,15 @@
       var hm = holMap(d), ho = hm[h.today], body, nm = function (s) { return shortStore(esc(s)); };   // 채널(KM·ST 등)을 붙여 이름이 같은 매장을 구분 (2026-12-24). 이미 esc 된 HTML
       var hol = ho ? '<div class="hb-alert ' + (ho.pay ? 'y' : 'b') + '">' + ico('cal') + '<span>오늘은 ' + esc(ho.name) + ' · 근무하면 ' + (ho.pay ? '휴일 근무수당' : '대체휴무가 생깁니다') + '</span></div>' : '';
       if (A) {
-        var off = [], low = [], notes = [], work = 0, blank = 0, real = 0, any = 0;
-        d.allStores.forEach(function (s) {
+        var off = [], low = [], notes = [], work = 0, blank = 0, real = 0, any = 0, AS = d.allStores.filter(function (s) { return !goneOn(s, h.today); });
+        AS.forEach(function (s) {
           var k = s + '|' + h.today, o = d.rows[k], p = d.pend[k], sh = p && p.state === '대기' ? p : o;
           if (sh && sh.note) notes.push({ s: nm(s), t: sh.note, pend: sh === p });
           if (!o || !o.status) { blank++; return; }
           if (isWork(o.status)) work++; else off.push({ s: nm(s), v: o.status });
           var rn = realN(d, o, s, h.today); if (rn != null) { real += rn; any++; if (rn <= 1) low.push({ s: nm(s), n: rn }); }
         });
-        var k = [['b', '점장 근무', work, '/ ' + d.allStores.length, 'calu'], ['g', '실 근무 합계', any ? real : '-', any ? '명' : '', 'people'], ['r', '1명 이하', low.length, '곳', 'alert'], ['y', '미입력', blank, '곳', 'hglass']];
+        var k = [['b', '점장 근무', work, '/ ' + AS.length, 'calu'], ['g', '실 근무 합계', any ? real : '-', any ? '명' : '', 'people'], ['r', '1명 이하', low.length, '곳', 'alert'], ['y', '미입력', blank, '곳', 'hglass']];
         body = hol + '<div class="shkp hc">' + k.map(function (x) { return '<div class="kpc ' + x[0] + '"><span>' + ico(x[4]) + x[1] + '</span><b>' + x[2] + '<small>' + x[3] + '</small></b></div>'; }).join('') + '</div>' +
           (low.length ? '<div class="hcl r"><b>1명 이하</b>' + low.map(function (x) { return '<span class="hcp r">' + x.s + ' <em>' + x.n + '</em></span>'; }).join('') + '</div>' : '') +
           (off.length ? '<div class="hcl"><b>휴무·연차</b>' + off.map(function (x) { return '<span class="hcp">' + x.s + ' ' + chip(x.v) + '</span>'; }).join('') + '</div>' : '') +
@@ -5521,8 +6078,8 @@
         var s = d.stores[0], days = weekDays(w[0]);
         var wait = days.filter(function (dd) { var p = d.pend[s + '|' + dd]; return p && p.state === '대기'; }).length;
         var rej = days.filter(function (dd) { var p = d.pend[s + '|' + dd]; return p && p.state === '반려'; }).length;
-        var blankN = days.filter(function (dd) { return !d.rows[s + '|' + dd] && !d.pend[s + '|' + dd]; }).length;
-        shiftTop(days.filter(function (dd) { return !d.rows[s + '|' + dd] && !d.pend[s + '|' + dd]; }));
+        var blankN = days.filter(function (dd) { return !goneOn(s, dd) && !d.rows[s + '|' + dd] && !d.pend[s + '|' + dd]; }).length;
+        shiftTop(days.filter(function (dd) { return !goneOn(s, dd) && !d.rows[s + '|' + dd] && !d.pend[s + '|' + dd]; }));
         var tn = (function () { var k = s + '|' + h.today, o = d.pend[k] || d.rows[k]; return o && o.note; })();
         body = hol + '<div class="shwk">' + days.map(function (dd) {
           var k = s + '|' + dd, o = d.pend[k] || d.rows[k], rn = realN(d, o, s, dd);
@@ -5550,7 +6107,7 @@
     }
     enterApp();   // 예전엔 로그인 확인(me)을 먼저 따로 물어봤음 → 홈 자료 요청 하나로 합침 (로그인이 끝났으면 홈 요청이 알려 줌)
   }
-  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#card"]'); if (!a) return; e.preventDefault(); if ($('#dlg').open) closeDlg(); go('card'); });
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#card"],a[href="#wear"],a[href="#fix"],a[href="#rec"]'); if (!a) return; e.preventDefault(); if ($('#dlg').open) closeDlg(); go(a.getAttribute('href').slice(1)); });
   window.__hubTest = { regEdit: regEdit, regFocus: regFocus, editNotice: editNotice, noticeReads: noticeReads, drawHome: drawHome,  st: st, go: go, drawShell: drawShell, show: show, editItem: editItem, results: results, fillForm: fillForm, find: find, drawShift: drawShift, holDlg: holDlg, shiftEditor: shiftEditor, edMount: edMount, edRows: edRows, openEdit: openEdit, loadAtt: loadAtt, attHtml: attHtml };
   start();
 })();
