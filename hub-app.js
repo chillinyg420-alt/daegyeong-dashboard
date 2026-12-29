@@ -77,6 +77,10 @@
     chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     won: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+    apps: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+    cart: '<path d="M3 4h2l2.5 11h10l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/>',
+    cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 3 9 3 12 0v-5"/>',
+    card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'
   };
   function ico(k, cls) { return '<svg class="svi ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (IC[k] || '') + '</svg>'; }
@@ -572,7 +576,7 @@
   /* 다시 열 때 바로 보여 주기 (2026-12-23): 마지막 홈 자료를 이 기기에 두었다가, 같은 날 다시 열면 기다리지 않고 먼저 그려 놓고
    * 뒤에서 최신 자료를 받아 바꿈. 날짜가 바뀌면 D-day가 틀어지므로 쓰지 않음. 보관 방식은 로그인 정보와 같음(로그인 유지 안 하면 그 창에서만). */
   function kstToday() { return new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
-  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); h.menus.forEach(function (m) { if (m.card) m.url = '#card'; }); st.home = h;
+  function homeIn(h) { h.items = h.items || []; splitPromo(h); splitNotices(h); h.menus = cleanMenus(h.menus); h.sites = h.menus.filter(function (m) { return m.menu === 'site' && safeUrl(m.url); }); h.menus = h.menus.filter(function (m) { return m.menu !== 'site'; }); h.menus.forEach(function (m) { if (m.card) m.url = '#card'; }); st.home = h;
     window.DG_STORE = h.role === 'admin' ? '대경지역' : h.account || ''; }   // 매출 화면이 처음 보여 줄 매장 (app.js myStore)
   function homeKeep(h) { try { save(K_HOMEC, JSON.stringify(h)); } catch (e) { /* 저장 공간이 모자라면 그냥 넘어감 */ } }
   function homeCached() {
@@ -776,6 +780,7 @@
   }
   function drawChrome() {
     var h = st.home, s = stats(), n = isAdmin() ? s.live.length : s.todo.length, al = alerts();
+    $('#siteBtn').innerHTML = ico('apps') + '<b>사이트</b>'; $('#siteBtn').hidden = !(st.home.sites || []).length;
     $('#tbDate').textContent = h.today.slice(5).replace('-', '월 ') + '일 (' + h.weekday + ') 기준';
     $('#sbnav').innerHTML = menus().map(function (m) {
       var c = m[0] === 'sched' && n ? '<span class="cnt">' + n + '</span>' : '';
@@ -850,9 +855,10 @@
 
   /* 상단 알림·내 계정 */
   function togglePop(id) {
-    ['#bellPop', '#mePop'].forEach(function (p) { if (p !== id) $(p).hidden = true; });
+    ['#bellPop', '#mePop', '#sitePop'].forEach(function (p) { if (p !== id) $(p).hidden = true; });
     var el = $(id); el.hidden = !el.hidden;
-    if (!el.hidden) id === '#bellPop' ? drawBell() : drawMe();
+    if (!el.hidden) id === '#bellPop' ? drawBell() : id === '#sitePop' ? drawSites() : drawMe();
+    $('#siteBtn').setAttribute('aria-expanded', !$('#sitePop').hidden);
   }
   /* 다크 모드: 기기마다 따로 기억 (이 브라우저에만 저장) */
   var SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
@@ -870,9 +876,10 @@
   }
   if ($('#themeBtn')) { $('#themeBtn').onclick = function () { themeSet(!document.documentElement.classList.contains('dk')); }; themePaint(); }
   $('#bell').onclick = function (e) { e.stopPropagation(); togglePop('#bellPop'); };
+  $('#siteBtn').onclick = function (e) { e.stopPropagation(); togglePop('#sitePop'); };
   $('#me').onclick = function (e) { e.stopPropagation(); togglePop('#mePop'); };
   document.addEventListener('click', function (e) {
-    if (!e.target.closest('.pop')) { $('#bellPop').hidden = true; $('#mePop').hidden = true; }
+    if (!e.target.closest('.pop')) { $('#bellPop').hidden = true; $('#mePop').hidden = true; $('#sitePop').hidden = true; $('#siteBtn').setAttribute('aria-expanded', 'false'); }
     if (!e.target.closest('#tbSearch')) { $('#sres').hidden = true; $('#tbSearch').classList.remove('open'); }
   });
   function drawBell() {
@@ -882,6 +889,15 @@
       return '<div class="pi' + uc(t[0]) + '" data-item="' + esc(it.id) + '"><span class="tag ' + t[0] + '">' + t[1] + '</span><div><b>' + esc(it.title) + '</b><div class="sm muted">' + (isAdmin() ? subTxt(it) : '아직 제출하지 않았어요') + '</div></div></div>';
     }).join('') : '<p class="empty">급한 알림이 없습니다.</p>');
     $$('#bellPop [data-item]').forEach(function (d) { d.onclick = function () { $('#bellPop').hidden = true; focusItem(d.dataset.item); }; });
+  }
+  /* 자주 가는 사이트 (2026-12-29): 허브 시트 「메뉴」 탭에서 메뉴가 「사이트」인 줄. 주소는 로그인한 뒤 서버에서만 받음 — 이 공개 파일에 적지 말 것 */
+  var SITE_IC = [[/ARS/i, 'box'], [/이솔|ERP/i, 'chart'], [/챗/, 'chat'], [/온라인몰/, 'cart'], [/수선/, 'wrench'], [/LMS|교육/i, 'cap'], [/W2P|인쇄/i, 'print'], [/경비|카드/, 'card']];
+  function siteIco(n) { var x = SITE_IC.filter(function (r) { return r[0].test(n); })[0]; return x ? x[1] : 'globe'; }
+  function drawSites() {
+    $('#sitePop').innerHTML = '<h4>자주 가는 사이트</h4><div class="sites">' + (st.home.sites || []).map(function (m) {
+      return '<a href="' + esc(safeUrl(m.url)) + '" target="_blank" rel="noopener noreferrer" title="' + esc(m.desc || m.name) + '">' + ico(siteIco(m.name)) + '<span>' + esc(m.name) + '</span></a>';
+    }).join('') + '</div>';
+    $$('#sitePop a').forEach(function (a) { a.addEventListener('click', function () { $('#sitePop').hidden = true; $('#siteBtn').setAttribute('aria-expanded', 'false'); }); });
   }
   function drawMe() {
     $('#mePop').innerHTML = '<h4>' + esc(isAdmin() ? '지역장 (관리자)' : st.home.account + ' 점장님') + '</h4><div class="pmenu">' +
@@ -921,6 +937,7 @@
     var hit = function (s) { return String(s || '').toLowerCase().indexOf(q) >= 0; }, out = [];
     menus().forEach(function (m) { if (hit(m[1])) out.push({ t: m[1], s: '메뉴', p: m[0], ic: m[2] }); });
     st.home.items.forEach(function (it) { if (hit(it.title) || hit(fxPlain(it.body))) out.push({ t: it.title, s: TYPE[it.type][0] + ' · ' + period(it), item: it.id, ic: TYPE[it.type][2] }); });
+    (st.home.sites || []).forEach(function (m) { if (hit(m.name) || hit(m.desc)) out.push({ t: m.name, s: '자주 가는 사이트', url: safeUrl(m.url), ic: siteIco(m.name) }); });
     st.home.menus.forEach(function (m) { if (!menuOf(m.menu)) return; if (hit(m.name) || hit(m.desc)) out.push({ t: m.name, s: (menuOf(m.menu) || [])[1] || '도구', url: m.name === '매출 대시보드' ? SALES_URL : safeUrl(m.url), p: m.menu, ic: 'file' }); });
     (regList() || []).forEach(function (r) { if (hit(r.title) || hit(r.note) || hit(r.how)) out.push({ t: r.title, s: (regIsHq(r) ? '본사 보고' : '정기 업무') + (r.due ? ' · 마감 ' + md(r.due) : ''), ic: regIsHq(r) ? 'send' : 'swap', f: function () { regFocus(r.id); } }); });
     (st.home.notices || []).forEach(function (n) { if (n.id && (hit(n.title) || hit(fxPlain(n.body)))) out.push({ t: n.title, s: '공지 · ' + n.date, ic: 'mega', f: function () {
