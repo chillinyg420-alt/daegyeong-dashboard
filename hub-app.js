@@ -3330,9 +3330,10 @@
       g.innerHTML = L.map(function (t) {
         var a = toolAgg(t, A);
         var chips = a.keys.length ? a.keys.map(function (k) { return '<span class="tsp">' + esc(k) + ' <b>' + a.s[k] + '</b></span>'; }).join('') : '<span class="sm mut">진행 중인 건 없음</span>';
-        return '<div class="tst"><div class="tsh"><b>' + esc(t.name) + '</b><a class="link" href="' + esc(safeUrl(t.url)) + '" target="_blank" rel="noopener noreferrer">열기 ›</a></div>' +
+        return '<div class="tst"><div class="tsh"><b>' + esc(t.name) + '</b></div>' +
           (t.err ? '<p class="err sm">' + esc(t.err) + '</p>' : '<div class="tsn"><b>' + a.total + '</b><small>건 진행 중' + (t.k === 'stock' && !A && a.out ? ' · 보낼 것 ' + a.out + '건' : '') + '</small></div><div class="tss">' + chips + '</div>' +
-            '<div class="sm mut">' + kpiMon(r.ym) + ' 접수 ' + a.mi + '건 · 마무리 ' + a.mf + '건</div>' + (A ? '<button class="btn sm" data-tsd="' + t.k + '">' + ico('list') + '매장별 보기</button>' : '')) + '</div>';
+            '<div class="sm mut">' + kpiMon(r.ym) + ' 접수 ' + a.mi + '건 · 마무리 ' + a.mf + '건</div>') +
+            '<div class="tsf"><a class="btn sm" href="' + esc(safeUrl(t.url)) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(t.name) + ' 열기">열기 ›</a>' + (A && !t.err ? '<button class="btn sm" data-tsd="' + t.k + '" aria-label="' + esc(t.name) + ' 매장별 보기">' + ico('list') + '매장별 보기</button>' : '') + '</div></div>';
       }).join('') || '<p class="empty">보여 줄 도구가 없습니다.</p>';
       g.querySelectorAll('[data-tsd]').forEach(function (b) { b.onclick = function () { toolDetail(r, b.dataset.tsd); }; });
     };

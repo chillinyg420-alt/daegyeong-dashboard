@@ -2532,3 +2532,7 @@ html.dk .sites a{border-color:#3a322b}html.dk .sites a .svi{color:#9db8ff}html.d
 @media(max-width:700px){.rcg{grid-template-columns:1fr}.rcb+.rcb{border-left:0;border-top:1px solid var(--line);padding:14px 0 0}#rB .wa{padding-left:0}#rB .wa .btn{flex:1;justify-content:center;min-height:44px}.rct td,.rct th{padding:9px 4px}.rct table{font-size:13px}}
 #rB .rcs{margin-bottom:12px}
 #rB .rca{max-width:260px;margin:10px 0 0}
+/* 도구 진행 현황 (2026-12-29): 도구마다 세로줄로 나누고, 「열기」는 그 도구 아래쪽 단추로 */
+#page .tsf{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}#page .tsf .btn{align-self:stretch}
+@media(min-width:701px){#page .tsg{gap:14px 0;overflow:hidden;margin-left:-18px}#page .tst,#page.hm .tst{padding:4px 18px;margin-left:-1px;border-left:1px solid var(--line)}}
+@media(max-width:700px){#page .tsf .btn{min-height:42px;flex:1;justify-content:center}}
