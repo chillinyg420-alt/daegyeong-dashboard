@@ -2588,3 +2588,22 @@ html.dk .sites a{border-color:#3a322b}html.dk .sites a .svi{color:#9db8ff}html.d
 #page.pg-lib .vki,#page.pg-lib .vti{flex:0 0 36px;width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
 .tlx .qrb,.tlx .qrb:hover{transform:none;top:auto;right:auto;box-shadow:none}.edf,.shf{width:100%;flex:1 1 100%}
 .edf>summary,.shf>summary{width:100%;box-sizing:border-box}
+
+/* 자료실: 연출 가이드(슬라이드)와 같은 크림 바탕·주아체 (2026-12-30) */
+#page.pg-lib,dialog.vbig{--gb:#fff6e6;--gc:#fffdf8;--gl:#ebddbf;--gi:#2a2b4a;--gs:#6b6a86;--jua:Jua,'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif}
+html.dk #page.pg-lib,html.dk dialog.vbig{--gb:#221d19;--gc:#2b2520;--gl:#43392f;--gi:#f6ead6;--gs:#b9ab9a}
+#page.pg-lib .vwrap{background:var(--gb);border-radius:18px;padding:16px;gap:18px}
+#page.pg-lib .vlist,#page.pg-lib .vview{border:0;box-shadow:none;background:none;padding:0}
+#page.pg-lib .vgrp{margin:0 0 14px}
+#page.pg-lib .vcat{font-family:var(--jua);font-size:19px;font-weight:400;color:var(--gi);padding:4px 4px 6px}#page.pg-lib .vcat i{color:var(--gs)}
+#page.pg-lib .vrow{min-height:58px;margin:0 0 8px;padding:9px 14px;gap:12px;background:var(--gc);border:1px solid var(--gl);border-left:6px solid #9aa3b5;border-radius:12px}
+#page.pg-lib .vrow.gd{border-left-color:#4fa3d9}#page.pg-lib .vrow.gd.c0{border-left-color:#f26b3a}
+#page.pg-lib .vrow:hover{border-color:#cdb98f;border-left-color:#9aa3b5}#page.pg-lib .vrow.gd:hover{border-left-color:#4fa3d9}#page.pg-lib .vrow.gd.c0:hover{border-left-color:#f26b3a}
+#page.pg-lib .vtt b{font-family:var(--jua);font-weight:400;font-size:18px;color:var(--gi)}#page.pg-lib .vtt small{color:var(--gs)}
+.gp{flex:none;min-width:58px;text-align:center;border-radius:20px;padding:4px 10px;font-weight:700;font-size:13px;color:#2a2b4a;background:#8cc8ee}.c0 .gp{background:#ffc857}
+#page.pg-lib .vrow.on{background:#2a2b4a;border-top-color:#2a2b4a;border-right-color:#2a2b4a;border-bottom-color:#2a2b4a}#page.pg-lib .vrow.on b{color:#fff6e6}#page.pg-lib .vrow.on small{color:#c9c7e6}
+html.dk #page.pg-lib .vrow.on{background:#3d3f6b}
+#page.pg-lib .vvt b{font-family:var(--jua);font-weight:400;font-size:22px;color:var(--gi)}#page.pg-lib .vvt small{font-size:13px;color:var(--gs)}
+#page.pg-lib .vframe,.vdlg .vframe{background:var(--gc);border-color:var(--gl)}#page.pg-lib .vempty{color:var(--gs)}#page.pg-lib .vempty b{font-family:var(--jua);font-weight:400;font-size:18px;color:var(--gi)}
+.vframe.vs,.vdlg .vframe.vs{height:auto;min-height:0;padding-bottom:calc(56.25% + 37px)}
+@media(max-width:700px){#page.pg-lib .vwrap{padding:12px 10px}#page.pg-lib .vrow{padding:9px 12px}}

@@ -3757,7 +3757,12 @@
     if (!st.vault || st.vault.err) api('vaultList').then(function (r) { if (!r.ok) { if (r.code !== 'AUTH') { st.vault = { err: err(r), list: [] }; again(); } return; } st.vault = r; again(); });
     libRender();
   }
+  function libFont() {   // 자료실 제목 글꼴(연출 가이드와 같은 주아체) — 자료실에 들어올 때만 불러옴
+    if ($('#fJua')) return; var l = document.createElement('link');
+    l.id = 'fJua'; l.rel = 'stylesheet'; l.href = 'https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.1/400.css'; document.head.appendChild(l);
+  }
   function libRender() {
+    libFont();
     var V = st.vmd || { list: [], channels: [] }, W = st.vault || { list: [] }, cat = st.libC || 'all', ch = st.vmdCh || 'all', q = String(st.libQ || '').trim().toLowerCase();
     var hit = function (s) { return !q || s.toLowerCase().indexOf(q) >= 0; };
     var g = V.list.filter(function (x) { return (ch === 'all' || x.ch.indexOf(ch) >= 0 || x.ch.indexOf('공통') >= 0) && hit(x.title + ' ' + x.cat); });
@@ -3768,7 +3773,7 @@
     }).join('');
     var gRow = function (x) {
       var k = VMD_KIND[x.kind] || VMD_KIND.p;
-      return '<button type="button" class="vrow' + (st.vmdSel === x.key ? ' on' : '') + '" data-vk="' + x.key + '"><span class="vki k' + x.kind + '">' + ico(k[1]) + '</span><span class="vtt"><b>' + esc(x.title) + '</b><small>' + esc(x.ch.join('·')) + ' · ' + k[0] + (x.parts.length > 1 ? ' ' + x.parts.length + '개' : '') + (x.date ? ' · ' + esc(x.date) : '') + '</small></span></button>';
+      return '<button type="button" class="vrow gd' + (x.ch[0] === '공통' ? ' c0' : '') + (st.vmdSel === x.key ? ' on' : '') + '" data-vk="' + x.key + '"><span class="gp">' + esc(x.ch.join('·')) + '</span><span class="vtt"><b>' + esc(x.title) + '</b><small>' + k[0] + (x.parts.length > 1 ? ' ' + x.parts.length + '개' : '') + (x.date ? ' · ' + esc(x.date) : '') + '</small></span></button>';
     };
     var vRow = function (x) {
       var k = vaultCat(x.cat), n = (x.files || []).length;
@@ -3804,7 +3809,7 @@
     var tabs = g.parts.length > 1 ? '<div class="seg2 vparts">' + g.parts.map(function (x, i) { return '<button data-vp="' + i + '" class="' + (i === pi ? 'on' : '') + '">' + esc(x.name || ('파일 ' + (i + 1))) + '</button>'; }).join('') + '</div>' : '';
     return '<div class="vvh"><div class="vvt"><b>' + esc(g.title) + '</b><small>' + esc(g.ch.join('·')) + ' · ' + esc(g.cat) + (g.date ? ' · ' + esc(g.date) : '') + '</small></div>' +
       '<a class="btn sm" href="' + esc(u.open) + '" target="_blank" rel="noopener noreferrer">' + ico('link') + '새 창으로 열기</a></div>' + tabs +
-      '<div class="vframe"><div class="vload">미리보기를 여는 중… 오래 걸리거나 빈 화면이면 「새 창으로 열기」를 눌러 주세요.</div><iframe title="' + esc(g.title) + '" src="' + esc(u.view) + '" allow="fullscreen" allowfullscreen></iframe></div>';
+      '<div class="vframe' + (g.kind === 's' ? ' vs' : '') + '"><div class="vload">미리보기를 여는 중… 오래 걸리거나 빈 화면이면 「새 창으로 열기」를 눌러 주세요.</div><iframe title="' + esc(g.title) + '" src="' + esc(u.view) + '" allow="fullscreen" allowfullscreen></iframe></div>';
   }
   function vmdOpen(k, pi) {
     var g = vmdFind(k); if (!g) return;
