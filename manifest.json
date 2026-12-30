@@ -25,8 +25,15 @@
    "kb": 605
   },
   "wk": {
-   "f": "d/wk.8c045258ac.bin",
+   "f": "d/wk.430f270279.bin",
    "kb": 373
   }
+ },
+ "ek": {
+  "pub": "BNmjDWAZ2SO55HC3tY8LG/aQJxIJqjxR+xlTygAEuV+TINsBofbJVSfEVhpI8dAikt2wbR2DbB57dm/wVLPZ+w4=",
+  "salt": "Blx5FdT24PBKa3ZgqD/Kcg==",
+  "iter": 200000,
+  "iv": "G9vfJ4PAV2b6x0wA",
+  "key": "OA7Z4PlyZwxsGmPH81anORru9GO0eBaf5tVWjM3d7l7oCIzmt8iExIXFtIzrLcu0qX2Pe+J+DTBkdHu5LvKHeABne2PwOPYtR4D+0wz4eGNlZOSs/4HylyjLcP6i3IQWS1r5uQq2wTiHDUloRIAYiwddns7/e//LhfFbhKsXZ3ugmagJB0T9oupxf+Xn0jYE7A7vNB4ChCBjQQ=="
  }
 }
