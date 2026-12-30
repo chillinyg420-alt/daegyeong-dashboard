@@ -4128,13 +4128,21 @@
     return { d: d, m: m };
   }
   var recP = null;
+  function openSealed(b, ek, km) {   // 새 잠금(DGE1): 주간 자동 갱신 자료. app.js의 openSealed와 같음
+    var c = crypto.subtle, P = { name: 'ECDH', namedCurve: 'P-256' }, ep = b.slice(4, 69), pk, A = { name: 'AES-GCM', length: 256 };
+    return c.deriveKey({ name: 'PBKDF2', salt: b64u(ek.salt), iterations: ek.iter, hash: 'SHA-256' }, km, A, false, ['decrypt'])
+      .then(function (w) { return c.decrypt({ name: 'AES-GCM', iv: b64u(ek.iv) }, w, b64u(ek.key)); }).then(function (x) { return c.importKey('pkcs8', x, P, false, ['deriveBits']); })
+      .then(function (x) { pk = x; return c.importKey('raw', ep, P, false, []); }).then(function (x) { return c.deriveBits({ name: 'ECDH', public: x }, pk, 256); })
+      .then(function (x) { return c.importKey('raw', x, 'HKDF', false, ['deriveKey']); }).then(function (z) { return c.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: ep, info: new TextEncoder().encode('dg-part-v1') }, z, A, false, ['decrypt']); })
+      .then(function (k) { return c.decrypt({ name: 'AES-GCM', iv: b.slice(69, 81) }, k, b.slice(81)); });
+  }
   function recData() {   // 매출 자료는 주 1회 바뀌므로 한 번 계산한 것을 이 기기에 두고 다시 씀
     if (recP) return recP; var key = load(K_KEY), enc = new TextEncoder(), man; if (!key || !window.crypto || !crypto.subtle) return Promise.reject(new Error('nokey'));
     recP = fetch('manifest.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (x) {
       man = x; var f = man.parts.wk.f, who = isAdmin() ? '*' : st.home.account, old = null; try { old = JSON.parse(load('dg_rec') || 'null'); } catch (e) { old = null; }
       if (old && old.f === f && old.who === who) return old;
-      return crypto.subtle.importKey('raw', enc.encode(key), 'PBKDF2', false, ['deriveKey']).then(function (km) { return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64u(man.salt), iterations: man.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); })
-        .then(function (k) { return fetch(f).then(function (r) { if (!r.ok) throw new Error('file'); return r.arrayBuffer(); }).then(function (b) { b = new Uint8Array(b); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); }); })
+      return crypto.subtle.importKey('raw', enc.encode(key), 'PBKDF2', false, ['deriveKey']).then(function (km) { man.km = km; return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64u(man.salt), iterations: man.iter, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); })
+        .then(function (k) { return fetch(f).then(function (r) { if (!r.ok) throw new Error('file'); return r.arrayBuffer(); }).then(function (b) { b = new Uint8Array(b); if (man.ek && b[0] === 68 && b[1] === 71 && b[2] === 69 && b[3] === 49) return openSealed(b, man.ek, man.km); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); }); })
         .then(function (b) { return gunz(new Uint8Array(b)); }).then(function (b) {
           var w = JSON.parse(new TextDecoder().decode(b)), o = { f: f, who: who, asof: w.asof, d0: w.d0, s: {} };
           Object.keys(w.day).forEach(function (n) { if (n !== '대경지역' && (who === '*' || n === who)) o.s[n] = recSeq(w.day[n], w.d0, w.asof); });

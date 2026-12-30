@@ -22,9 +22,14 @@ def main(src, pwfile, out):
     salt = os.urandom(16)
     key = PBKDF2HMAC(hashes.SHA256(), 32, salt, it).derive(pw.encode())
     os.makedirs(os.path.join(out, 'd'), exist_ok=True)
+    man = {'v': 2, 'iter': it, 'salt': base64.b64encode(salt).decode(), 'asof': D['meta'].get('asof'), 'parts': {}}
+    mp = os.path.join(out, 'manifest.json'); ek = json.load(open(mp, encoding='utf-8')).get('ek') if os.path.exists(mp) else None
+    if ek:   # 주간 자동 갱신용 잠금 열쇠는 그대로 이어 감. 암호가 바뀌었으면 여기서 멈춤(열쇠를 새 암호로 다시 만들어야 함)
+        b = lambda x: base64.b64decode(ek[x])
+        AESGCM(PBKDF2HMAC(hashes.SHA256(), 32, b('salt'), ek['iter']).derive(pw.encode())).decrypt(b('iv'), b('key'), None)
+        man['ek'] = ek
     for f in glob.glob(os.path.join(out, 'd', '*.bin')):
         os.remove(f)
-    man = {'v': 2, 'iter': it, 'salt': base64.b64encode(salt).decode(), 'asof': D['meta'].get('asof'), 'parts': {}}
     covered = set()
     for name, keys in PARTS.items():
         if name == 'core':

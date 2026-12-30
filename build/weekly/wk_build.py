@@ -107,12 +107,13 @@ def main():
         for k in S[g]: S[g][k] = [round(x) for x in S[g][k]]
     # 전년비 대상: 2026 주차 중 (오픈·리뉴얼 달 아님) & 전년 같은 요일 주 실적 > 0 & 금년 > 0
     ex = {s: set(m) for s, _, m in L['meta'].get('yoyEx', [])}
+    ex27 = L['meta'].get('yoyEx27', {})   # 2027년: 전년(2026) 같은 달이 오픈·리뉴얼로 온전하지 않은 달
     cmp = {}
     for st in ST:
         f = []
         for i, w in enumerate(weeks):
             y, m, n, _ = label(w); j = i - 52
-            ok = y == 2026 and j >= 0 and weeks[j] >= dt.date(2025, 1, 1) and m not in ex.get(st, ()) \
+            ok = y >= 2026 and j >= 0 and weeks[j] >= dt.date(2025, 1, 1) and m not in (ex if y == 2026 else ex27).get(st, ()) \
                 and S[st]['off'][j] + S[st]['int'][j] > 0 and S[st]['off'][i] + S[st]['int'][i] > 0
             f.append(1 if ok else 0)
         cmp[st] = f

@@ -301,8 +301,16 @@ function needParts(ks){if(!S.man)return Promise.resolve();
  return Promise.all(ks.filter(k=>!S.D[k]&&S.man.parts[k]).map(k=>PARTP[k]||(PARTP[k]=loadPart(k).then(v=>{S.D[k]=v}).catch(e=>{console.error(k,e);delete PARTP[k];throw e}).finally(()=>{S.pending=partsLeft().length}))))}
 function needAll(){return needParts(partsLeft())}
 const PARTFAIL=()=>`<div class="banner">⚠️ 이 화면 자료를 받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. <button class="pill" onclick="render()">다시 시도</button></div>`;
+// 새 잠금(DGE1, 2026-12-30): 주간 자동 갱신이 암호 없이 잠근 자료. 매출자료 암호로 manifest의 ek.key를 열어 읽음 (build/weekly/seal.py와 짝)
+async function openSealed(b,ek,km){const c=crypto.subtle,P={name:'ECDH',namedCurve:'P-256'},ep=b.slice(4,69);
+ const w=await c.deriveKey({name:'PBKDF2',salt:b64(ek.salt),iterations:ek.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+ const pk=await c.importKey('pkcs8',await c.decrypt({name:'AES-GCM',iv:b64(ek.iv)},w,b64(ek.key)),P,false,['deriveBits']);
+ const z=await c.importKey('raw',await c.deriveBits({name:'ECDH',public:await c.importKey('raw',ep,P,false,[])},pk,256),'HKDF',false,['deriveKey']);
+ const k=await c.deriveKey({name:'HKDF',hash:'SHA-256',salt:ep,info:new TextEncoder().encode('dg-part-v1')},z,{name:'AES-GCM',length:256},false,['decrypt']);
+ return c.decrypt({name:'AES-GCM',iv:b.slice(69,81)},k,b.slice(81))}
+const isSealed=b=>b[0]===68&&b[1]===71&&b[2]===69&&b[3]===49;
 async function loadPart(name){const r=await fetch(S.man.parts[name].f);if(!r.ok)throw new Error('자료 파일을 받지 못했습니다');
- const b=new Uint8Array(await r.arrayBuffer());const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},S.key,b.slice(12));
+ const b=new Uint8Array(await r.arrayBuffer());const pt=isSealed(b)&&S.man.ek?await openSealed(b,S.man.ek,S.km):await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},S.key,b.slice(12));
  return JSON.parse(new TextDecoder().decode(await gunzip(new Uint8Array(pt))))}
 // 상권 레이더(공개 d/area.json, 매주 일요일 갱신) — 받으면 암호화 자료의 S.D.area를 덮어쓰고, 실패하면 기존 자료 유지
 async function applyArea(p){try{const A=await p;if(!(A&&Array.isArray(A.clusters)&&A.clusters.length&&Array.isArray(A.grades)&&A.clusters.every(c=>c.id&&c.grade&&Array.isArray(c.stores)&&Array.isArray(c.act))))return;
@@ -315,7 +323,7 @@ async function unlock(pass){
  if(mr.ok){
   S.man=await mr.json();const te=new TextEncoder();
   const km=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
-  S.key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(S.man.salt),iterations:S.man.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  S.km=km;S.key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(S.man.salt),iterations:S.man.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
   S.D=await loadPart('core');
   // 나머지 자료는 필요한 탭을 열 때 받음(2026-12-21). 브리핑·할 일 자료(adv)는 여러 화면이 쓰므로 바로 이어서 받고, 와이파이면 나머지도 잠시 뒤 미리 받음
   S.pending=partsLeft().length;

@@ -1,0 +1,33 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>주간 자동 갱신 준비</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#e9edf4;color:#1b2540;font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px 60px}h1{font-size:22px;margin:0 0 4px}p{margin:6px 0}.c{background:#fff;border:1px solid #dfe5ef;border-radius:14px;padding:18px;margin-top:14px}.c h2{font-size:17px;margin:0 0 8px}button{width:100%;min-height:52px;border:0;border-radius:12px;background:#0f2552;color:#fff;font:700 17px/1.2 inherit;font-family:inherit;cursor:pointer}button:disabled{background:#8b96ad}table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:8px 4px;border-bottom:1px solid #e8ecf3;text-align:left}td:last-child,th:last-child{text-align:right;white-space:nowrap}.g{color:#1f56c9;font-weight:700}.r{color:#c22a22;font-weight:700}.m{color:#5b657c;font-size:14px}textarea{width:100%;height:110px;border:1px solid #cfd7e4;border-radius:10px;padding:10px;font:12px/1.4 monospace;margin:8px 0}iframe{width:100%;height:74vh;border:1px solid #cfd7e4;border-radius:12px;background:#fff;margin-top:10px}[hidden]{display:none!important}</style></head><body><main>
+<h1>주간 자동 갱신 준비</h1><p class="m">한 번만 하면 됩니다. 암호는 이 화면 밖으로 나가지 않습니다.</p>
+<section class="c" id="login" hidden><h2>먼저 허브에 로그인해 주세요</h2><p class="m">아래 칸에서 로그인하면 저절로 다음으로 넘어갑니다.</p><iframe id="hub" title="허브 로그인"></iframe></section>
+<section class="c" id="go" hidden><h2>준비됐습니다</h2><p>지금 대시보드 숫자와 새로 계산한 숫자를 비교하고, 잠금 열쇠를 만듭니다.</p><button id="run">비교하고 열쇠 만들기</button></section>
+<p class="c r" id="err" role="alert" hidden></p>
+<section class="c" id="done" hidden><h2 id="ttl"></h2><table><thead><tr><th>항목</th><th>비교 결과</th></tr></thead><tbody id="tb"></tbody></table><p class="m" style="margin-top:14px">아래 글을 복사해 클로드 대화창에 붙여넣어 주세요. 매출 숫자와 암호는 들어 있지 않습니다.</p><textarea id="out" readonly></textarea><button id="cp">복사하기</button></section>
+</main><script>
+const $=i=>document.getElementById(i),C=crypto.subtle,te=new TextEncoder(),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),b6=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const get=()=>{try{return sessionStorage.getItem('dg_hub_key')||localStorage.getItem('dg_hub_key')}catch(e){return null}};
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n)),A={name:'AES-GCM',length:256},P={name:'ECDH',namedCurve:'P-256'};
+const wrapKey=(km,salt,iter)=>C.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},km,A,false,['encrypt','decrypt']);
+function loadJs(s){return new Promise((o,n)=>{const e=document.createElement('script');e.src=s;e.onload=o;e.onerror=n;document.head.appendChild(e)})}
+async function gun(u){u=new Uint8Array(u);if(typeof DecompressionStream!=='undefined')return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());if(!window.fflate)await loadJs('fflate.min.js');return fflate.gunzipSync(u)}
+const js=async b=>JSON.parse(new TextDecoder().decode(await gun(b)));
+const NM={weeks:'주차 목록',s:'주차별 매출·수량',cmp:'전년비 대상',day:'일별 매출',kp:'목표·입점객·근무시간',brd:'브랜드',cat:'분류',pr:'상품·재고',asof:'기준일',d0:'시작일'};
+function cmp(a,b){const r={n:0,d:0,x:0,k:0};(function w(a,b){if(a&&b&&typeof a==='object'&&typeof b==='object'){const K=new Set([...Object.keys(a),...Object.keys(b)]);K.forEach(k=>{if(!(k in a)||!(k in b)){r.k++;return}w(a[k],b[k])});return}r.n++;if(a===b)return;if(typeof a==='number'&&typeof b==='number'){const e=Math.abs(a-b);if(e<=1.01)return;r.d++;r.x=Math.max(r.x,e/Math.max(Math.abs(a),Math.abs(b),1))}else r.d++})(a,b);return r}
+async function run(){
+ $('err').hidden=true;$('run').disabled=true;$('run').textContent='하는 중…';
+ try{const pass=get(),man=await(await fetch('manifest.json?v='+Date.now(),{cache:'no-store'})).json(),km=await C.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
+  const k=await wrapKey(km,un(man.salt),man.iter),f=async u=>new Uint8Array(await(await fetch(u,{cache:'no-store'})).arrayBuffer());
+  let old;try{const b=await f(man.parts.wk.f);old=await js(await C.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)))}catch(e){throw Error('지금 자료를 열지 못했습니다. 허브에서 로그아웃한 뒤 다시 로그인해 주세요.')}
+  const h=location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/');let nw;try{const c=await f('d/chk.bin');nw=await js(await C.decrypt({name:'AES-GCM',iv:c.slice(0,12)},await C.importKey('raw',un(h),'AES-GCM',false,['decrypt']),c.slice(12)))}catch(e){throw Error('비교할 자료를 열지 못했습니다. 대화창의 주소를 끝까지 눌러 다시 열어 주세요.')}
+  const R={},T=[];let bad=0;Object.keys(NM).forEach(x=>{const r=cmp(old[x],nw[x]);R[x]=[r.n,r.d,r.k,+(r.x*100).toFixed(3)];const ok=!r.d&&!r.k;if(!ok)bad++;T.push(`<tr><td>${NM[x]}</td><td class="${ok?'g':'r'}">${ok?'같음':`다름 ${r.d+r.k}칸${r.x?` (최대 ${(r.x*100).toFixed(1)}%)`:''}`}</td></tr>`)});
+  const kp=await C.generateKey(P,true,['deriveBits']),salt=rnd(16),iv=rnd(12),iter=200000,pk=await C.exportKey('pkcs8',kp.privateKey);
+  const enc=await C.encrypt({name:'AES-GCM',iv},await wrapKey(km,salt,iter),pk),ek={pub:b6(await C.exportKey('raw',kp.publicKey)),salt:b6(salt),iter,iv:b6(iv),key:b6(enc)};
+  await C.importKey('pkcs8',await C.decrypt({name:'AES-GCM',iv},await wrapKey(km,un(ek.salt),iter),un(ek.key)),P,false,['deriveBits']);
+  $('tb').innerHTML=T.join('');$('ttl').textContent=bad?`다 됐습니다. 다른 항목 ${bad}개는 클로드가 확인합니다`:'다 됐습니다. 숫자가 모두 같습니다';$('out').value=JSON.stringify({ek,cmp:R});$('go').hidden=true;$('done').hidden=false;
+ }catch(e){$('err').textContent=e.message||'잠시 뒤 다시 해 주세요.';$('err').hidden=false;$('run').disabled=false;$('run').textContent='다시 하기'}}
+$('run').onclick=run;$('cp').onclick=async()=>{$('out').select();try{await navigator.clipboard.writeText($('out').value)}catch(e){document.execCommand('copy')}$('cp').textContent='복사했습니다'};
+function start(){if(get()){$('login').hidden=true;$('hub').removeAttribute('src');$('go').hidden=false;return}$('login').hidden=false;if(!$('hub').src)$('hub').src='hub.html';setTimeout(start,1000)}
+start();
+</script></body></html>

@@ -14,7 +14,7 @@ PNAME.wk='주차·연도 자료';
 // ── 값 꺼내기
 const st=()=>S.D.meta.stores;
 const amt=(g,i,k=K3())=>{const s=WK().s[g];if(!s||i<0)return null;return k==='tot'?s.off[i]+s.int[i]:s[k][i]};
-const pyOK=i=>i>=52&&WK().weeks[i].y===2026;
+const pyOK=i=>i>=52&&WK().weeks[i].y>=2026;
 // 전년비: 매장은 비교 가능 주만, 지역은 비교 가능 매장끼리만 더함
 function yoyW(g,i,k=K3()){if(!pyOK(i))return null;const C=WK().cmp;
  if(g!=='대경지역')return C[g]&&C[g][i]?dv(amt(g,i,k),amt(g,i-52,k)):null;
@@ -231,7 +231,7 @@ function yrGap(){const ms=yrMonths();if(!ms.length)return '';const R=ksum('대�
   `<div class="yr-gs"><div><small>지역 ${R.gap<0?'미달액':'초과액'}</small><b class="${R.gap<0?'neg':'pos'}">${fE(Math.abs(R.gap))}</b></div><div><small>목표 넘긴 매장</small><b>${gs.filter(x=>x.gap>=0).length}개점</b></div>${R.gap<0&&neg.length?`<div><small>상위 4개점 몫</small><b>${Math.round(t4/R.gap*100)}%</b></div>`:''}</div>${gs.map(row).join('')}`)}
 // ══════════ 연도별 ══════════
 function yrData(){
- const G=S.group,W=WK(),asof=new Date(W.asof+'T00:00:00'),d0=new Date(W.d0+'T00:00:00'),b=S.basis;
+ const G=S.group,W=WK(),asofS=W.asof>'2026-12-31'?'2026-12-31':W.asof,asof=new Date(asofS+'T00:00:00'),d0=new Date(W.d0+'T00:00:00'),b=S.basis;
  // 월별 금액(일별 합) 25·26
  const M={2025:Array(12).fill(0),2026:Array(12).fill(0)};const D=W.day[G];
  for(let k=0;k<D.off.length;k++){const d=new Date(d0);d.setDate(d.getDate()+k);const y=d.getFullYear();if(M[y])M[y][d.getMonth()]+=dayAmt(G,k)||0}
@@ -247,7 +247,7 @@ function yrData(){
  let rest=0;for(let d=new Date(asof);d.getFullYear()===2026;d.setDate(d.getDate()+1)){if(+d===+asof)continue;rest+=dayAmt(G,dayIdx(d)-364)||0}
  const fc=yo!=null?ytd+rest*(1+yo):null;
  const tgt=MONTHS().reduce((a,m)=>{const k=S.D.kpi[m+'월'][G];return a+(k&&k.target||0)},0),act=MONTHS().reduce((a,m)=>{const k=S.D.kpi[m+'월'][G];return a+(k&&k.cy_tot||0)},0);
- const R={ytd,pytd,y25,yo,fc,tgt,act,asof:W.asof};let h=`<div class="cp-top"><div><div class="cp-k">연도별 · ${b}</div><div class="cp-t">2026년 vs 2025년 — ${gname(G)}</div></div><div class="pchip">${U().ico('cal')}26년 1/1 ~ <b>${W.asof.slice(5).replace('-','/')}</b> 기준</div></div>`;
+ const R={ytd,pytd,y25,yo,fc,tgt,act,asof:asofS};let h=`<div class="cp-top"><div><div class="cp-k">연도별 · ${b}</div><div class="cp-t">2026년 vs 2025년 — ${gname(G)}</div></div><div class="pchip">${U().ico('cal')}26년 1/1 ~ <b>${asofS.slice(5).replace('-','/')}</b> 기준</div></div>`;
  h+=`<div class="kts">`+U().tile('26년 누계',fE(ytd),`1/1~${asof.getMonth()+1}/${asof.getDate()} · 전년 같은 요일 기간 ${fE(pytd)}<br><small>전 매장 단순 비교 ${yyA(dv(ytd,pytd))} (신규 매장 포함)</small>`)+
   U().tile(`1/1~${asof.getMonth()+1}/${asof.getDate()} 전년비`,yyA(yo),'같은 요일 주 기준 · 비교 가능 매장·주만',yo==null?'':yo>=0?'up':'dn')+
   U().tile('1~'+LASTM()+'월 목표 달성률',tgt?fP(act/tgt,1):'-',`합계 기준 · 목표 ${fE(tgt)} · 월 마감 실적`,tgt?(act>=tgt?'up':'dn'):'')+
