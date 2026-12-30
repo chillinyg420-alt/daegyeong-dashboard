@@ -200,7 +200,7 @@ document.addEventListener('click',e=>{if(!S.D)return;const st=()=>e.stopPropagat
  const u=e.target.closest('[data-u]');if(u){st();S.unit=u.dataset.u;try{localStorage.setItem('dg_unit',S.unit)}catch(x){}render();return}
  const sk=e.target.closest('[data-spk]');if(sk){st();S.spk=sk.dataset.spk;render();return}
  const hm=e.target.closest('[data-hm]');if(hm){st();S.hm=hm.dataset.hm;render();return}
- const hc=e.target.closest('td.hc');if(hc){st();S.group=hc.dataset.g;S.period=hc.dataset.p;S.pm=S.period.startsWith('누계')?'c':'m';render();window.scrollTo(0,0);return}
+ const hc=e.target.closest('td.hc');if(hc){st();S.group=hc.dataset.g;if(!(window.WKV&&WKV.isVirt())){S.period=hc.dataset.p;S.pm=S.period.startsWith('누계')?'yr':'m'}render();window.scrollTo(0,0);return}
  const g=e.target.closest('.qp,.go,.cb[data-g]');if(g&&g.dataset.g){st();S.group=g.dataset.g;render();window.scrollTo({top:0,behavior:'smooth'});return}
  const sn=e.target.closest('.sn-go');if(sn&&sn.dataset.t){st();S.tab=sn.dataset.t;render();window.scrollTo(0,0)}},true);
 // ---------- 매장 검색(대상 옆)

@@ -119,7 +119,9 @@ def main():
     S6, B6 = load_stock(mm['26'], 14); S5, B5 = load_stock(mm['25'], 14)
     has = {st for st, _ in S5}; ok = [s for s in ST if s in has]
     ys = {'m': O['mlabel'][0], 'ex': [s for s in ST if s not in has]}
-    yy, mo = max(d for d, _, _ in X).year, int(O['mlabel'][0].rstrip('월')); end = dt.date(yy + mo // 12, mo % 12 + 1, 1) - dt.timedelta(days=1)
+    yy, mo = max(d for d, _, _ in X).year, int(O['mlabel'][0].rstrip('월')); lastd = max(d for d, _, _ in X)
+    end = dt.date(yy + mo // 12, mo % 12 + 1, 1) - dt.timedelta(days=1)
+    if end > lastd: end = dt.date(yy - 1 + mo // 12, mo % 12 + 1, 1) - dt.timedelta(days=1)   # 해가 바뀐 뒤에도 지난해 월말 재고(예: 27년 1월에 26년 11월)는 지난해 판매로 셈
     m4 = collections.defaultdict(float)   # 그 달 마지막 4주(28일) 주평균 매장 판매수량
     for (d, st, sty), (q, _) in X.items():
         if end - dt.timedelta(days=27) <= d <= end: m4[(st, sty)] += q / 4
