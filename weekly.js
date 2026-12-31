@@ -268,7 +268,7 @@ function yrData(){
  R.verdict=yrVerdict(G);R.ach=yrMonthAch(G);
  R.trend=U().card('월별 매출',`${b} · 막대 = ${yy(Y)}, 선 = ${yy(Y-1)}${partial?` · ${am+1}월은 ${asof.getDate()}일까지(빗금)`:''}`,barLine([...Array(12)].map((_,m)=>m+1+'월'),M[Y].map((v,m)=>m>am?null:v),M[Y-1],{cyName:yy(Y),pyName:yy(Y-1),part:partial?[am]:null}));
  {const cy=[],py=[];let a=0,p=0;wi.forEach(i=>{a+=amt(G,i)||0;p+=amt(G,i-52)||0;cy.push(a);py.push(p)});
-  if(wi.length>1)R.trend+=U().card('누적 매출 곡선',`주차 누적 · ${yy(Y)} vs ${yy(Y-1)} 같은 요일 주`,barLine(wi.map(i=>W.weeks[i].n===1?W.weeks[i].m+'월':''),cy,py,{cyName:yy(Y)+' 누적',pyName:yy(Y-1)+' 누적',h:220,maxLab:99,L:64}))}
+  R.cum='';if(wi.length>1)R.cum=U().card('누적 매출 곡선',`주차 누적 · ${yy(Y)} vs ${yy(Y-1)} 같은 요일 주`,barLine(wi.map(i=>W.weeks[i].n===1?W.weeks[i].m+'월':''),cy,py,{cyName:yy(Y)+' 누적',pyName:yy(Y-1)+' 누적',h:220,maxLab:99,L:64}))}
  // 매장 표 「연간」 칸
  R.stores=()=>{const ms=yrMonths();return Object.fromEntries(['대경지역',...st()].map(g=>{const o=one(g),t=ms.filter(m=>{const k=KM(m,g);return k&&k.target});o.hn=t.length;o.hit=t.filter(m=>KM(m,g).cy_tot>=KM(m,g).target).length;return [g,o]}))};
  return R}
