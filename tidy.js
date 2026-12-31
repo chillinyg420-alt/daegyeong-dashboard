@@ -170,18 +170,19 @@ function trKpi(){const G=S.group,f=m=>C.core(m,G),L=[...MONTHS().map(m=>m+'월')
 function trProf(){const G=S.group,ms=MONTHS(),row=l=>{let t=0,p=0,mt=0,mp=0,pt=0,pp=0;l.forEach(m=>{const k=KXP(m+'월')[G];if(!k||!k.cy_tot||k.cy_prof==null)return;t+=k.cy_tot;p+=k.cy_prof;if(k.py_tot){mt+=yc(k,'tot')||0;mp+=yc(k,'prof')||0;pt+=k.py_tot;pp+=k.py_prof||0}});
   return {c:t?p/t:null,p:pt?pp/pt:null,d:mt&&pt?mp/mt-pp/pt:null}};
  const R=ms.map(m=>row([m])),ok=R.filter(r=>r.c!=null);if(!ok.length)return '';
- const nar=innerWidth<700,W=nar?350:780,H=nar?210:240,L=nar?34:44,T=24,B=nar?44:46,n=ms.length,iw=W-L-10,ih=H-T-B;
+ const nar=innerWidth<700,W=nar?350:780,H=nar?210:240,L=nar?34:44,T=24,B=nar?44:46,n=ms.length,ax=n<6?12:n,iw=W-L-10,ih=H-T-B;
  const all=R.flatMap(r=>[r.c,r.p]).filter(v=>v!=null).map(v=>v*100),mn=Math.min(...all),mx=Math.max(...all),st=mx-mn>12?5:2,lo=Math.floor((mn-.6)/st)*st,hi=Math.ceil((mx+.6)/st)*st;
- const x=i=>L+iw*(i+.5)/n,y=v=>T+ih*(1-(v*100-lo)/(hi-lo));let g='';
+ const x=i=>L+iw*(i+.5)/ax,y=v=>T+ih*(1-(v*100-lo)/(hi-lo));let g='';   // 해 초에는 1~12월 자리를 비워 두고 채워 감
+ for(let i=n;i<ax;i++)g+=`<text class="ax" x="${x(i)}" y="${H-25}" text-anchor="middle">${i+1}월</text>`;
  for(let v=lo;v<=hi;v+=st)g+=`<line x1="${L}" x2="${W-10}" y1="${y(v/100)}" y2="${y(v/100)}" stroke="#eef1f6"/><text class="ax" x="${L-6}" y="${y(v/100)+4}" text-anchor="end">${v}%</text>`;
  const ln=(k,c,w)=>{let d='';R.forEach((r,i)=>{if(r[k]!=null)d+=(i&&R[i-1][k]!=null?'L':'M')+x(i)+' '+y(r[k])+' '});return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`+R.map((r,i)=>r[k]==null?'':`<circle cx="${x(i)}" cy="${y(r[k])}" r="3" fill="${k==='c'?c:'#fff'}" stroke="${c}" stroke-width="1.8"/>`).join('')};
  g+=ln('p','#e0675d',2)+ln('c','#2f5fd0',2.6);
  R.forEach((r,i)=>{if(r.c!=null)g+=`<text class="bv" x="${x(i)}" y="${y(r.c)+(r.p!=null&&r.p>r.c?16:-9)}" text-anchor="middle" style="fill:#1f3f99">${(r.c*100).toFixed(nar?0:1)}</text>`;
   g+=`<text class="ax" x="${x(i)}" y="${H-25}" text-anchor="middle">${ms[i]}월</text>`;
   if(r.d!=null)g+=`<text class="ax" x="${x(i)}" y="${H-7}" text-anchor="middle" style="font-weight:700;fill:${Math.abs(r.d)<.0005?'#5a6680':r.d<0?'#d0342c':'#1f56c9'}">${Math.abs(r.d)<.0005?'0.0':(r.d>=0?'+':'')+(r.d*100).toFixed(1)}</text>`});
- const P=[['1~'+ms[n-1]+'월',ms],['상반기',ms.filter(m=>m<7)],[ms[n-1]<12?`하반기(7~${ms[n-1]}월)`:'하반기',ms.filter(m=>m>6)]].filter((q,i)=>q[1].length&&(i===0||ms[n-1]>6));
+ const P=[[n>1?'1~'+ms[n-1]+'월':ms[0]+'월',ms],['상반기',ms.filter(m=>m<7)],[ms[n-1]<12?`하반기(7~${ms[n-1]}월)`:'하반기',ms.filter(m=>m>6)]].filter((q,i)=>q[1].length&&(i===0||ms[n-1]>6));
  const YY=K.monY?(yr()?K.yrOf():K.monY()):null;
- return box('월별 이익율',`<div class="pf-s">${P.map(q=>{const r=row(q[1]);return `<div><span>${q[0]}</span><b>${C.pc(r.c)}</b><em>${r.d==null?'전년 비교 없음':ppS(r.d)}</em></div>`}).join('')}</div><div class="lcw"><svg viewBox="0 0 ${W} ${H}" class="lc${nar?' nar':''}" role="img" aria-label="월별 이익율 금년 전년 비교">${g}</svg></div><div class="qlg"><span><i style="background:#2f5fd0"></i>${YY?K.yy(YY):'금년'}</span><span><i style="background:#e0675d"></i>${YY?K.yy(YY-1):'전년'}</span></div>`,{sub:'합계 기준 · 월 아래 숫자 = 전년보다 몇 %p'})}
+ return box('월별 이익율',`<div class="pf-s">${P.map(q=>{const r=row(q[1]);return `<div><span>${q[0]}</span><b>${C.pc(r.c)}</b><em>${r.d==null?'전년 비교 없음':ppS(r.d)}</em></div>`}).join('')}</div><div class="lcw"><svg viewBox="0 0 ${W} ${H}" class="lc${nar?' nar':''}" role="img" aria-label="월별 이익율 금년 전년 비교">${g}</svg></div><div class="qlg"><span><i style="background:#2f5fd0"></i>${YY?K.yy(YY):'금년'}</span><span><i style="background:#e0675d"></i>${YY?K.yy(YY-1):'전년'}</span></div>`,{sub:(vir()?K.srcL()+' · ':'')+'합계 기준 · 월 아래 숫자 = 전년보다 몇 %p'})}
 function vTr(){if(wk())return K.wkTrend(S.group,K.curW());const Y=K.yrData();return Y.trend+trProf()+trKpi()+Y.cum+(yr()?'':Y.ach)}
 function vArea2(){if(!A||!S.D.area)return '<div class="banner">상권 자료가 없습니다.</div>';const G=S.group,P=mP();return A.homeCard(G)+(isR()?A.todoAll():box('상권 할 일',A.todoItems(G,0)||'<p class="ti-p">상권 할 일이 없습니다.</p>'))+A.whyLink(P,G)+A.whyFold(G)}
 const monV=f=>()=>monNote()+withP(mP(),f);
