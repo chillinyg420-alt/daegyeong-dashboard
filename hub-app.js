@@ -627,6 +627,7 @@
       h.recUrl = (h.menus.filter(function (m) { return REC_RE.test(m.name); })[0] || {}).url || ''; h.menus = h.menus.filter(function (m) { return !REC_RE.test(m.name); });
       (Array.isArray(h.reg) ? h.reg : []).forEach(function (r) { if (r.when !== REG_HQ && REC_RE.test(r.title)) r.link = '#rec'; });
     }
+    if (h.mg && h.role !== 'admin') (Array.isArray(h.reg) ? h.reg : []).forEach(function (r) { if (!r.mg && r.when !== REG_HQ && /관리\s*지표/.test(r.title)) { r.mg = { ym: '', st: '' }; r.link = '#mgmt'; delete r.mine; r.note = ''; } });   // 아직 안 연 달: 예전 시트로 보내지 않고 준비 중으로
     if (h.mg) { h.menus = h.menus.filter(function (m) { return !/관리\s*지표/.test(m.name); }); h.menus.push({ menu: 'ops', name: '월 관리지표', desc: h.role === 'admin' ? '매장 작성 현황·고치기·월 마감' : '이번 달 우리 매장 관리지표 작성·보기', url: '#mgmt', order: 400, guide: '' }); }
     if (h.fix) h.menus.push({ menu: 'ops', name: h.role === 'admin' ? '매장 수선 현황' : '우리 매장 수선 현황', desc: '수선 보낸 신발이 어디까지 됐는지 보기', url: '#fix', order: 500, guide: '' });
     st.home = h;
@@ -1695,7 +1696,7 @@
         a: sp ? (c ? sp[1] : sp[0]) : '', b: sp ? sp[1] : '', fin: !!it.closed || (!A && (c ? myDone(it) || (isOpen(it) && past) : past)), at: it.closed || (it.mine && it.mine.at) || it.due || '' });
     });
     (regList() || []).forEach(function (r) { put({ id: 'r:' + r.id, k: regIsHq(r) ? 'h' : 's', o: r, r: 1, n: regD(r), d: r.due || '', a: r.due || '', b: r.due || '', fin: !!r.done, at: r.due || '' });
-      if (r.mg && !r.done && (!A || r.mg.wait || (r.mg.ym && !r.mg.closed && r.mg.n === r.mg.done))) out[out.length - 1].g = 0; });   // 월 관리지표: 열린 날부터 마칠 때까지 「지금 할 것」에
+      if (r.mg && !r.done && (!A ? !!r.mg.ym : r.mg.wait || (r.mg.ym && !r.mg.closed && r.mg.n === r.mg.done))) out[out.length - 1].g = 0; });   // 월 관리지표: 열린 날부터 마칠 때까지 「지금 할 것」에
     if (A && fuelDue()) put({ id: 'f:fuel', k: 'm', f: 1, o: { id: 'fuel', title: +h.fuel.ym.slice(5) + '월 유류 단가 넣기' }, n: null, d: '', a: '', b: '', fin: false, at: '' });
     ((st.my || st.myOld || {}).list || []).forEach(function (m) {
       if (m.kind === '메모') return;
@@ -4426,8 +4427,8 @@
   function mgRO() { var r = MG && MG.r; return !r || r.closed || !!VIEW; }
   function mgEd() { return document.querySelector('.mgi'); }
   function mgDirty() { var e = st.page === 'mgmt' && mgEd(); return !!(e && e.value !== e.dataset.was); }
-  function mgLb(r) { var g = r.mg; return isAdmin() ? (g.wait ? '매장에 열기' : '작성 현황') : r.done ? '보기' : '작성하기'; }
-  function mgNote(g) { return !isAdmin() ? (+g.ym.slice(5)) + '월 보고서' + (g.closed ? ' · 마감됨' : g.st === '완료' ? ' · 작성 완료' : g.st ? ' · 작성 중' : '') : g.wait ? (+g.wait.slice(5)) + '월 보고서가 폴더에 올라왔습니다' : g.ym && !g.closed && g.n === g.done ? '모두 작성 · 월 마감을 눌러 주세요' : g.ym ? (+g.ym.slice(5)) + '월' + (g.closed ? ' 마감함' : '') : ''; }
+  function mgLb(r) { var g = r.mg; return isAdmin() ? (g.wait ? '매장에 열기' : '작성 현황') : !g.ym ? '준비 중' : r.done ? '보기' : '작성하기'; }
+  function mgNote(g) { return !isAdmin() && !g.ym ? '지역장이 열면 여기서 작성합니다' : !isAdmin() ? (+g.ym.slice(5)) + '월 보고서' + (g.closed ? ' · 마감됨' : g.st === '완료' ? ' · 작성 완료' : g.st ? ' · 작성 중' : '') : g.wait ? (+g.wait.slice(5)) + '월 보고서가 폴더에 올라왔습니다' : g.ym && !g.closed && g.n === g.done ? '모두 작성 · 월 마감을 눌러 주세요' : g.ym ? (+g.ym.slice(5)) + '월' + (g.closed ? ' 마감함' : '') : ''; }
   function drawMg(ym, store) {
     if (!MG || !$('#mgB')) { $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#sched">할 일</a><span>›</span>월 관리지표</div><h1 id="mgH">월 관리지표</h1></div><div class="pha" id="mgT"></div></div><div id="mgB"><section class="card">' + skel(8) + '</section></div>'; }
     else $('#mgB').classList.add('mgload');
@@ -4445,7 +4446,7 @@
     $('#mgT').innerHTML = A ? ((r.files || []).length > 1 ? '<select class="inp mgym" id="mgY" aria-label="달 고르기">' + r.files.map(function (f) { return '<option value="' + f.ym + '"' + (f.ym === r.ym ? ' selected' : '') + '>' + f.ym.slice(2, 4) + '년 ' + (+f.ym.slice(5)) + '월</option>'; }).join('') + '</select>' : '') +
       (r.xlsx ? '<a class="btn" href="' + esc(r.xlsx) + '" target="_blank" rel="noopener noreferrer">' + ico('down') + '엑셀 받기</a>' : '') + (r.open && !r.closed ? '<button class="btn pri" id="mgC">' + ico('lock') + '월 마감하고 저장</button>' : '') :
       s && !r.closed && !mgMob() ? mgBtn() : '';
-    if (r.none || r.nofile) h = '<section class="card"><p class="empty">' + (A ? '관리지표 폴더에 보고서가 없습니다. 「2612_대경_관리지표 보고서」처럼 앞에 연도와 달 네 자리를 붙여 구글 시트로 넣어 주세요.' : '아직 열린 관리지표가 없습니다.') + '</p></section>';
+    if (r.none || r.nofile) h = '<section class="card"><p class="empty">' + (A ? '관리지표 폴더에 보고서가 없습니다. 「2612_대경_관리지표 보고서」처럼 앞에 연도와 달 네 자리를 붙여 구글 시트로 넣어 주세요.' : '아직 이번 달 관리지표가 열리지 않았습니다.<br>지역장이 열면 홈에 뜨고, 이 화면에서 바로 작성합니다.') + '</p></section>';
     else if (r.excel) h = '<section class="card"><p class="empty"><b>' + esc(r.excel) + '</b>은 엑셀 파일이라 여기서 고칠 수 없습니다.<br>드라이브에서 열고 「파일 → Google Sheets로 저장」을 누른 뒤 새로 고쳐 주세요.</p></section>';
     else {
       if (A && !r.open && (!r.cur || r.ym > r.cur)) h += '<section class="mgbar y"><b>아직 매장에 보이지 않습니다.</b><span>내용을 확인하고 작성 마감일을 넣어 열어 주세요.</span><label>마감일 <input type="date" class="inp" id="mgDue" min="' + st.home.today + '"></label><button class="btn pri" id="mgO">매장에 열기</button></section>';
