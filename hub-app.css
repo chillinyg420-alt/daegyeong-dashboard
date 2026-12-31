@@ -2620,3 +2620,30 @@ body.viewing{padding-top:46px}body.viewing .sb{top:46px}body.viewing .topbar{top
 html.dk .vwl button{background:#1f1a15;border-color:#4a3f35;color:#efe6dc}html.dk .vwl button:hover{border-color:#a9c2ff;background:#2a231d}
 @media(max-width:700px){#vwbar{gap:8px;padding:0 10px;font-size:13px}#vwbar small{display:none}#vwbar label{flex:1}#vwbar select{width:100%}#vwbar button{padding:0 12px}.vwl{grid-template-columns:1fr 1fr}.vwl button{font-size:13.5px;padding:8px 10px}}
 @media print{#vwbar{display:none}body.viewing{padding-top:0}}
+
+/* 월 관리지표 (2026-12-31): 보고서 시트를 그대로 그림. 표는 어두운 화면에서도 흰 종이로 둠(본사에 보내는 모양과 같게) */
+.mgym{width:auto;margin:0;padding:8px 12px;font-size:14px;font-weight:700}
+.mgload{opacity:.5;pointer-events:none}
+.mgbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;border-radius:14px;padding:12px 16px;margin:0 0 14px;font-size:14.5px}.mgbar.y{background:#fff4d6;color:#5c3d00}.mgbar.b{background:#e8f0ff;color:#143a86}.mgbar .svi{width:18px;height:18px}.mgbar label{display:flex;align-items:center;gap:6px;font-weight:700;margin-left:auto}.mgbar .inp{width:auto;margin:0;padding:7px 10px}
+.mgst h2{flex-wrap:wrap}.mgdu{font-size:13.5px;font-weight:600;color:var(--sub);margin-left:auto}
+.mgcs{display:flex;flex-wrap:wrap;gap:7px}.mgst details{margin-top:10px}.mgst summary{cursor:pointer;font-size:13.5px;font-weight:700;color:var(--sub);margin-bottom:8px}
+.mgc{font:inherit;font-size:13.5px;font-weight:700;min-height:36px;padding:5px 12px;border:1px solid #d5dbe7;border-radius:10px;background:#fff;color:#1d2433;cursor:pointer}.mgc small{margin-left:6px;font-size:12px;font-weight:600;color:#a15c00}.mgc.ok{color:#1f56c9}.mgc.on{background:#16306b;border-color:#16306b;color:#fff}.mgc.on small{color:#ffe08a}.mgc:hover:not(.on){border-color:#2459d6}
+.mgs{scroll-margin-top:72px;margin-bottom:16px}
+.mgg{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:18px 0 8px;font-size:14px;color:var(--sub)}.mgg>div{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.mgg b{color:var(--tx)}.mgn{font-size:17px}.mgr{margin-left:auto}#mgM{font-size:13px}#mgM.bad{color:var(--red);font-weight:700}
+.mgk{display:inline-block;width:15px;height:15px;border-radius:4px;background:#fff3bf;border:1px solid #dcb43c;vertical-align:-3px;margin-right:6px}
+.mgq{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 10px;font-size:13.5px}.mgq b{color:var(--red)}.mgq .link{min-height:28px}
+.mgw{overflow-x:auto;border-radius:6px;box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.mgt{border-collapse:collapse;table-layout:fixed;width:100%;min-width:1120px;background:#fff;color:#1a1a1a}
+.mgt tr{height:25px}.mgt td{border:1px solid #cfd6e2;padding:3px 5px;line-height:1.45;overflow:hidden;overflow-wrap:break-word;white-space:pre-wrap}.mgt td{padding:3px}.mgt td.n{white-space:nowrap}.mgt td.tx{vertical-align:top;padding:8px 10px;line-height:1.6}
+.mgt td.up{color:#0b5cad!important}.mgt td.dn{color:#c00000!important}
+.mgt td.y{background:#fff3bf;box-shadow:inset 0 0 0 1px #dcb43c}.mgt td.y.need,.mgf .need .inp{box-shadow:inset 0 0 0 2px #d4342b}
+.mgt:not(.ro) td.y{cursor:text}.mgt:not(.ro) td.y:hover,.mgt td.y:focus-visible{box-shadow:inset 0 0 0 2px #2f5fd0;outline:0}.mgt:not(.ro) td.v{cursor:pointer}.mgt:not(.ro) td.v:hover{box-shadow:inset 0 0 0 1px #8aa6dd}
+.mgi{display:block;width:100%;box-sizing:border-box;border:0;outline:3px solid #2f5fd0;border-radius:2px;background:#fff;color:#1a1a1a;font:inherit;font-size:14px;line-height:1.6;padding:3px 5px;text-align:inherit}textarea.mgi{padding:8px;resize:vertical;text-align:left}
+.mgf .inp{background:#fffbe8;color:#1a1a1a}.mgf textarea{line-height:1.6}.mgf details{border-top:1px solid var(--line);padding:12px 0 4px}.mgf summary,.mgall>summary{cursor:pointer;font-weight:700;font-size:14.5px;min-height:32px}.mgall{margin-top:12px}
+.mgfx ul{list-style:none;margin:10px 0 0;padding:0}.mgfx summary{cursor:pointer}.mgfx li{display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.mgfx li small{margin-left:auto;color:var(--sub);font-size:12.5px}
+.mgwarn{display:flex;gap:10px;background:#fff4d6;color:#5c3d00;border-radius:12px;padding:12px 14px;margin:0 0 12px}.mgwarn .svi{margin-top:2px}.mgwas{display:flex;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:10px}.mgwas span{color:var(--sub)}.mgwas b{white-space:pre-wrap;text-align:right}
+.mgcl{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mgcl p{white-space:pre-wrap;border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0 0;font-size:14px}.mgbl{margin:0 0 8px;padding-left:20px}
+html.dk .mgc{background:#1f1a15;border-color:#4a3f35;color:#efe6dc}html.dk .mgc small{color:#ffd479}html.dk .mgc.ok{color:#a9c2ff}html.dk .mgc.on{background:#2f5fd0;border-color:#2f5fd0;color:#fff}
+html.dk .mgbar.y,html.dk .mgwarn{background:#3a2f14;color:#ffe3a3}html.dk .mgbar.b{background:#1c2a47;color:#c9dbff}html.dk .mgf .inp{background:#2b2614;color:#f5ecd9}
+@media(max-width:760px){.mgr{margin-left:0;width:100%}.mgr .btn{flex:1}.mgbar label{margin-left:0;width:100%}.mgbar label .inp{flex:1}.mgbar .btn.pri{width:100%}.mgcl{grid-template-columns:1fr}.mgc{min-height:40px}#mgD,#mgU{width:100%;min-height:48px}.mgfb{margin-top:14px}.mgf textarea{overflow:hidden}}
+@media print{.mgst,.mgg,.mgq,.mgbar,.mgfx{display:none}}

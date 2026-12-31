@@ -288,7 +288,7 @@
       document.execCommand('insertParagraph'); document.execCommand('insertText', false, m[1] + nx + ' ');
     });
   })();
-  function safeUrl(u) { if (u === '#card' || u === '#wear' || u === '#fix' || u === '#rec') return u; return /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : ''; }
+  function safeUrl(u) { if (u === '#card' || u === '#wear' || u === '#fix' || u === '#rec' || u === '#mgmt') return u; return /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : ''; }
   /* 점장 화면으로 보기 (2026-12-31, 지역장): 고른 매장을 이 탭에만 기억하고, 서버에 viewAs를 붙여 그 매장의 자료를 받음. 보기만 되고 저장은 화면과 서버가 모두 막음 */
   var VIEW = ''; try { VIEW = sessionStorage.getItem('dg_view') || ''; } catch (e) { /* 없음 */ }
   window.DG_VIEW = VIEW; if (VIEW) history.scrollRestoration = 'manual';   // 띠 높이만큼 밀려 열리지 않게
@@ -385,7 +385,7 @@
   }
 
   /* 서버 요청 (2026-12-23): 읽기는 25초, 저장·파일은 2분까지만 기다림. 읽기가 안 되면 아래쪽에 「다시 시도」 줄을 보여 줌 */
-  var READS = { home: 1, dataKey: 1, toolPass: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, cmList: 1, goalGet: 1, costGet: 1 };
+  var READS = { home: 1, kpiGet: 1, dataKey: 1, toolPass: 1, attList: 1, myList: 1, shiftGet: 1, shiftMonth: 1, toolStatus: 1, masterGet: 1, vmd: 1, vaultList: 1, accounts: 1, holList: 1, itemResults: 1, noticeReads: 1, cmList: 1, goalGet: 1, costGet: 1 };
   var FILES = { attFile: 1, noticeFile: 1, formPhoto: 1, vaultFile: 1, promoPreview: 1, menuGuide: 1 };   // 읽기지만 오래 걸릴 수 있음
   function api(action, body, quiet) {
     var o = Object.assign({ action: action }, body || {}), read = !!READS[action];
@@ -489,13 +489,14 @@
   /* 저장 안 한 근무 입력·적던 메모가 있으면 화면을 옮기기 전에 물어봄 */
   function shiftDirty() { var e = st && st.sh && st.sh.ed; return !!(e && e.dirty && e.root && document.body.contains(e.root)); }
   function leaveOk() {
+    if (mgDirty()) mgEd().blur();   // 관리지표: 적던 칸을 저장하고 넘어감
     var s1 = shiftDirty();
     if (cdDirty()) { if (!confirm('제출하지 않은 관리자 카드 내용이 있습니다. 제출하지 않고 넘어갈까요?')) return false; CD = null; return true; }
     if (!s1) return true;
     if (!confirm('저장하지 않은 근무 내용이 있습니다. 저장하지 않고 넘어갈까요?')) return false;
     st.sh.ed.dirty = false; return true;
   }
-  window.addEventListener('beforeunload', function (e) { if (shiftDirty() || cdDirty() || ($('#dlg').open && dlgDirty())) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (shiftDirty() || cdDirty() || mgDirty() || ($('#dlg').open && dlgDirty())) { e.preventDefault(); e.returnValue = ''; } });
 
   /* ---------- 로그인 ---------- */
   function step(n) {
@@ -626,6 +627,7 @@
       h.recUrl = (h.menus.filter(function (m) { return REC_RE.test(m.name); })[0] || {}).url || ''; h.menus = h.menus.filter(function (m) { return !REC_RE.test(m.name); });
       (Array.isArray(h.reg) ? h.reg : []).forEach(function (r) { if (r.when !== REG_HQ && REC_RE.test(r.title)) r.link = '#rec'; });
     }
+    if (h.mg) { h.menus = h.menus.filter(function (m) { return !/관리\s*지표/.test(m.name); }); h.menus.push({ menu: 'ops', name: '월 관리지표', desc: h.role === 'admin' ? '매장 작성 현황·고치기·월 마감' : '이번 달 우리 매장 관리지표 작성·보기', url: '#mgmt', order: 400, guide: '' }); }
     if (h.fix) h.menus.push({ menu: 'ops', name: h.role === 'admin' ? '매장 수선 현황' : '우리 매장 수선 현황', desc: '수선 보낸 신발이 어디까지 됐는지 보기', url: '#fix', order: 500, guide: '' });
     st.home = h;
     window.DG_STORE = h.role === 'admin' ? '대경지역' : h.account || ''; }   // 매출 화면이 처음 보여 줄 매장 (app.js myStore)
@@ -729,7 +731,7 @@
     var want = location.hash.slice(1) || 'home';
     if (SUBM[want]) st.tlTo = want; if (want === 'vmd') st.libC = 'vmd';
     want = PGO[want] || want;   // 예전 주소와 매출 대시보드 왼쪽 메뉴에서 넘어올 때
-    return want === 'card' || (want === 'wear' && st.home && st.home.wear) || (want === 'fix' && st.home && st.home.fix) || (want === 'rec' && st.home && st.home.rec) || menus().some(function (m) { return m[0] === want; }) ? want : 'home';
+    return want === 'card' || (want === 'wear' && st.home && st.home.wear) || (want === 'fix' && st.home && st.home.fix) || (want === 'rec' && st.home && st.home.rec) || (want === 'mgmt' && st.home && st.home.mg) || menus().some(function (m) { return m[0] === want; }) ? want : 'home';
   }
   /* 일정·취합: 휴대폰 ↔ PC 폭이 바뀌면 보기(주간 띠 ↔ 흐름·달력)를 다시 그림 */
   (function () { var mq = window.matchMedia('(max-width:700px)'), f = function () { if (st.home && st.page === 'shift' && !shiftDirty() && st.sh && st.sh.view !== 'month') drawShift(); };
@@ -1033,7 +1035,7 @@
         var o = out[+a.dataset.i]; box.hidden = true; $('#sq').value = ''; $('#tbSearch').classList.remove('open');
         if (o.f) o.f();
         else if (o.item) focusItem(o.item);
-        else if (o.url) { if (o.url === SALES_URL) go('sales'); else if (o.url === '#card') go('card'); else if (o.url === '#wear' || o.url === '#fix' || o.url === '#rec') go(o.url.slice(1)); else if (passKey(o.url)) passOpen(passKey(o.url), o.url); else window.open(o.url, '_blank', 'noopener'); }
+        else if (o.url) { if (o.url === SALES_URL) go('sales'); else if (o.url === '#card') go('card'); else if (o.url === '#wear' || o.url === '#fix' || o.url === '#rec' || o.url === '#mgmt') go(o.url.slice(1)); else if (passKey(o.url)) passOpen(passKey(o.url), o.url); else window.open(o.url, '_blank', 'noopener'); }
         else go(o.p);
       };
     });
@@ -1043,9 +1045,10 @@
     if (SUBM[p]) st.tlTo = p; if (p === 'vmd') st.libC = 'vmd'; if (p === 'vault') st.libC = 'all';
     p = PGO[p] || p; setTimeout(regViewSync, 0);
     if (!fromBack) {
-      if ((p === 'card' || p === 'wear' || p === 'fix' || p === 'rec') && p === st.page && keepScroll) return; if (p === st.page && keepScroll) { if (shiftDirty()) return; }   // 적는 중이면 다시 그리지 않음
+      if ((p === 'card' || p === 'wear' || p === 'fix' || p === 'rec' || p === 'mgmt') && p === st.page && keepScroll) return; if (p === st.page && keepScroll) { if (shiftDirty()) return; }   // 적는 중이면 다시 그리지 않음
       else if (!leaveOk()) return;
     }
+    if (fromBack && mgDirty()) mgEd().blur();
     if (p !== 'sched') st.tdd = '';
     var same = p === st.page && st.started; st.started = true;
     st.page = p; $('#page').className = 'hc pg-' + p + (p === 'home' ? ' hm' : '');
@@ -1053,7 +1056,7 @@
     st.routed = true;
     markNav();
     salesShow(p === 'sales');
-    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'tools') drawTools(); else if (p === 'lib') drawLib(); else if (p === 'card') drawCard(); else if (p === 'wear') drawWear(); else if (p === 'fix') drawFix(); else if (p === 'rec') drawRec(); else if (p === 'cost') drawCost(); else drawHome();
+    if (p === 'sales') drawSales(); else if (p === 'home') drawHome(); else if (p === 'sched') drawSched(); else if (p === 'shift') drawShift(); else if (p === 'acct') drawAcct(); else if (p === 'tools') drawTools(); else if (p === 'lib') drawLib(); else if (p === 'card') drawCard(); else if (p === 'wear') drawWear(); else if (p === 'fix') drawFix(); else if (p === 'rec') drawRec(); else if (p === 'mgmt') drawMg(); else if (p === 'cost') drawCost(); else drawHome();
     if (!keepScroll) window.scrollTo(0, 0);
   }
   /* ---------- 매출·실적: 매출 대시보드를 허브 화면 안에 그대로 넣어 보여 줌 ---------- */
@@ -1570,7 +1573,7 @@
     fitIb(P);
     P.querySelectorAll('[data-goto]').forEach(function (b) { b.onclick = function () { go(b.dataset.goto); }; });
     P.querySelectorAll('[data-item]').forEach(function (b) { b.onclick = function () { focusItem(b.dataset.item); }; if (b.tagName === 'LI') b.onkeydown = function (e) { if (e.key === 'Enter') focusItem(b.dataset.item); }; });
-    P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && rr.card) go('card'); else if (b.tagName === 'LI' && rr && rr.wear) go('wear'); else if (b.tagName === 'LI' && rr && regGo(rr) === '#rec') go('rec'); else if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
+    P.querySelectorAll('[data-rgfocus]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var rr = regFind(b.dataset.rgfocus); if (b.tagName === 'LI' && rr && rr.card) go('card'); else if (b.tagName === 'LI' && rr && rr.wear) go('wear'); else if (b.tagName === 'LI' && rr && regGo(rr) === '#rec') go('rec'); else if (b.tagName === 'LI' && rr && rr.mg) go('mgmt'); else if (b.tagName === 'LI' && rr && regGo(rr)) window.open(regGo(rr), '_blank', 'noopener'); else regFocus(b.dataset.rgfocus); }; });
     P.querySelectorAll('.nstack [data-hold]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); holdDlg(b.dataset.hold, b.dataset.at); }; });
     P.querySelectorAll('[data-rgauto]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); regAutoGet(b.dataset.rgauto); }; });
     P.querySelectorAll('[data-rgmine]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); regMineSet(b.dataset.rgmine, !b.dataset.on); }; });
@@ -1691,7 +1694,8 @@
       put({ id: 'i:' + it.id, k: c ? 's' : 'e', o: it, n: soon ? it.startIn : run ? (it.due ? 0 : null) : dOf(it), d: soon ? it.start : it.due || it.start || '', from: soon && it.start !== it.due, run: run,
         a: sp ? (c ? sp[1] : sp[0]) : '', b: sp ? sp[1] : '', fin: !!it.closed || (!A && (c ? myDone(it) || (isOpen(it) && past) : past)), at: it.closed || (it.mine && it.mine.at) || it.due || '' });
     });
-    (regList() || []).forEach(function (r) { put({ id: 'r:' + r.id, k: regIsHq(r) ? 'h' : 's', o: r, r: 1, n: regD(r), d: r.due || '', a: r.due || '', b: r.due || '', fin: !!r.done, at: r.due || '' }); });
+    (regList() || []).forEach(function (r) { put({ id: 'r:' + r.id, k: regIsHq(r) ? 'h' : 's', o: r, r: 1, n: regD(r), d: r.due || '', a: r.due || '', b: r.due || '', fin: !!r.done, at: r.due || '' });
+      if (r.mg && !r.done && (!A || r.mg.wait || (r.mg.ym && !r.mg.closed && r.mg.n === r.mg.done))) out[out.length - 1].g = 0; });   // 월 관리지표: 열린 날부터 마칠 때까지 「지금 할 것」에
     if (A && fuelDue()) put({ id: 'f:fuel', k: 'm', f: 1, o: { id: 'fuel', title: +h.fuel.ym.slice(5) + '월 유류 단가 넣기' }, n: null, d: '', a: '', b: '', fin: false, at: '' });
     ((st.my || st.myOld || {}).list || []).forEach(function (m) {
       if (m.kind === '메모') return;
@@ -1728,6 +1732,7 @@
       if (A && (x.k === 'h' || o.sd)) ck = regDoneBtn(o);
       else if (!A && !o.auto && o.mine !== undefined && !(o.done && !o.mine)) ck = '<button class="myc' + (o.mine ? ' on' : '') + '" data-rgmine="' + id + '"' + (o.mine ? ' data-on="1"' : '') + ' aria-label="' + esc(o.title) + (o.mine ? ' 제출 취소' : ' 제출 완료로 표시') + '" title="' + (o.mine ? '제출 취소' : '제출했어요') + '">' + ico('check') + '</button>';
       if (o.rep === REG_WEEKLY && !/매주/.test(o.note || '')) mt.push('매주 월요일'); if (o.note) mt.push(esc(o.note)); if (A && x.k !== 'h' && o.pub === false) mt.push('비공개');
+      if (o.mg && mgNote(o.mg)) mt.push(mgNote(o.mg));
       if (S) mt.push('단계 ' + (o.steps || []).filter(function (i) { return i < S; }).length + '/' + S); if (K.length) mt.push('하위 취합 ' + K.filter(kidDone).length + '/' + K.length);
       var q = A && (o.card || o.sub); if (q) pr = '제출 <strong>' + q.done + '</strong>/' + q.n;
       if (!A && o.auto && !o.done) pr = '<button class="link" data-rgauto="' + id + '" aria-label="' + esc(o.title) + ' 본사 시트 다시 확인">제출 확인</button>';
@@ -1856,7 +1861,7 @@
    * 반복이 「매주 월」이면 마감일이 늘 다가오는 월요일(서버가 계산). */
   var REG_HQ = '본사', REG_WEEKLY = '매주 월';
   function regIsHq(r) { return !!r && r.when === REG_HQ; }
-  function regGo(r) { if (r.card) return '#card'; if (r.wear) return '#wear'; var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
+  function regGo(r) { if (r.card) return '#card'; if (r.wear) return '#wear'; if (r.mg) return '#mgmt'; var l = safeUrl(r.link); return l && (!isAdmin() || regIsHq(r)) ? l : ''; }   // 홈에서 바로 열 링크 (점장은 전부, 지역장은 본사 보고만)
   function regList() {
     var R = Array.isArray(st.home.reg) ? st.home.reg : null;
     if (R) R.forEach(function (r) {   // sd = 서버가 완료를 저장할 수 있음. 예전 서버면 진행 순서를 모두 체크했는지로 판단
@@ -1897,7 +1902,7 @@
       if (on) toastUndo('「' + r.title + '」 제출 완료로 표시했습니다.', function (x, end) { end(); regMineSet(id, false); }); else toast('제출 표시를 취소했습니다.');
     });
   }
-  function regLb(r) { return r.wear ? (isAdmin() ? '확인하기' : '작성하기') : !r.card ? '바로가기' : isAdmin() ? '취합 현황' : '작성하기'; }
+  function regLb(r) { return r.mg ? mgLb(r) : r.wear ? (isAdmin() ? '확인하기' : '작성하기') : !r.card ? '바로가기' : isAdmin() ? '취합 현황' : '작성하기'; }
   function regHot(r) { var n = regD(r); return !r.done && n !== null && n <= (isAdmin() ? 2 : 3); }   // 매장은 취합과 똑같이 3일 전부터
   function regDoneBtn(r) { return '<button class="myc rgck' + (r.done ? ' on' : '') + '" data-rgdone="' + esc(r.id) + '" aria-pressed="' + !!r.done + '" aria-label="' + esc(r.title) + (r.done ? ' ' + regDoneW(r) + ' 취소' : ' 이번 회차 ' + regDoneW(r)) + '" title="' + (r.done ? regDoneW(r) + ' 취소' : '이번 회차 ' + regDoneW(r)) + '">' + ico('check') + '</button>'; }   // 이번 회차 완료 체크 (다음 주·다음 달이면 저절로 풀림)
   function parSel(cur) {   // 일정·취합 고치기 창: 묶을 본사 보고·정기 업무 고르기
@@ -1957,7 +1962,7 @@
     var cnt = '';   // 단계·하위 취합 수는 바로 위 막대에 있음
     return '<article class="item rg rg2' + (dn ? ' dn' : '') + (regHot(r) ? ' hot' : '') + '" id="rg-' + esc(r.id) + '">' +
       '<div class="rgtop">' + (A && (hq || r.sd) ? regDoneBtn(r) : '') + '<h3>' + esc(r.title) + '</h3>' +
-      (link ? '<a class="rggo" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.title) + (r.card ? (A ? ' 취합 현황">취합 현황' : r.done ? ' 보기">제출함' : ' 작성하기">작성하기') : r.wear ? ' 열기">' + regLb(r) : ' 시트 열기">바로가기' + ico('ext')) + '</a>' : '') + '</div>' +
+      (link ? '<a class="rggo" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(r.title) + (r.card ? (A ? ' 취합 현황">취합 현황' : r.done ? ' 보기">제출함' : ' 작성하기">작성하기') : r.wear || r.mg ? ' 열기">' + regLb(r) : ' 시트 열기">바로가기' + ico('ext')) + '</a>' : '') + '</div>' +
       '<div class="chips">' + chips + '</div>' + bars + (A ? '' : regMineBtn(r)) +
       (more.length ? '<details class="rgmore" data-rgopen="' + esc(r.id) + '"' + (open ? ' open' : '') + '><summary>자세히' + (cnt ? ' <span class="mut">' + cnt + '</span>' : '') + '</summary>' + more.join('') + '</details>' : '') +
       '</article>';
@@ -2052,7 +2057,7 @@
         : '<div class="fld">시기<div class="seg">' + REG_WHEN.map(function (w) { return '<label><input type="radio" name="gwhen" value="' + w + '"' + (r.when === w ? ' checked' : '') + '><span>' + w + '</span></label>'; }).join('') + '</div></div>') +
       '<div class="fld" id="gRepW">마감 방식<div class="seg">' + [['', '날짜 직접 넣기'], [REG_WEEKLY, '매주 월요일 자동']].map(function (x) { return '<label><input type="radio" name="grep" value="' + x[0] + '"' + ((r.rep || '') === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join('') + '</div>' +
       '<p class="sm mut" style="margin:4px 0 0">매주 월요일 자동은 마감일이 늘 다가오는 월요일로 저절로 넘어갑니다.</p></div>' +
-      (r.card ? '<input id="gLink" type="hidden" value=""><div class="fld">제출 방법<p class="cdreg">' + ico('lock') + '<span><b>매장은 허브에서 제출합니다.</b><br>취합 시트는 지역장님만 열 수 있고, 매장에는 주소가 보이지 않습니다.</span></p></div>' : '<label class="fld">바로가기 링크 <span class="mut">(작성 시트 주소)</span><input id="gLink" type="url" inputmode="url" placeholder="https://" value="' + esc(r.link) + '"></label>' +
+      (r.mg ? '<input id="gLink" type="hidden" value="' + esc(r.rlink || '') + '"><div class="fld">작성 방법<p class="cdreg">' + ico('lock') + '<span><b>매장은 허브의 「월 관리지표」 화면에서 작성합니다.</b><br>달마다 그 화면에서 마감일을 넣고 「매장에 열기」를 누르면 됩니다.</span></p></div>' : r.card ? '<input id="gLink" type="hidden" value=""><div class="fld">제출 방법<p class="cdreg">' + ico('lock') + '<span><b>매장은 허브에서 제출합니다.</b><br>취합 시트는 지역장님만 열 수 있고, 매장에는 주소가 보이지 않습니다.</span></p></div>' : '<label class="fld">바로가기 링크 <span class="mut">(작성 시트 주소)</span><input id="gLink" type="url" inputmode="url" placeholder="https://" value="' + esc(r.link) + '"></label>' +
       '<p class="sm mut" style="margin:-4px 0 8px">시트가 바뀌면 새 주소로 바꿔 넣으면 됩니다. 매장 「바로가기」가 바로 새 주소로 열립니다.</p>') +
       '<div class="fld" id="gDueW">이번 달 마감일 <span class="mut">(비우면 마감 미정)</span><div class="rgdrow"><input type="date" id="gDue" value="' + esc(r.setDue || '') + '"><button type="button" class="btn sm" id="gDueX">지우기</button></div>' +
       '<p class="sm mut" style="margin:4px 0 0">마감일을 넣으면 홈 화면 마감 요약에도 나옵니다. 지나고 7일 뒤에는 저절로 「마감 미정」으로 돌아갑니다.</p></div>' +
@@ -2600,7 +2605,7 @@
     [/매출\s*대시보드/, '매장 매출과 목표 대비 진행을 볼 때'],
     [/상권/, '우리 매장 주변 상권 소식(새 매장·행사·공사 등)을 확인할 때'],
     [/동업계/, '같은 상권 다른 브랜드의 매출 흐름과 비교할 때'],
-    [/관리지표/, '매달 관리지표를 쓸 때. 이번 달 파일 바로가기와 마감일은 「할 일」의 「월 관리지표」 줄에서 봅니다.'],
+    [/관리지표/, '매달 우리 매장 관리지표를 작성하거나 지난 내용을 볼 때'],
     [/경신/, '매장 최고 매출을 넘긴 날·달을 확인하거나 남길 때'],
     [/POS|차액/, '입점처 POS 매출과 우리 매출이 다른 금액을 매달 맞춰 적을 때'],
     [/인시|예상\s*마감/, '이번 달 쓸 수 있는 근무 시간과 예상 마감 매출을 확인할 때'],
@@ -2622,7 +2627,7 @@
   /* 도구별 사용법 (12/18-5) — 지역장이 「안내 고치기」로 적은 글이 있으면 그 글이 먼저 보입니다. 이름이 맞는 첫 줄을 씁니다. */
   var TOOL_GUIDE = [
     [/매출\s*대시보드/, '■ 언제 쓰나요\n우리 매장 매출이 목표 대비 어디쯤인지, 왜 오르거나 내렸는지 볼 때\n■ 이렇게 씁니다\n1. 카드를 누르면 허브 안에서 바로 열립니다. 암호를 따로 넣지 않습니다.\n2. 위쪽 탭은 요약, 매장, 상품, 분석 4개입니다. 「요약」부터 보세요.\n3. 「요약」 아래쪽 「이 매장 할 일」에 먼저 챙길 일이 정리돼 있습니다.\n■ 주의\n숫자는 지역장이 자료를 마지막으로 갱신한 날까지 기준입니다.'],
-    [/관리지표/, '■ 언제 쓰나요\n매달 관리지표를 쓸 때\n■ 이렇게 씁니다\n1. 「할 일」의 「월 관리지표」 줄에서 이번 달 파일 바로가기와 마감일을 확인합니다.\n2. 파일의 우리 매장 탭에서 인원현황 같은 노란 칸과 영업시간처럼 바뀐 내용을 고칩니다. 계산식 칸은 고치지 않습니다.\n■ 주의\n파일을 열면 다른 매장 탭도 보입니다. 우리 매장 탭만 고쳐 주세요.'],
+    [/관리지표/, '■ 언제 쓰나요\n매달 관리지표가 열렸을 때\n■ 이렇게 씁니다\n1. 홈 「지금 할 것」의 「월 관리지표」에서 「작성하기」를 누릅니다.\n2. 노란 칸만 적습니다. 칸을 벗어나면 저절로 저장됩니다.\n3. 다 적으면 「작성 완료」를 누릅니다. 지역장이 마감하기 전까지는 다시 고칠 수 있습니다.\n■ 주의\n노란 칸이 아닌 숫자는 월마감 자료입니다. 틀린 경우에만 눌러서 확인하고 고칩니다. 고친 내용은 기록에 남습니다.'],
     [/경신/, '■ 언제 쓰나요\n일 최고매출이나 월 최고매출을 넘긴 날, 그 기록을 남길 때\n■ 이렇게 씁니다\n1. 「매출경신 요약 작성」 탭의 맨 위 표(■ ○月 일 매출 경신매장)에 한 줄을 적습니다.\n2. 칸 순서: 지역 · 매장명 · 매장 오픈일 · 리뉴얼 · 기존날짜 · 기존 일 최고매출 · 경신날짜 · 경신금액 · 인원\n3. 「예시」 줄과 같은 모양으로 적습니다. 날짜는 2026-12-18, 금액은 쉼표를 넣어 씁니다.\n4. 자세한 내용은 「매출경신 세부내용 작성」 탭에 같은 칸 순서로 적습니다.\n■ 주의\n기존 최고매출이 지난번 경신 기록과 같은 금액인지 한 번 더 확인하고 적어 주세요.'],
     [/POS|차액/, '■ 언제 쓰나요\n매달 말, 입점처(롯데·이마트 등) POS 매출과 우리 ABC 매출이 다를 때\n■ 이렇게 씁니다\n1. 시트 아래쪽 탭 중 우리 매장 이름 탭을 엽니다.\n2. 이번 달 줄에 ABC 금액과 입점처 금액을 적고 차이를 확인합니다.\n3. 차이가 있으면 옆 칸에 [사유]와 [반영]을 나눠 적습니다. 예: [사유] 환불 미처리 1건 / [반영] 다음 달 1일 환불 완료\n4. 증빙이 필요하면 「증빙 필요시 사진첨부」 칸에 사진을 넣습니다.\n■ 주의\n차이가 0원이어도 금액은 적어 둡니다. 해를 넘기는 건은 적기 전에 지역장에게 먼저 알려 주세요.'],
     [/인시|예상\s*마감/, '■ 언제 쓰나요\n이번 달 쓸 수 있는 근무 시간(허용인시)과 예상 마감 매출을 확인할 때\n■ 이렇게 씁니다\n1. 「전체 매장 현황」에서 우리 매장 줄의 목표와 잔여인시를 봅니다.\n2. 「🏬 내 매장 확인」에서 우리 매장을 고릅니다.\n3. 「📤 매출 파일 올리기」로 우리 매장 「일자별 매출현황(금액)」 엑셀을 올립니다. 몰입점은 「재고통합 매출」도 파일이나 직접 입력으로 넣습니다.\n4. 예상 진도율, 예상 마감금액, 85% 기준 대비 과부족이 바로 나옵니다.\n■ 주의\n올린 파일은 이 기기 안에서만 계산되고 밖으로 보내지지 않습니다. 인원수 칸을 바꾸면 잔여인시가 다시 계산됩니다.'],
@@ -2718,7 +2723,7 @@
     qrLoad = new Promise(function (ok) { var sc = document.createElement('script'); sc.src = 'qrcode.js?v=20261217k'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); })
       .then(function () { var b = $('.qrbig[data-u]'); if (b && !b.innerHTML) b.innerHTML = qrSvg(b.dataset.u); });
   }
-  function qrUrl(u) { if (u === '#card' || u === '#wear' || u === '#fix' || u === '#rec') return ''; if (passKey(u)) return location.origin + location.pathname + '?open=' + passKey(u); try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
+  function qrUrl(u) { if (u === '#card' || u === '#wear' || u === '#fix' || u === '#rec' || u === '#mgmt') return ''; if (passKey(u)) return location.origin + location.pathname + '?open=' + passKey(u); try { var x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } }
   function qrSvg(text) {
     if (!window.qrcode) { needQr(); return ''; }
     if (!text) return '';
@@ -4409,6 +4414,188 @@
     };
   }
 
+  /* ---------- 월 관리지표 (2026-12-31): 보고서 시트를 그대로 화면에 그리고 그 자리에서 고침 ----------
+   * 노란 칸(점장이 쓰는 칸)은 누르면 바로 적고, 다른 칸은 틀린 경우에만 확인 창에서 고침(기록이 남음). 칸을 벗어나면 저절로 저장.
+   * 어느 칸이 노란 칸인지는 서버(Code.gs kpiCells_)가 제목 글자를 보고 정함 */
+  var MG = null, mgQ = Promise.resolve(), MG_W = [9, 14, 9.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 10.4, 7, 10.4, 10];
+  function mgA(r, c) { return String.fromCharCode(65 + c) + (r + 1); }
+  function mgP(a) { return { r: +a.slice(1) - 1, c: a.charCodeAt(0) - 65 }; }
+  function mgVal(a) { var p = mgP(a); return String((MG.r.sheet.v[p.r] || [])[p.c] || ''); }
+  function mgBlank(v) { return !String(v).replace(/^\s*-\s*$/, '').trim(); }
+  function mgMob() { return window.matchMedia('(max-width:760px)').matches; }
+  function mgRO() { var r = MG && MG.r; return !r || r.closed || !!VIEW; }
+  function mgEd() { return document.querySelector('.mgi'); }
+  function mgDirty() { var e = st.page === 'mgmt' && mgEd(); return !!(e && e.value !== e.dataset.was); }
+  function mgLb(r) { var g = r.mg; return isAdmin() ? (g.wait ? '매장에 열기' : '작성 현황') : r.done ? '보기' : '작성하기'; }
+  function mgNote(g) { return !isAdmin() ? (+g.ym.slice(5)) + '월 보고서' + (g.closed ? ' · 마감됨' : g.st === '완료' ? ' · 작성 완료' : g.st ? ' · 작성 중' : '') : g.wait ? (+g.wait.slice(5)) + '월 보고서가 폴더에 올라왔습니다' : g.ym && !g.closed && g.n === g.done ? '모두 작성 · 월 마감을 눌러 주세요' : g.ym ? (+g.ym.slice(5)) + '월' + (g.closed ? ' 마감함' : '') : ''; }
+  function drawMg(ym, store) {
+    if (!MG || !$('#mgB')) { $('#page').innerHTML = '<div class="ph"><div><div class="crumb"><a href="#sched">할 일</a><span>›</span>월 관리지표</div><h1 id="mgH">월 관리지표</h1></div><div class="pha" id="mgT"></div></div><div id="mgB"><section class="card">' + skel(8) + '</section></div>'; }
+    else $('#mgB').classList.add('mgload');
+    var id = drawMg.n = (drawMg.n || 0) + 1, keep = !!store;
+    return mgQ.then(function () { return api('kpiGet', { ym: ym || '', store: store || '' }); }).then(function (r) {
+      if (st.page !== 'mgmt' || id !== drawMg.n) return; var B = $('#mgB'); B.classList.remove('mgload');
+      if (!r.ok) { if (!told(r)) B.innerHTML = '<section class="card"><p class="empty">' + esc(oldServer(r)) + '</p></section>'; return; }
+      MG = { r: r }; mgPaint(); if (keep) { var s = $('#mgS'); if (s && s.getBoundingClientRect().top < 0) s.scrollIntoView({ block: 'start' }); }
+    });
+  }
+  function mgReg() { return ((st.home && st.home.reg) || []).filter(function (x) { return x.mg; })[0]; }
+  function mgPaint() {
+    var r = MG.r, A = isAdmin(), mo = r.ym ? (+r.ym.slice(5)) + '월' : '월', s = r.sheet, h = '';
+    $('#mgH').innerHTML = mo + ' 관리지표' + phs('드라이브 관리지표 폴더의 보고서 시트를 그대로 보여 줍니다. 여기서 고치면 시트에 바로 저장됩니다');
+    $('#mgT').innerHTML = A ? ((r.files || []).length > 1 ? '<select class="inp mgym" id="mgY" aria-label="달 고르기">' + r.files.map(function (f) { return '<option value="' + f.ym + '"' + (f.ym === r.ym ? ' selected' : '') + '>' + f.ym.slice(2, 4) + '년 ' + (+f.ym.slice(5)) + '월</option>'; }).join('') + '</select>' : '') +
+      (r.xlsx ? '<a class="btn" href="' + esc(r.xlsx) + '" target="_blank" rel="noopener noreferrer">' + ico('down') + '엑셀 받기</a>' : '') + (r.open && !r.closed ? '<button class="btn pri" id="mgC">' + ico('lock') + '월 마감하고 저장</button>' : '') :
+      s && !r.closed && !mgMob() ? mgBtn() : '';
+    if (r.none || r.nofile) h = '<section class="card"><p class="empty">' + (A ? '관리지표 폴더에 보고서가 없습니다. 「2612_대경_관리지표 보고서」처럼 앞에 연도와 달 네 자리를 붙여 구글 시트로 넣어 주세요.' : '아직 열린 관리지표가 없습니다.') + '</p></section>';
+    else if (r.excel) h = '<section class="card"><p class="empty"><b>' + esc(r.excel) + '</b>은 엑셀 파일이라 여기서 고칠 수 없습니다.<br>드라이브에서 열고 「파일 → Google Sheets로 저장」을 누른 뒤 새로 고쳐 주세요.</p></section>';
+    else {
+      if (A && !r.open && (!r.cur || r.ym > r.cur)) h += '<section class="mgbar y"><b>아직 매장에 보이지 않습니다.</b><span>내용을 확인하고 작성 마감일을 넣어 열어 주세요.</span><label>마감일 <input type="date" class="inp" id="mgDue" min="' + st.home.today + '"></label><button class="btn pri" id="mgO">매장에 열기</button></section>';
+      if (r.closed) h += '<section class="mgbar b">' + ico('lock') + '<b>마감했습니다.</b><span>' + esc(String(r.closed === true ? '' : r.closed)) + (A ? ' 점장은 더 고칠 수 없습니다.' : ' 고칠 내용이 있으면 지역장에게 알려 주세요.') + '</span>' + (A ? (r.final ? '<a class="btn sm" href="' + esc(r.final.url) + '" target="_blank" rel="noopener noreferrer">마감본 열기</a>' : '') + '<button class="btn sm" id="mgR">마감 풀기</button>' : '') + '</section>';
+      if (A) h += mgStores();
+      if (r.noTab) h += '<section class="card"><p class="empty">보고서에 <b>' + esc(r.store) + '</b> 탭이 없습니다.' + (A ? ' 시트의 탭 이름을 매장 이름과 같게 해 주세요.' : ' 지역장에게 알려 주세요.') + '</p></section>';
+      else if (s) h += '<section class="mgs" id="mgS">' + mgGuide() + (mgMob() ? mgForm() + '<details class="mgall"' + (A || mgRO() ? ' open' : '') + '><summary>전체 표 보기</summary><div class="mgw">' + mgTable() + '</div></details>' : '<div class="mgw">' + mgTable() + '</div>') + '</section>';
+      if (A && r.fix && r.fix.length) h += '<details class="card mgfx"><summary><b>노란 칸 밖에서 고친 곳 ' + r.fix.length + '</b></summary><ul>' + r.fix.map(function (x) { return '<li><b>' + esc(x.store) + '</b> ' + esc(x.name || x.cell) + '<span>' + esc(x.was || '빈칸') + ' → <strong>' + esc(x.now || '빈칸') + '</strong></span><small>' + esc(x.who + ' · ' + x.at.slice(5).replace('-', '/')) + '</small></li>'; }).join('') + '</ul></details>';
+    }
+    $('#mgB').innerHTML = h; mgBind(); mgNeed(); mgFit();
+  }
+  function mgBtn() { var r = MG.r; return r.mine && r.mine.st === '완료' ? '<button class="btn" id="mgU">완료 취소</button>' : '<button class="btn pri" id="mgD">' + ico('check') + '작성 완료</button>'; }
+  function mgStores() {
+    var r = MG.r, L = r.rows || [], left = L.filter(function (x) { return x.st !== '완료'; }), ok = L.filter(function (x) { return x.st === '완료'; }), g = mgReg();
+    var chip = function (x) { return '<button type="button" class="mgc' + (x.store === r.store ? ' on' : '') + (x.st === '완료' ? ' ok' : '') + '" data-mgs="' + esc(x.store) + '"' + (x.store === r.store ? ' aria-current="true"' : '') + '>' + (x.st === '완료' ? '✓ ' : '') + esc(x.store) + (r.open && x.st !== '완료' ? '<small>' + (x.st ? '작성 중' : '안 함') + '</small>' : '') + '</button>'; };
+    var gone = (r.gone || []).map(function (x) { return chip({ store: x, st: '폐점' }).replace('작성 중', '폐점'); }).join('');
+    return '<section class="card mgst"><h2>' + (r.open ? '아직인 매장 <span class="cnt">' + left.length + '</span>' : '매장') + (r.open ? '<span class="mgdu">마감 ' + (r.due ? md(r.due) : '미정') + (r.closed ? '' : ' <button class="link" id="mgDd">바꾸기</button>') + '</span>' + (g && !r.closed && left.length && g.mg.ym === r.ym ? ndBtn('r', g.id, left.length, 1) : '') : '') + '</h2>' +
+      (left.length ? '<div class="mgcs">' + left.map(chip).join('') + '</div>' : '<p class="tdn">' + ico('check') + '모든 매장이 작성했습니다.</p>') +
+      (ok.length || gone ? '<details' + (ok.some(function (x) { return x.store === r.store; }) || (r.gone || []).indexOf(r.store) >= 0 ? ' open' : '') + '><summary>' + (ok.length ? '완료 ' + ok.length + '곳' : '') + (ok.length && gone ? ' · ' : '') + (gone ? '폐점 ' + r.gone.length + '곳' : '') + '</summary><div class="mgcs">' + ok.map(chip).join('') + gone + '</div></details>' : '') + '</section>';
+  }
+  function mgGuide() {
+    var r = MG.r, A = isAdmin();
+    return '<div class="mgg"><div>' + (A ? '<b class="mgn">' + esc(r.store) + '</b>' : '') + (r.closed ? '' : '<span><i class="mgk"></i><b>노란 칸만 작성해 주세요.</b> 다른 칸은 틀린 정보가 있을 때만 눌러서 고칩니다.</span>') + '</div><div class="mgr"><span id="mgM" role="status"></span>' +
+      (A ? '<button class="btn sm" data-mgv="-1">이전 매장</button><button class="btn sm" data-mgv="1">다음 매장</button>' : '') + '</div></div><p class="mgq" id="mgN" hidden></p>';
+  }
+  function mgNeed() {   // 빈칸 안내와 빨간 테두리
+    var r = MG.r, s = r.sheet, el = $('#mgN'); if (!s || !el) return; var L = s.need || [];
+    el.hidden = !L.length || !!r.closed; el.innerHTML = '<b>빈칸 ' + L.length + '개</b>' + L.map(function (a) { return '<button type="button" class="link" data-mgj="' + a + '">' + esc(s.y[a]) + '</button>'; }).join('');
+    el.querySelectorAll('[data-mgj]').forEach(function (b) { b.onclick = function () { mgJump(b.dataset.mgj); }; });
+    $$('#mgS [data-a]').forEach(function (t) { t.classList.toggle('need', L.indexOf(t.dataset.a) >= 0 && !r.closed); });
+  }
+  function mgJump(a) { var f = $('#mgS .mgf [data-a="' + a + '"] .inp'), t = f || $('#mgS td[data-a="' + a + '"]'); if (!t) return; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (f) f.focus({ preventScroll: true }); else mgCell(t); }
+  function mgLum(c) { var m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return 1; var n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
+  /* 예전 모양 보고서도 잘 읽히게: 진한 회색 제목 → 연파랑, 밝은 바탕의 흰 글씨 → 진하게, +/- → ▲▼ */
+  function mgTx(v) {
+    var t = String(v), m = /^([+\-])(\d[\d.,]*%p?)$/.exec(t.trim()); if (m) t = /^0(\.0+)?%p?$/.test(m[2]) ? m[2] : (m[1] === '+' ? '▲' : '▼') + m[2];
+    if (/^[▲▼] \d[\d.,]*%p?$/.test(t)) t = t.replace(' ', '');
+    var k = /^▲/.test(t) ? ' up' : /^▼/.test(t) ? ' dn' : ''; return { t: t === '전년比' ? '전년비' : t, k: /^[▲▼] ?0(\.0+)?%/.test(t) ? '' : k };
+  }
+  function mgTable() {
+    var s = MG.r.sheet, R = s.v.length, C = s.v[0].length, sp = {}, hide = {}, h = '', W = MG_W.slice(0, C), sum = W.reduce(function (a, b) { return a + b; }, 0), ro = mgRO();
+    s.m.forEach(function (m) { sp[m[0] + ',' + m[1]] = m; for (var i = m[0]; i < m[0] + m[2]; i++) for (var j = m[1]; j < m[1] + m[3]; j++) if (i !== m[0] || j !== m[1]) hide[i + ',' + j] = 1; });
+    for (var r = 0; r < R; r++) {
+      h += '<tr>';
+      for (var c = 0; c < C; c++) {
+        if (hide[r + ',' + c]) continue;
+        var m = sp[r + ',' + c], a = mgA(r, c), y = s.y[a], bg = String(s.bg[r][c]).toLowerCase(), fc = String(s.fc[r][c]).toLowerCase(), z = Math.max(12, Math.round((+s.fs[r][c] || 10) * 1.22)) - (/^\d{4}-\d\d-\d\d$/.test(s.v[r][c]) ? 1 : 0), x = mgTx(s.v[r][c]);
+        if (bg === '#595959') { bg = s.v[r][c] ? '#dce6f2' : '#ffffff'; fc = '#1f3864'; }
+        if (mgLum(bg) > .6 && mgLum(fc) > .6) fc = '#404040';
+        var cl = (y ? 'y' : s.k[a] ? 'k' : s.f[r][c] ? 'f' : 'v') + x.k + (String(s.v[r][c]).indexOf('\n') >= 0 || (y && r > 30) ? ' tx' : x.t.length < 13 ? ' n' : '');
+        h += '<td data-a="' + a + '" class="' + cl + '"' + (m ? (m[2] > 1 ? ' rowspan="' + Math.min(m[2], R - r) + '"' : '') + (m[3] > 1 ? ' colspan="' + Math.min(m[3], C - c) + '"' : '') : '') + (y && !ro ? ' tabindex="0" role="button" aria-label="' + esc(y) + ' ' + (x.t ? esc(x.t.slice(0, 60)) : '빈칸') + ' 고치기"' : '') +
+          ' style="' + (bg !== '#ffffff' && !y ? 'background:' + bg + ';' : '') + 'color:' + fc + ';font-size:' + z + 'px;' + (s.b[r][c] ? 'font-weight:700;' : '') + (s.ha[r][c] ? 'text-align:' + (s.ha[r][c] === 'c' ? 'center' : 'right') + ';' : '') + '">' + esc(x.t) + '</td>';
+      }
+      h += '</tr>';
+    }
+    return '<table class="mgt' + (ro ? ' ro' : '') + '"><colgroup>' + W.map(function (w) { return '<col style="width:' + (w / sum * 100).toFixed(2) + '%">'; }).join('') + '</colgroup><tbody>' + h + '</tbody></table>';
+  }
+  function mgForm() {   // 휴대폰: 적을 칸만 세로로
+    var s = MG.r.sheet, L = Object.keys(s.y), row = function (a) { return mgP(a).r; }; if (mgRO()) return '';
+    var one = function (a) { var v = mgVal(a), big = row(a) > 30; return '<label class="fld" data-a="' + a + '">' + esc(s.y[a]) + (big ? '<textarea class="inp" rows="6"' : '<input class="inp"' + (/매출/.test(s.y[a]) ? ' inputmode="numeric" placeholder="숫자만"' : '')) + ' data-was="' + esc(v) + '"' + (big ? '>' + esc(v) + '</textarea>' : ' value="' + esc(mgBlank(v) ? '' : v) + '">') + '</label>'; };
+    var a = L.filter(function (x) { return row(x) > 30; }), b = L.filter(function (x) { return row(x) <= 30 && row(x) > 10 && !/^동업계/.test(s.y[x]); }), c = L.filter(function (x) { return row(x) <= 10; }), d = L.filter(function (x) { return row(x) <= 30 && /^동업계/.test(s.y[x]); });
+    return '<div class="card mgf">' + b.concat(a).map(one).join('') + (d.length ? '<details><summary>동업계 매출 · 있을 때만</summary>' + d.map(one).join('') + '</details>' : '') + '<details><summary>기본 정보 · 바뀌었을 때만</summary>' + c.map(one).join('') + '</details>' + (isAdmin() ? '' : '<div class="mgfb">' + mgBtn() + '</div>') + '</div>';
+  }
+  function mgMsg(t, bad) { var m = $('#mgM'); if (m) { m.textContent = t; m.className = bad ? 'bad' : ''; } }
+  /* 저장: 한 번에 하나씩 차례로. 다른 곳에서 먼저 고친 칸이면 두 내용을 보여 주고 고르게 함 */
+  function mgSave(a, val, was, sure) {
+    var r = MG.r, my = MG; mgMsg('저장하는 중…');
+    var p = mgQ.then(function () { return api('kpiSave', { ym: r.ym, store: r.store, cells: [{ c: a, v: val, was: was, sure: sure || undefined }] }); }).then(function (x) {
+      if (MG !== my) { if (!x.ok && !told(x)) toast(r.store + ' ' + (r.sheet.y[a] || a) + ' 저장 실패: ' + oldServer(x)); return x; }
+      if (!x.ok) { mgMsg('저장하지 못했습니다', 1); if (/먼저 고친/.test(x.err || '')) mgClash(a, val, sure); else if (!told(x)) { toast(oldServer(x)); mgBack(a, val, was, sure); } return x; }
+      r.sheet.v = x.v; r.sheet.need = x.need; if (x.st) { if (r.mine || !isAdmin()) r.mine = { st: x.st, at: x.at }; var h = mgReg(); if (h && !isAdmin()) h.mg.st = x.st; }
+      if (sure && isAdmin()) r.fix = [{ store: r.store, cell: a, name: '', was: was, now: val, who: '지역장', at: '0000-방금' }].concat(r.fix || []);
+      mgFill(); mgNeed(); mgFit(); mgMsg('저장됨 ' + String(x.at || new Date(Date.now() + 9 * 36e5).toISOString().replace('T', ' ')).slice(11, 16)); return x;
+    });
+    mgQ = p.catch(function () {}); return p;
+  }
+  function mgBack(a, val, was, sure) {   // 저장 못 한 글은 버리지 않고 그 칸에 그대로 다시 열어 둠
+    if (sure) { mgFix(a, val); return; } var f = $('#mgS .mgf [data-a="' + a + '"] .inp'); if (f) { f.value = val; f.dataset.was = was; return; }
+    var t = $('#mgS td[data-a="' + a + '"]'); if (t && !mgEd()) { mgCell(t); var e = mgEd(); if (e) e.value = val; } else if (t) { openDlg('저장하지 못한 내용', '<p class="hint">아래 내용을 복사해 두었다가 다시 넣어 주세요.</p><textarea class="inp" rows="8" readonly>' + esc(val) + '</textarea>'); }
+  }
+  function mgClash(a, val, sure) {
+    var my = MG; api('kpiGet', { ym: MG.r.ym, store: MG.r.store }).then(function (x) {
+      if (MG !== my || !x.ok || !x.sheet) return; MG.r.sheet = x.sheet; mgFill(); mgNeed(); var now = mgVal(a); if (now === val) return;
+      openDlg('다른 곳에서 먼저 고쳤습니다', '<p class="hint">' + esc(x.sheet.y[a] || '이 칸') + ' 내용이 조금 전에 바뀌었습니다. 어느 쪽으로 할까요?</p><div class="mgcl"><div><b>지금 저장된 내용</b><p>' + esc(now || '빈칸') + '</p></div><div><b>내가 적은 내용</b><p>' + esc(val || '빈칸') + '</p></div></div>', '<button class="btn" data-close>저장된 내용 그대로</button><button class="btn pri" id="mgCy">내 내용으로 바꾸기</button>');
+      $('#mgCy').onclick = function () { closeDlg(); mgSave(a, val, now, sure); };
+    });
+  }
+  function mgFit() { $$('#mgS td.n').forEach(function (t) { t.style.letterSpacing = ''; if (t.scrollWidth <= t.clientWidth) return; t.style.letterSpacing = '-.05em'; if (t.scrollWidth > t.clientWidth) t.style.fontSize = '11px'; if (t.scrollWidth > t.clientWidth && / /.test(t.textContent)) { t.classList.remove('n'); t.style.letterSpacing = t.style.fontSize = ''; } }); }   // 좁은 칸에서 숫자가 잘리지 않게
+  function mgFill() {   // 다시 계산된 누계·전년비까지 글자만 바꿈 (적는 중인 칸은 그대로)
+    var s = MG.r.sheet;
+    $$('#mgS td[data-a]').forEach(function (t) { if (t.querySelector('.mgi')) return; var x = mgTx(mgVal(t.dataset.a)); if (t.textContent !== x.t) t.textContent = x.t; t.classList.remove('up', 'dn'); if (x.k) t.classList.add(x.k.trim()); });
+    $$('#mgS .mgf [data-a] .inp').forEach(function (i) { if (i === document.activeElement) return; var v = mgVal(i.closest('[data-a]').dataset.a); if (i.dataset.was !== v) { i.dataset.was = v; i.value = i.tagName === 'INPUT' && mgBlank(v) ? '' : v; } });
+  }
+  function mgCell(t) {
+    var a = t.dataset.a, s = MG.r.sheet; if (t.querySelector('.mgi')) return; if (VIEW) { viewStop(); return; }
+    if (MG.r.closed) { toast(isAdmin() ? '마감한 달입니다. 「마감 풀기」를 누르면 고칠 수 있습니다.' : '마감되어 고칠 수 없습니다. 고칠 내용은 지역장에게 알려 주세요.'); return; }
+    if (s.k[a]) return; var p = mgP(a); if (s.f[p.r][p.c]) { toast('저절로 계산되는 칸입니다. 바탕이 되는 숫자를 고치면 같이 바뀝니다.'); return; }
+    if (!s.y[a]) { mgFix(a); return; }
+    var was = mgVal(a), big = p.r > 30, e = document.createElement(big ? 'textarea' : 'input'), H = t.offsetHeight, gone = false;
+    e.className = 'mgi'; e.value = !big && mgBlank(was) ? '' : was; e.dataset.was = e.value; e.setAttribute('aria-label', s.y[a]); if (/매출/.test(s.y[a])) e.inputMode = 'numeric';
+    t.textContent = ''; t.appendChild(e); if (big) { e.style.height = Math.max(H - 4, 190) + 'px'; } e.focus(); if (!big) e.select(); else e.setSelectionRange(e.value.length, e.value.length);
+    var end = function (sv) { if (gone) return; gone = true; var v = e.value; e.remove(); if (sv && v !== e.dataset.was) { t.textContent = v; mgSave(a, v, was); } else { var x = mgTx(mgVal(a)); t.textContent = x.t; } };
+    e.onblur = function () { end(true); }; e.onclick = function (ev) { ev.stopPropagation(); };
+    e.onkeydown = function (ev) { ev.stopPropagation(); if (ev.isComposing) return; if (ev.key === 'Escape') { end(false); t.focus(); } else if (ev.key === 'Enter' && (!big || ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); end(true); t.focus(); } };
+  }
+  /* 노란 칸 밖: 틀린 정보일 때만 확인하고 고침 */
+  function mgFix(a, val) {
+    var s = MG.r.sheet, p = mgP(a), was = mgVal(a), lf = '', up = ''; for (var i = p.r - 1; i >= 0 && !up; i--) if (s.k[mgA(i, p.c)]) up = s.v[i][p.c].trim(); for (var j = p.c - 1; j >= 0 && !lf; j--) if (s.v[p.r][j].trim() && (s.k[mgA(p.r, j)] || j < 3)) lf = s.v[p.r][j].trim();
+    var nm = [lf, up].filter(Boolean).join(' · ').replace(/■ ?/g, '').slice(0, 60) || '이 칸', big = was.length > 40 || was.indexOf('\n') >= 0;
+    openDlg('틀린 정보 고치기', '<p class="mgwarn">' + ico('alert') + '<span><b>노란 칸이 아닙니다.</b> 월마감 자료로 채운 칸이라 원래는 고치지 않습니다. 정보가 틀린 경우에만 확인하고 고쳐 주세요.</span></p><div class="mgwas"><span>' + esc(nm) + '</span><b>' + esc(was || '빈칸') + '</b></div>' +
+      '<label class="fld">바르게 고친 내용' + (big ? '<textarea class="inp" id="mgX" rows="4">' + esc(val != null ? val : was) + '</textarea>' : '<input class="inp" id="mgX" autocomplete="off" value="' + esc(val != null ? val : mgBlank(was) ? '' : was) + '">') + '</label><label class="chk"><input type="checkbox" id="mgOk"> 틀린 정보인 것을 확인했습니다</label><p class="hint">고치기 전과 뒤 내용이 기록에 남고 지역장이 볼 수 있습니다.</p>',
+      '<button class="btn" data-close>그대로 두기</button><button class="btn pri" id="mgXs" disabled>고치기</button>');
+    var X = $('#mgX'), O = $('#mgOk'), S = $('#mgXs'), ck = function () { S.disabled = !O.checked || X.value === was; }; X.oninput = ck; O.onchange = ck; X.focus(); if (X.select) X.select();
+    S.onclick = function () { var v = X.value; closeDlg(); mgSave(a, v, was, true); };
+  }
+  function mgDone(on) {
+    var r = MG.r, go2 = function () {
+      mgQ.then(function () { return api('kpiSave', { ym: r.ym, done: on }); }).then(function (x) {
+        if (!x.ok) { if (!told(x)) toast(oldServer(x)); return; } r.mine = { st: x.st, at: x.at }; var g = mgReg(); if (g) { g.mg.st = x.st; g.done = on; }
+        if (st.page === 'mgmt') mgPaint(); toast(on ? '작성을 마쳤습니다. 마감 전까지는 다시 들어와 고칠 수 있습니다.' : '작성 완료를 취소했습니다.');
+      });
+    };
+    if (!on) { go2(); return; }
+    mgQ.then(function () {   // 적던 칸이 저장된 뒤에 빈칸을 셈
+      var L = r.sheet.need || []; if (!L.length) { go2(); return; }
+      openDlg('아직 빈칸이 있습니다', '<ul class="mgbl">' + L.map(function (a) { return '<li>' + esc(r.sheet.y[a]) + '</li>'; }).join('') + '</ul><p class="hint">적을 내용이 없으면 이대로 마쳐도 됩니다.</p>', '<button class="btn" id="mgBy">이대로 완료</button><button class="btn pri" id="mgBn">빈칸 적기</button>');
+      $('#mgBy').onclick = function () { closeDlg(); go2(); }; $('#mgBn').onclick = function () { closeDlg(); mgJump(L[0]); };
+    });
+  }
+  function mgBind() {
+    var r = MG.r, on = function (id, f) { var e = $(id); if (e) e.onclick = f; }, y = $('#mgY'), re = function (m) { reload(true).then(function () { if (st.page === 'mgmt') drawMg(r.ym, r.store); }); if (m) toast(m); };
+    if (y) y.onchange = function () { drawMg(y.value); };
+    $$('#mgB [data-mgs]').forEach(function (b) { b.onclick = function () { drawMg(r.ym, b.dataset.mgs); }; });
+    $$('#mgB [data-mgv]').forEach(function (b) { b.onclick = function () { var L = r.rows.map(function (x) { return x.store; }).concat(r.gone || []), i = L.indexOf(r.store); drawMg(r.ym, L[(i + +b.dataset.mgv + L.length) % L.length]); }; });
+    $$('#mgS .mgt td').forEach(function (t) { t.onclick = function () { mgCell(t); }; if (t.tabIndex === 0) t.onkeydown = function (e) { if (e.key === 'Enter' && e.target === t) { e.preventDefault(); mgCell(t); } }; });
+    $$('#mgS .mgf [data-a] .inp').forEach(function (i) { i.onchange = function () { var a = i.closest('[data-a]').dataset.a, was = i.dataset.was; if (i.value === was || (mgBlank(i.value) && mgBlank(was))) return; mgSave(a, i.value, was).then(function (x) { if (x.ok) i.dataset.was = mgVal(a); }); }; });
+    $$('#mgS .mgf textarea').forEach(function (t) { var f = function () { t.style.height = 'auto'; t.style.height = t.scrollHeight + 4 + 'px'; }; f(); t.addEventListener('input', f); });
+    var al = document.querySelector('.mgall'); if (al) al.ontoggle = mgFit;
+    on('#mgD', function () { mgDone(true); }); on('#mgU', function () { mgDone(false); });
+    var open = function (d) { if (!d) { toast('마감일을 골라 주세요.'); return; } api('kpiOpen', { ym: r.ym, due: d }).then(function (x) { if (!x.ok) { if (!told(x)) toast(oldServer(x)); return; } closeDlg(); re('마감일 ' + md(d) + (r.open ? '로 바꿨습니다.' : '로 매장에 열었습니다.') + (x.miss.length ? ' 탭이 없는 매장: ' + x.miss.join(', ') : '') + (x.noReg ? ' 「할 일」에 「월 관리지표」 정기 업무가 없어 매장 홈에는 뜨지 않습니다.' : '')); }); };
+    on('#mgO', function () { open($('#mgDue').value); });
+    on('#mgDd', function () { openDlg('작성 마감일', '<label class="fld">마감일<input type="date" class="inp" id="mgD2" min="' + st.home.today + '" value="' + esc(r.due) + '"></label>', '<button class="btn" data-close>닫기</button><button class="btn pri" id="mgDs">저장</button>'); $('#mgDs').onclick = function () { open($('#mgD2').value); }; });
+    var shut = function (v) { api('kpiClose', { ym: r.ym, on: v }).then(function (x) { if (!x.ok) { if (!told(x)) toast(oldServer(x)); return; } re(v ? '마감했습니다. 엑셀 마감본을 관리지표 폴더에 저장했습니다.' : '마감을 풀었습니다. 점장이 다시 고칠 수 있습니다.'); }); };
+    on('#mgR', function () { shut(false); });
+    on('#mgC', function () {
+      var left = r.rows.filter(function (x) { return x.st !== '완료'; }); openDlg('월 마감하고 저장', (left.length ? '<p class="mgwarn">' + ico('alert') + '<span><b>아직 작성을 마치지 않은 매장이 ' + left.length + '곳 있습니다.</b> ' + esc(left.map(function (x) { return x.store; }).join(', ')) + '</span></p>' : '<p>모든 매장이 작성을 마쳤습니다.</p>') + '<p>마감하면 점장은 더 고칠 수 없고, 엑셀 마감본이 드라이브 관리지표 폴더에 저장됩니다. 나중에 풀 수 있습니다.</p>', '<button class="btn" data-close>닫기</button><button class="btn pri" id="mgCs">마감하고 저장</button>');
+      $('#mgCs').onclick = function () { closeDlg(); mgQ.then(function () { shut(true); }); };
+    });
+  }
+
   /* ---------- 관리자 카드 (2026-12-25): 점장은 지난 내용에서 바뀐 것만 고쳐 제출 → 취합 시트에 자동 기입. 지역장은 취합 현황 ----------
      평가 이력·지역장 종합의견·현재 등급은 서버가 점장에게 보내지 않음. 적던 내용은 이 기기에 저장하지 않음(개인정보) */
   var CD = null, cdPass = '';   // CD: {ym, due, cards:[{id, who, mgr, f, t, F(고친 값), T(고친 표), pic, sub}], i(보는 카드)}
@@ -5869,7 +6056,7 @@
     }
     enterApp();   // 예전엔 로그인 확인(me)을 먼저 따로 물어봤음 → 홈 자료 요청 하나로 합침 (로그인이 끝났으면 홈 요청이 알려 줌)
   }
-  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#card"],a[href="#wear"],a[href="#fix"],a[href="#rec"]'); if (!a) return; e.preventDefault(); if ($('#dlg').open) closeDlg(); go(a.getAttribute('href').slice(1)); });
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#card"],a[href="#wear"],a[href="#fix"],a[href="#rec"],a[href="#mgmt"]'); if (!a) return; e.preventDefault(); if ($('#dlg').open) closeDlg(); go(a.getAttribute('href').slice(1)); });
   window.__hubTest = { regEdit: regEdit, regFocus: regFocus, editNotice: editNotice, noticeReads: noticeReads, drawHome: drawHome,  st: st, go: go, drawShell: drawShell, show: show, editItem: editItem, results: results, fillForm: fillForm, find: find, drawShift: drawShift, holDlg: holDlg, shiftEditor: shiftEditor, edMount: edMount, edRows: edRows, openEdit: openEdit, loadAtt: loadAtt, attHtml: attHtml };
   start();
 })();

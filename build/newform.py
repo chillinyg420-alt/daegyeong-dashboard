@@ -233,6 +233,7 @@ def build(ws, d):
     # O41 손익 (▷ 액션만)
     acts = [l.strip() for l in sohik if l.strip().startswith('▷')]
     ws['O41'] = '\n'.join(acts)
+    import polish; polish.polish(ws)   # 2026-12-31 확정 모양 (색·전년비·내부 문구 지우기)
 
 # ── 파이프라인 연결용: 템플릿 시트를 대상 워크북으로 복제(교차 워크북)
 def load_template_src():

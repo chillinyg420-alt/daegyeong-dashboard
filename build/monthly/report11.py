@@ -195,11 +195,11 @@ def comments(d10, s, k, k10, cats, brands, tb, inv, det, kcum):
     G.append(['매출 TOP5 브랜드 실적', L])
     # 상권·고객층·동업계
     cid = CL.get(s)
-    L = ['▪ ' + x for x in AREA.get(cid, [])] + ['  ※ 상권 레이더(Notion) 기록 기준(11/30까지) — 확정되지 않은 내용은 표기대로 확인 필요']
+    L = ['▪ ' + x for x in AREA.get(cid, [])]
     G.append(['상권 분석', L])
     old = {lab: lines for lab, lines in d10['cmt']}
     if '고객층 분석' in old:
-        L = [x for x in old['고객층 분석'] if '작성 내용 유지' not in x] + ['  ※ 10월 작성 내용 유지 — 11월 변동 사항 있으면 수정']
+        L = [x for x in old['고객층 분석'] if '작성 내용 유지' not in x]
         G.append(['고객층 분석', L])
     if '동업계 특이사항' in old or cid in PEER11:
         L = [x.replace('[10월]', '[10월]') for x in old.get('동업계 특이사항', [])] + ['▪ [11월] ' + x for x in PEER11.get(cid, [])]
