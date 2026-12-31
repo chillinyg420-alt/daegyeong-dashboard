@@ -2607,3 +2607,16 @@ html.dk #page.pg-lib .vrow.on{background:#3d3f6b}
 #page.pg-lib .vframe,.vdlg .vframe{background:var(--gc);border-color:var(--gl)}#page.pg-lib .vempty{color:var(--gs)}#page.pg-lib .vempty b{font-family:var(--jua);font-weight:400;font-size:18px;color:var(--gi)}
 .vframe.vs,.vdlg .vframe.vs{height:auto;min-height:0;padding-bottom:calc(56.25% + 37px)}
 @media(max-width:700px){#page.pg-lib .vwrap{padding:12px 10px}#page.pg-lib .vrow{padding:9px 12px}}
+
+/* 점장 화면으로 보기 (2026-12-31): 맨 위 띠. 왼쪽 메뉴·위쪽 줄은 띠 높이만큼 내려감 */
+#vwbar{position:fixed;left:0;right:0;top:0;height:46px;z-index:70;display:flex;align-items:center;gap:12px;padding:0 16px;background:#ffd84d;color:#1b2333;font-size:14px}
+#vwbar b{font-weight:800;white-space:nowrap}#vwbar small{font-size:13px;color:#4a3b00;font-weight:600;white-space:nowrap}
+#vwbar label{min-width:0}#vwbar select{font:inherit;font-weight:700;min-height:34px;max-width:100%;border:1px solid #b98f00;border-radius:9px;background:#fff;color:#1b2333;padding:2px 8px}
+#vwbar button{margin-left:auto;font:inherit;font-weight:800;min-height:36px;padding:0 16px;border:0;border-radius:9px;background:#0f2552;color:#fff;cursor:pointer;white-space:nowrap}
+#vwbar button:focus-visible,#vwbar select:focus-visible{outline:2px solid #0f2552;outline-offset:2px}
+body.viewing{padding-top:46px}body.viewing .sb{top:46px}body.viewing .topbar{top:46px}
+.vwl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:12px 0}
+.vwl button{font:inherit;font-size:14.5px;font-weight:700;text-align:left;min-height:44px;padding:8px 14px;border:1px solid #d5dbe7;border-radius:11px;background:#fff;color:#0f2552;cursor:pointer}.vwl button:hover,.vwl button:focus-visible{border-color:#2459d6;background:#eef3ff}
+html.dk .vwl button{background:#1f1a15;border-color:#4a3f35;color:#efe6dc}html.dk .vwl button:hover{border-color:#a9c2ff;background:#2a231d}
+@media(max-width:700px){#vwbar{gap:8px;padding:0 10px;font-size:13px}#vwbar small{display:none}#vwbar label{flex:1}#vwbar select{width:100%}#vwbar button{padding:0 12px}.vwl{grid-template-columns:1fr 1fr}.vwl button{font-size:13.5px;padding:8px 10px}}
+@media print{#vwbar{display:none}body.viewing{padding-top:0}}

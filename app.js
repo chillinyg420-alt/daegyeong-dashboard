@@ -316,7 +316,8 @@ async function loadPart(name){const r=await fetch(S.man.parts[name].f);if(!r.ok)
 async function applyArea(p){try{const A=await p;if(!(A&&Array.isArray(A.clusters)&&A.clusters.length&&Array.isArray(A.grades)&&A.clusters.every(c=>c.id&&c.grade&&Array.isArray(c.stores)&&Array.isArray(c.act))))return;
  S.D.area=A;S.areaLive=true;if(S.D.meta&&S.D.meta.note)S.D.meta.note=S.D.meta.note.replace(/상권=상권 레이더\(Notion\) [\d-]+ 기준/,'상권='+A.asof+' 기준')}catch(e){console.warn('area.json',e)}}
 // 처음 보여 줄 매장: 이 기기에서 직접 정한 매장 → 허브에 로그인한 매장(지역장은 지역 전체) 순. 둘 다 없을 때만 고르는 창을 띄움 (2026-12-24)
-function myStore(){const a=lsGet('dg_store');if(a)return a;try{return EMB&&parent.DG_STORE||''}catch(e){return ''}}
+function viewing(){try{return EMB&&parent.DG_VIEW||''}catch(e){return ''}}   // 지역장이 점장 화면으로 보는 중이면 그 매장
+function myStore(){const w=viewing();if(w)return w;const a=lsGet('dg_store');if(a)return a;try{return EMB&&parent.DG_STORE||''}catch(e){return ''}}
 async function unlock(pass){
  const AP=fetch('d/area.json?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
  const mr=await fetch('manifest.json?v='+Date.now(),{cache:'no-store'});
@@ -832,7 +833,7 @@ if(typeof window!=='undefined')window.__app={S,render,unlock,TABS,MX,BASES};
 
 // ===== 편의 기능: 내 매장 홈 · 암호 기억 · 모바일 화면 정리 (2026-11) =====
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
-function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function lsSet(k,v){if(viewing())return;try{localStorage.setItem(k,v)}catch(e){}}
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
 function hubKey(){try{const g=k=>sessionStorage.getItem(k)||localStorage.getItem(k),e=+g('dg_hub_exp');if(e&&Date.now()>e){hubKeyDel();return null}return g('dg_hub_key')}catch(e){return null}}
 function toHub(){if(EMB){try{parent.postMessage({dg:'login'},location.origin)}catch(e){}return}location.replace('hub.html#sales')}   // 허브 로그인 화면으로 (로그인하면 허브 안에서 바로 열림)

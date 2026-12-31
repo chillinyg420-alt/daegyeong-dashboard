@@ -9,7 +9,7 @@ if(typeof document==='undefined')return;
 const R0='대경지역',C=window.CK,K=window.WKV,A=window.AREA,U=window.HUBUI;
 const isR=()=>S.group===R0,YTD=()=>S.D.meta.periods.find(p=>p.startsWith('누계'));
 const sn=C.SN,wk=()=>S.pm==='wk',yr=()=>S.pm==='yr',vir=()=>K.isVirt(),mon=()=>S.pm==='m'||(yr()&&!vir());   // mon: 월 마감 자료로 보는 중
-const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{if(typeof viewing==='function'&&viewing())return;try{localStorage.setItem(k,v)}catch(e){}};
 S.pm=S.pm||'wk';
 
 // ── 탭

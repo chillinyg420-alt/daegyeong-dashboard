@@ -289,12 +289,39 @@
     });
   })();
   function safeUrl(u) { if (u === '#card' || u === '#wear' || u === '#fix' || u === '#rec') return u; return /^https:\/\/\S+$/i.test(String(u || '')) ? String(u) : ''; }
-  function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
-  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  /* 점장 화면으로 보기 (2026-12-31, 지역장): 고른 매장을 이 탭에만 기억하고, 서버에 viewAs를 붙여 그 매장의 자료를 받음. 보기만 되고 저장은 화면과 서버가 모두 막음 */
+  var VIEW = ''; try { VIEW = sessionStorage.getItem('dg_view') || ''; } catch (e) { /* 없음 */ }
+  window.DG_VIEW = VIEW; if (VIEW) history.scrollRestoration = 'manual';   // 띠 높이만큼 밀려 열리지 않게
+  var VIEW_ACT = { home: 1, dataKey: 1, attList: 1, attFile: 1, vaultList: 1, vaultFile: 1, vmd: 1, masterGet: 1, noticeFile: 1, formPhoto: 1, shiftGet: 1, holList: 1, findList: 1, fixGet: 1, wearGet: 1, wearLook: 1, rosterGet: 1, regAuto: 1, goalGet: 1, kpiGet: 1, toolStatus: 1, cmList: 1 };   // Code.gs VIEW_ACT와 같게
+  var VIEW_MSG = { cardOpen: '관리자 카드는 점장 비밀번호로만 열려서 여기서는 볼 수 없습니다.', toolPass: '이 도구는 따로 로그인하는 화면이라 점장 화면으로 볼 수 없습니다.' };
+  function viewStop(a) { toast(VIEW_MSG[a] || '점장 화면으로 보는 중에는 저장되지 않습니다.'); }
+  function viewSet(store) {
+    try {
+      if (store) { sessionStorage.setItem('dg_view', store); if (!VIEW) sessionStorage.setItem('dg_viewL', JSON.stringify(pickStores())); }
+      else { sessionStorage.removeItem('dg_view'); sessionStorage.removeItem('dg_viewL'); }
+    } catch (e) { toast('이 브라우저에서는 쓸 수 없습니다.'); return; }
+    dlgTouched = false; history.replaceState(null, '', location.pathname + '#home'); history.scrollRestoration = 'manual'; location.reload();
+  }
+  function viewOff() { VIEW = window.DG_VIEW = ''; try { sessionStorage.removeItem('dg_view'); sessionStorage.removeItem('dg_viewL'); } catch (e) { /* 없음 */ } viewBar(); }
+  function viewBar() {
+    var b = $('#vwbar'); document.body.classList.toggle('viewing', !!VIEW);
+    if (!VIEW) { if (b) b.remove(); return; } if (b) return;
+    var L = []; try { L = JSON.parse(sessionStorage.getItem('dg_viewL') || '[]'); } catch (e) { /* 없음 */ } if (L.indexOf(VIEW) < 0) L.unshift(VIEW);
+    b = document.createElement('div'); b.id = 'vwbar'; b.setAttribute('role', 'status');
+    b.innerHTML = '<b>점장 화면 보는 중</b><label><span class="vh">매장 바꾸기</span><select aria-label="매장 바꾸기">' + L.map(function (x) { return '<option' + (x === VIEW ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label><small>보기만 됩니다</small><button type="button">돌아가기</button>';
+    $('#v-app').insertBefore(b, $('#v-app').firstChild);
+    b.querySelector('select').onchange = function () { viewSet(this.value); }; b.querySelector('button').onclick = function () { viewSet(''); };
+  }
+  function viewDlg() {
+    openDlg('점장 화면으로 보기', '<p class="hint">매장을 누르면 그 점장이 보는 화면으로 바뀝니다. 보기만 되고 매장 기록은 바뀌지 않습니다.</p><div class="vwl">' + pickStores().map(function (x) { return '<button type="button" data-vw="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div><p class="hint">점장이 「나만 보기」로 올린 자료, 개인 할 일, 관리자 카드는 보이지 않습니다.</p>', false);
+    $$('#dlgB [data-vw]').forEach(function (b) { b.onclick = function () { if (leaveOk()) viewSet(b.dataset.vw); }; });
+  }
+  function ss(k, v) { if (VIEW && v !== undefined) return null; try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
+  function ls(k, v) { if (VIEW && v !== undefined) return null; try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function remembered() { return ls(K_REM) === '1'; }
   function save(k, v) { ss(k, v); if (remembered()) ls(k, v); }
   function load(k) { return ss(k) || ls(k); }
-  function clearAll() { [K_TOK, K_KEY, K_EXP, K_HOMEC, 'dg_rec'].forEach(function (k) { ss(k, null); ls(k, null); }); ls(K_REM, null); ls('dg_pw', null); CS = null; recP = null; st.recD = null; st.recTry = 0; st.fix = null; st.fixAt = 0; }
+  function clearAll() { if (VIEW) viewOff(); [K_TOK, K_KEY, K_EXP, K_HOMEC, 'dg_rec'].forEach(function (k) { ss(k, null); ls(k, null); }); ls(K_REM, null); ls('dg_pw', null); CS = null; recP = null; st.recD = null; st.recTry = 0; st.fix = null; st.fixAt = 0; }
   function show(id) { ['#v-login', '#v-app', '#loading'].forEach(function (s) { $(s).hidden = s !== id; }); }
   function isAdmin() { return st.home && st.home.role === 'admin'; }
   function toast(msg) {
@@ -362,6 +389,9 @@
   var FILES = { attFile: 1, noticeFile: 1, formPhoto: 1, vaultFile: 1, promoPreview: 1, menuGuide: 1 };   // 읽기지만 오래 걸릴 수 있음
   function api(action, body, quiet) {
     var o = Object.assign({ action: action }, body || {}), read = !!READS[action];
+    if (VIEW && action === 'myList') return Promise.resolve({ ok: true, list: [], today: st.home ? st.home.today : '' });   // 점장의 개인 할 일은 보지 않음
+    if (VIEW && !VIEW_ACT[action]) { if (action !== 'noticeRead') viewStop(action); return Promise.resolve({ ok: false, code: 'VIEW', shown: true, err: '점장 화면으로 보는 중에는 저장되지 않습니다.' }); }
+    if (VIEW) o.viewAs = VIEW;
     var hot = !read && (!FILES[action] || (action === 'menuGuide' && 'guide' in o)) ? hotOn(action) : null;
     if (action !== 'who' && action !== 'login' && action !== 'config') o.token = load(K_TOK);
     var ac = window.AbortController ? new AbortController() : null, late = false;
@@ -603,7 +633,7 @@
   var WEAR_RE = /^의류\s*구매\s*대장/; function isWear(r) { return r.when !== REG_HQ && WEAR_RE.test(r.title); }
   function homeKeep(h) { try { save(K_HOMEC, JSON.stringify(h)); } catch (e) { /* 저장 공간이 모자라면 그냥 넘어감 */ } }
   function homeCached() {
-    var raw = load(K_HOMEC); if (!raw) return null;
+    if (VIEW) return null; var raw = load(K_HOMEC); if (!raw) return null;
     try { var h = JSON.parse(raw); return h && h.ok && h.today === kstToday() ? h : null; } catch (e) { return null; }
   }
   function syncTag(on, txt) { var t = $('#tbDate'); if (!t) return; t.parentNode.classList.toggle('sync', on === 1); t.parentNode.classList.toggle('old', on === 2); document.body.classList.toggle('hub-sync', on === 1); if (txt) t.textContent = txt; }   // 휴대폰은 날짜 칩이 숨겨져 있어 맨 위 얇은 줄로도 표시
@@ -617,6 +647,9 @@
     };
     homeAt = Date.now();
     api('home', {}, true).then(function (h) {   // 서버에 한 번만 물어봄 (2026-12-23: 로그인 확인·매출 열쇠를 홈 자료와 함께 받음)
+      if (VIEW && (h.ok ? h.role !== 'store' : !h.net && h.code !== 'AUTH')) {   // 서버가 예전 버전이거나 매장을 찾지 못하면 지역장 화면으로
+        var vm = h.ok ? '점장 화면 보기는 서버(Code.gs)를 새로 배포해야 쓸 수 있습니다.' : h.err; viewOff(); enterApp(vm); return;
+      }
       if (!h.ok) {
         if (h.code === 'AUTH') return;
         if (h.code === 'MUST' || /먼저 비밀번호를 바꿔/.test(h.err || '')) { st.me = st.me || {}; st.me.mustChange = true; openChange(true); return; }
@@ -645,6 +678,7 @@
   }
   var passBusy = 0;
   function passOpen(k, url, same) {
+    if (VIEW) { viewStop('toolPass'); return; }
     if (passBusy > Date.now() - 1500) return; passBusy = Date.now();   // 두 번 눌러도 창은 하나
     var w = same ? window : window.open('', '_blank');   // 누른 순간 창을 먼저 열어야 막히지 않음
     if (w && !same) try {
@@ -784,7 +818,7 @@
   function drawShell() {
     $('#srIco').innerHTML = ico('search');
     $('#bell').innerHTML = ico('bell') + '<span class="bd" id="bellN" hidden></span>';
-    var nm = isAdmin() ? '지역장' : st.home.account;
+    var nm = isAdmin() ? '지역장' : st.home.account; viewBar();
     $('#av').textContent = isAdmin() ? '지' : nm.replace(/^[A-Z]+\s*/, '').charAt(0) || '점';
     $('#meNm').textContent = nm;
     $('#sbfoot').innerHTML = (safeUrl(st.home.folder) ? '<a class="sb-i" href="' + esc(st.home.folder) + '" target="_blank" rel="noopener noreferrer">' + ico('folder') + '<span>업무 메인 폴더</span></a>' : '') +
@@ -816,8 +850,8 @@
     (root || document).querySelectorAll('[data-act]').forEach(function (b) {
       b.onclick = function (e) {
         e.preventDefault();
-        var a = b.dataset.act;
-        if (a === 'pw') changePw(); else if (a === 'upd') updDlg(); else if (a === 'out') logout(); else if (a === 'more') moreSheet();
+        var a = b.dataset.act; if (VIEW && (a === 'pw' || a === 'out')) { toast('「돌아가기」를 누른 뒤에 할 수 있습니다.'); return; }
+        if (a === 'pw') changePw(); else if (a === 'upd') updDlg(); else if (a === 'out') logout(); else if (a === 'more') moreSheet(); else if (a === 'view') viewDlg();
         else if (a === 'new') editItem(null); else if (a === 'promo') promoDlg(); else if (a === 'regnew') regEdit(null); else if (a === 'go') { closeDlg(); go(b.dataset.to); }
       };
     });
@@ -915,7 +949,7 @@
   }
   function drawMe() {
     $('#mePop').innerHTML = '<h4>' + esc(isAdmin() ? '지역장 (관리자)' : st.home.account + ' 점장님') + '</h4><div class="pmenu">' +
-      '<button data-act="pw">' + ico('lock') + '비밀번호 변경</button>' + (isAdmin() ? '<button data-act="go" data-to="acct">' + ico('key') + '계정 관리</button>' : '') +
+      '<button data-act="pw">' + ico('lock') + '비밀번호 변경</button>' + (isAdmin() ? '<button data-act="go" data-to="acct">' + ico('key') + '계정 관리</button>' + (st.home.view ? '<button data-act="view">' + ico('store') + '점장 화면으로 보기</button>' : '') : '') +
       '<button data-act="out">' + ico('out') + '로그아웃</button></div>';
     bindActs($('#mePop'));
     $$('#mePop button').forEach(function (b) { b.addEventListener('click', function () { $('#mePop').hidden = true; }); });
@@ -1658,6 +1692,7 @@
         a: sp ? (c ? sp[1] : sp[0]) : '', b: sp ? sp[1] : '', fin: !!it.closed || (!A && (c ? myDone(it) || (isOpen(it) && past) : past)), at: it.closed || (it.mine && it.mine.at) || it.due || '' });
     });
     (regList() || []).forEach(function (r) { put({ id: 'r:' + r.id, k: regIsHq(r) ? 'h' : 's', o: r, r: 1, n: regD(r), d: r.due || '', a: r.due || '', b: r.due || '', fin: !!r.done, at: r.due || '' }); });
+    if (A && fuelDue()) put({ id: 'f:fuel', k: 'm', f: 1, o: { id: 'fuel', title: +h.fuel.ym.slice(5) + '월 유류 단가 넣기' }, n: null, d: '', a: '', b: '', fin: false, at: '' });
     ((st.my || st.myOld || {}).list || []).forEach(function (m) {
       if (m.kind === '메모') return;
       var n = m.date ? dDiff(t, m.date) : null;
@@ -1668,7 +1703,20 @@
       return a.g - b.g || (a.g === 3 ? String(b.at).localeCompare(String(a.at)) : v(a) - v(b) || (b.o.star ? 1 : 0) - (a.o.star ? 1 : 0) || String(a.o.time || '99').localeCompare(String(b.o.time || '99'))) || a.i - b.i;
     });
   }
+  /* 이번 달 유류 단가 (2026-12-31, 지역장): 실비정산에 넣을 단가를 아직 안 넣었으면 「지금 할 것」에 한 줄. 공지 전이면 3일 미룸 */
+  function fuelDue() { var f = st.home.fuel; return !!f && !f.unit && String(ls('dg_fuelZ') || '') <= st.home.today; }
+  function fuelDlg() {
+    var f = st.home.fuel, m = +f.ym.slice(5);
+    openDlg(m + '월 유류 단가', '<label class="fld">1km당 금액 (원)<input id="fuU" inputmode="numeric" autocomplete="off" placeholder="' + (f.prev ? '지난달 ' + f.prev : '예) 264') + '"></label><p class="hint">공지된 휘발유 단가만 적으면 됩니다. ' + m + '월 정산 시트에 들어가고 유류비가 다시 계산됩니다.</p>', '<button class="btn" id="fuZ" style="margin-right:auto">아직 공지 전 · 3일 뒤 다시</button><button class="btn pri" id="fuS">저장</button>');
+    $('#fuU').focus(); $('#fuU').onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) $('#fuS').click(); };
+    $('#fuZ').onclick = function () { ls('dg_fuelZ', addDays(st.home.today, 3)); closeDlg(); toast(md(addDays(st.home.today, 3)) + '에 다시 보여 드립니다.'); tdRe(); };
+    $('#fuS').onclick = function () {
+      var v = +$('#fuU').value.replace(/[^\d.]/g, ''); if (!v) { $('#fuU').focus(); return; }
+      api('costUnit', { ym: f.ym, unit: v }).then(function (r) { if (!r.ok) { if (!told(r)) toast(oldServer(r)); return; } f.unit = v; CS = null; closeDlg(); toast(m + '월 유류 단가 ' + v + '원을 저장했습니다.' + (r.file ? '' : ' ' + m + '월 정산을 시작하면 저절로 들어갑니다.')); tdRe(); });
+    };
+  }
   function tdRow(x) {
+    if (x.f) return '<li class="tdr" id="td-f-fuel" data-td="f:fuel"><span class="tdc"></span><span class="tdd y">이번 달</span><i class="chp tdk ' + TDK.m[1] + '">' + TDK.m[0] + '</i><div class="tdt"><button type="button" class="tdo" data-tdo="f:fuel">' + esc(x.o.title) + '</button><small>실비정산 유류비에 쓰입니다' + (st.home.fuel.prev ? ' · 지난달 ' + st.home.fuel.prev + '원' : '') + '</small></div><span class="tdp"></span><span class="tdb"><button class="btn sm pri" data-tdo="f:fuel">단가 넣기</button></span></li>';
     var o = x.o, A = isAdmin(), it = x.id.charAt(0) === 'i', my = x.k === 'm', c = it && isColl(o), id = esc(o.id), ck = '', pr = '', bt = [], mt = [];
     var a = function (u, lb) { return '<a class="btn sm" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(o.title) + ' ' + lb + '">' + lb + '</a>'; };
     if (my) {
@@ -1722,7 +1770,7 @@
     c.querySelector('[data-tdadd]').onclick = function () { myEdit({ kind: '할일' }, tdRe); };
   }
   function tdOpen(k) {
-    var id = k.slice(2);
+    var id = k.slice(2); if (k === 'f:fuel') { fuelDlg(); return; }
     if (k.charAt(0) === 'i') itemView(id); else if (k.charAt(0) === 'r') regView(id); else myEdit(myFind(id), tdRe);
   }
   /* 정기 업무·본사 보고 창: 카드에 있던 단계·하위 취합·고치기를 한 창에. 단계를 체크하면 창도 바로 새로 그림 */
@@ -2587,7 +2635,7 @@
     [/추출/, '■ 언제 쓰나요\n우리 매장에 무엇이 몇 개 있고 얼마나 팔렸는지, 다른 매장은 파는데 우리에겐 없는 상품이 무엇인지 볼 때\n■ 이렇게 씁니다\n1. ARS에서 엑셀을 받습니다. 꼭 필요한 것은 점재고 하나입니다(스타일별 입출고실적조회(점) 또는 바코드 출력).\n2. 「파일 넣기」에 받은 파일을 끌어다 놓습니다. 어떤 파일인지는 도구가 알아서 알아봅니다.\n3. 「매장 고르기」에서 우리 매장을 고릅니다.\n4. 알고 싶은 것에 맞는 버튼을 누릅니다: 🔵 재고·판매 정리 / 🟢 타매장 판매·내 재고없음 / 🟣 상품 리스트 중 미보유\n5. 「엑셀 받기」로 결과를 내려받습니다.\n■ 주의\n🟢 버튼은 판매현황(스타일별 판매현황상세) 파일도 있어야 합니다. 처음이면 화면의 「📖 사용 방법」을 펼쳐 보세요.'],
     [/재고\s*조사|차이분/, '■ 언제 쓰나요\n재고조사 때 차이 난 상품을 찾을 때, 조사가 끝난 뒤 차이내역 사유 작성서를 만들 때\n■ 이렇게 씁니다\n1. 스캔 후 본사전송 전: ① 탭에서 「재고실사 본사전송」 파일과 전산재고 파일(스타일별 입출고실적조회 또는 바코드 출력)을 올립니다.\n2. 나온 차이 목록을 보고 빠진 스캔을 다시 찾습니다. 엑셀로 받아 들고 다닐 수 있습니다.\n3. 조사 완료 후: ② 탭에서 「재고실사 내역조회」 파일을 올립니다.\n4. 상품마다 비고를 고르고 사유를 적은 뒤 「엑셀 다운로드」나 「클립보드 복사」를 누릅니다.\n5. 복사했다면 확인서 양식 A11 칸에서 Ctrl+Shift+V(값만 붙여넣기)를 누릅니다.\n■ 주의\n비고에서 「과재고」를 골랐다면 사유를 꼭 적어야 합니다.'],
     [/프로모션/, '■ 언제 쓰나요\n이번 달 진행 중이거나 곧 시작하는 행사 내용을 확인할 때\n■ 이렇게 씁니다\n1. 「notice」 탭에서 정규행사와 서브 행사의 내용과 기간을 확인합니다.\n2. 행사 대상 상품은 「○○ 상품 LIST」 탭에서 봅니다.\n3. 비 오는 날 할인 같은 수기행사는 매장에서 직접 적용해야 하니 조건과 기간을 꼭 확인합니다.\n■ 주의\n파일은 매달 새로 바뀝니다. 파일 이름의 월이 이번 달인지 먼저 확인하세요.'],
-    [/단독\s*행사/, '■ 언제 쓰나요\n매장별 단독행사 현황을 보거나, 연장 여부 의견을 낼 때\n■ 이렇게 씁니다\n1. 먼저 「00_안내」 탭에서 무엇을 언제까지 적는지 확인합니다.\n2. 「01_판단입력」 탭: 우리 매장 줄의 노란 칸만 적습니다(지속·조건변경·폐기와 그 사유).\n3. 「02_브랜드체크」·「03_카테고리체크」 탭: 우리 매장 열에 포함·제외를 고릅니다.\n4. 지속이나 조건변경을 골랐다면 종료 기준(어떤 숫자가 되면 멈출지)을 꼭 적습니다.\n■ 주의\n회색 칸은 자동 계산이라 고치지 않습니다. 다른 매장 칸은 건드리지 마세요.'],
+    [/단독\s*행사/, '■ 언제 쓰나요\n우리 매장 단독행사의 기간과 조건을 확인할 때\n■ 이렇게 씁니다\n1. 「90_원본_행사마스터」 탭을 엽니다.\n2. 우리 매장 이름을 찾아 시작일·종료일, 대상, 혜택내용을 확인합니다.\n■ 주의\n보기만 하는 시트입니다. 실제와 다른 내용이 있으면 지역장에게 알려 주세요.'],
     [/AS|인테리어/, '■ 들어가기\n허브에서 누르면 매장을 고르지 않아도 우리 매장으로 바로 열립니다.\n■ 언제 쓰나요\n매장 시설이나 집기가 고장 나서 보수가 필요할 때\n■ 이렇게 씁니다\n1. 「새 요청」에서 긴급도와 분류를 고릅니다. 지정 업체는 저절로 나옵니다.\n2. 요청 내용과 상세 사유를 적고, 업체에 전화로 받은 견적 금액을 적습니다.\n3. 고장 난 곳 사진과 견적서를 올리고 제출합니다.\n4. 접수 → 상위보고 → 사전품의 → 보수진행 → 완료검토 → 정산품의 → 종결 순서로 진행됩니다.\n5. 보수가 끝나면 완료 서류를 냅니다. 「보완요청」이 오면 사유를 보고 고쳐서 다시 냅니다.\n■ 주의\n출장비가 생기는 방문 견적은 받지 마세요. 긴급은 먼저 지역장에게 전화한 뒤 등록합니다. 진행 건수는 「업무 도구」의 도구 이름 아래에서 봅니다.'],
     [/VMD|체크리스트/, '■ 언제 쓰나요\n매주 본사 VMD 지시 사항을 확인하고 매장에 연출할 때\n■ 이렇게 씁니다\n1. 이번 주 탭을 엽니다. 탭 이름은 「연-월-주차」입니다. 예: 26-12-02 = 26년 12월 2주차\n2. 「행사」·「기타」 줄의 연출 지시를 읽고 매장에 연출합니다.\n3. 오른쪽 우수·보통·미흡·미진행 칸은 연출 결과를 표시하는 곳입니다.\n4. 궁금한 점은 같은 탭 「VMD 업무분장」에서 채널·브랜드별 담당을 찾아 문의합니다.\n■ 주의\n이미지 신청과 소도구 주문은 W2P에서 채널별로 합니다.'],
     [/POP/, '■ 언제 쓰나요\n가격표나 POP를 만들어 출력할 때\n■ 이렇게 씁니다\n1. 「상품 찾기」 칸에 품번, 상품코드, 상품명, 컬러 중 하나로 찾습니다. 브랜드로 좁힐 수도 있습니다.\n2. 만들 상품을 체크하고 「선택한 상품 목록에 추가」를 누릅니다. 없는 상품은 「직접 입력」으로 스타일번호·컬러·사이즈·정상가·판매가를 넣습니다.\n3. 목록에서 POP마다 「고치기」로 크기·방향, 사이즈, 가격, 사진을 확인합니다.\n4. 「바로 인쇄」를 누르거나 「공유·내보내기」에서 PDF(인쇄용)나 PNG로 저장합니다.\n■ 주의\n판매가는 세일할 때만 적습니다. 사진이 없는 상품은 「사진 찾기」로 넣습니다.'],
@@ -5812,7 +5860,8 @@
   /* ---------- 시작 ---------- */
   function start() {
     if (!CFG.API || /여기에/.test(CFG.API)) { show('#v-login'); step(1); $('#gbtn').innerHTML = '<p class="err">관리자 설정이 아직 끝나지 않았습니다. (서버 주소)</p>'; return; }
-    if (!load(K_TOK)) return toLogin();
+    if (!load(K_TOK)) { if (VIEW) viewOff(); return toLogin(); }
+    if (VIEW) viewBar();   // 띠 자리를 먼저 잡아 화면이 밀리지 않게
     var c = homeCached();
     if (c) {   // 같은 날 다시 열면 지난 내용으로 바로 그리고, 뒤에서 최신으로 바꿈
       homeIn(c); st.me = { account: c.account, role: c.role }; st.fast = true;
