@@ -225,7 +225,7 @@ def build(ws, d):
     an = (f'▪ 브랜드 비중: {bshare}\n'
           f'▪ 이익률 {kc[7]*100:.1f}% · 감가율 {kc[6]*100:.1f}%\n'
           f'▪ 객단가 {_won(kc[9])}원 · 구매전환율 {kc[10]*100:.2f}%\n'
-          f'▪ {mm}말 재고 {_won(stock_cy)}개')
+          f'▪ {mm}말 재고 {_won(stock_cy)}개 (' + ' · '.join(f'{b} {_won(v or 0)}' for b, v, p in _stock_rows(d) if v is not None or p) + ')')
     ws['A41'] = an
     # H41 상권 (상권분석 + 고객층) — ▪ 라인에 [상권]/[고객층] 태그
     def _tag(lines, t):
@@ -253,7 +253,29 @@ def build(ws, d):
     for k in 'LMNQ':
         ws.column_dimensions[k].width = max(ws.column_dimensions[k].width or 0, 10.8)
     import polish; polish.polish(ws)   # 2026-12-31 확정 모양 (색·전년비·내부 문구 지우기)
+    _stock3(ws, d, mm)   # 월말 재고를 신발·의류·용품으로 나눔
     for r in range(26, 32): polish.ft(ws.cell(r, 6), sz=9)   # ▲ 305.9% 같은 세 자리 전년비도 들어가게
+
+def _stock_rows(d):
+    m = {c: (a, b) for c, a, b in d['stock']}
+    return [(c, *m.get(c, (None, None))) for c in ('신발', '의류', '용품')]
+
+def _stock3(ws, d, mm):
+    """기본 지표의 월말 재고를 신발·의류·용품 세 칸으로 (2027-01-01 지역장 요청). R·S·T 열"""
+    import polish
+    ws['G5'] = f'■ 매출유형 · 핵심 KPI (금액: 천원 · 재고: {mm}말 EA)'
+    for r in range(6, 10):
+        ws.unmerge_cells(f'R{r}:T{r}')
+        for c in (19, 20):
+            x, y = ws.cell(r, c), ws.cell(r, 18)
+            x.font, x.fill, x.border, x.alignment, x.number_format = copy(y.font), copy(y.fill), copy(y.border), copy(y.alignment), y.number_format
+    for c, (nm, cy, py) in zip('RST', _stock_rows(d)):
+        ws[f'{c}6'] = f'{nm} 재고'
+        ws[f'{c}7'] = '-' if cy is None and not py else int(cy or 0); ws[f'{c}8'] = int(py) if py else '-'
+        ws[f'{c}9'] = f'=IFERROR({c}7/{c}8-1,"-")'
+        for r in (7, 8): ws[f'{c}{r}'].number_format = '#,##0'
+        if c != 'R': polish.yoy(ws, f'{c}9:{c}9')
+        ws.column_dimensions[c].width = 11
 
 # ── 파이프라인 연결용: 템플릿 시트를 대상 워크북으로 복제(교차 워크북)
 def load_template_src():
