@@ -4236,16 +4236,17 @@
   function recEvHtml(E, A) {
     return '<ul class="wl">' + E.map(function (e, i) {
       return '<li class="wr"><div class="wm"><div class="wt"><i class="chp c-s">' + ico('chart') + (e.k === 'm' ? '월매출' : '일매출') + ' 경신</i>' + (A ? '<b>' + esc(e.store) + '</b>' : '') + '</div><div class="rcv"><strong>' + won0(e.amt) + '</strong><span>' + rDay(e.day) + (e.k === 'd' ? ' (' + '일월화수목금토'.charAt(new Date(e.day + 'T00:00:00Z').getUTCDay()) + ')' : '') + '</span></div><div class="wx"><span>기존 ' + won0(e.p.amt) + '</span><span>' + rDay(e.p.day) + '</span></div>' + (e.int ? '<div class="wx"><span>매장 ' + won0(e.amt - e.int) + '</span><span>재고통합 ' + won0(e.int) + ' (추정)</span></div>' : '') + (A ? '' : '<label class="fld rca">실제 금액 (다르면 고쳐 주세요)<input data-rcm="' + i + '" inputmode="numeric" maxlength="14" value="' + e.amt.toLocaleString('ko-KR') + '"></label>') + '</div>' +
-        (A ? '' : '<div class="wa"><button class="btn sm" data-rcp="' + i + '">' + ico('copy') + '시트에 적을 줄 복사</button></div>') + '</li>';
+        (A ? '' : '<div class="wa"><button class="btn" data-rcp="' + i + '">' + ico('copy') + '시트에 적을 줄 복사</button></div>') + '</li>';
     }).join('') + '</ul>';
   }
   function recLine(e) { var end = function (k, d) { return k === 'm' ? monEnd(d) : d; }; return [e.store, e.x.open || '', e.x.renew || '', end(e.k, e.p.day), e.p.amt.toLocaleString('ko-KR'), end(e.k, e.day), e.amt.toLocaleString('ko-KR')].join('\t'); }
   function recPaint() {
-    var B = $('#rB'), A = isAdmin(), L = st.home.rec.list, E = recEvAll(), D = st.recD, u = safeUrl(st.home.recUrl), sheet = u ? '<a class="link" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">경신 내역 시트 열기 ›</a>' : '';
+    var B = $('#rB'), A = isAdmin(), L = st.home.rec.list, E = recEvAll(), D = st.recD, u = safeUrl(st.home.recUrl), xl = (/\/spreadsheets\/d\/([\w-]{20,})/.exec(u) || [])[1], sheet = u ? '<a class="link" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">경신 내역 시트 열기 ›</a>' : '';
+    if (xl) xl = 'https://docs.google.com/spreadsheets/d/' + xl + '/export?format=xlsx';
     var foot = '<details class="card wrule"><summary>경신 기준</summary><ul class="endu"><li>일매출: 백만 원 자리가 올라가야 합니다 (예: 886만 → 938만). 오픈·리뉴얼 뒤 3개월이 지난 매장</li><li>월매출: 억 원 자리가 올라가야 합니다 (예: 2.8억 → 3.1억). 오픈·리뉴얼 뒤 1년이 지난 매장</li><li>매장매출과 재고통합을 더한 금액으로 봅니다</li><li>리뉴얼한 매장도 처음 문을 연 때부터의 최고 매출과 비교합니다</li></ul></details><p class="sm mut fxf">' + rDay(D.asof) + '까지의 매출 자료와 비교했습니다. 자료는 매주 바뀝니다.</p>';
     if (A) {
       var need = L.filter(recNeed);
-      B.innerHTML = '<section class="card"><h2>' + ico('chart') + '최고 매출을 넘긴 매장 <span class="cnt">' + E.length + '</span><span style="margin-left:auto">' + sheet + '</span></h2>' + (E.length ? recEvHtml(E, true) : '<p class="empty">새로 넘긴 매장이 없습니다.</p>') + '</section>' +
+      B.innerHTML = '<section class="card"><h2>' + ico('chart') + '최고 매출을 넘긴 매장 <span class="cnt">' + E.length + '</span><span class="rcdl">' + (xl ? '<a class="btn sm" href="' + esc(xl) + '" target="_blank" rel="noopener noreferrer">' + ico('down') + '경신 내역 엑셀로 받기</a>' : '') + sheet + '</span></h2>' + (xl ? '<p class="sm mut">매장이 허브에서 낸 경신은 경신 내역 시트에 바로 들어갑니다. 월초에 엑셀로 받아 본사에 내면 됩니다.</p>' : '') + (E.length ? recEvHtml(E, true) : '<p class="empty">새로 넘긴 매장이 없습니다.</p>') + '</section>' +
         '<section class="card"><h2>' + ico('list') + '매장별 최고 매출' + (need.length ? ' <span class="chp c-y">확인 안 한 매장 ' + need.length + '곳</span><button class="btn sm" id="rNm" style="margin-left:auto">' + ico('copy') + '이름 복사</button>' : '') + '</h2><div class="rct"><table><thead><tr><th>매장</th><th>최고 일매출</th><th>최고 월매출</th><th></th></tr></thead><tbody>' + L.map(function (x, i) {
           var c = function (k) { var r = recCalc(x, k); return r.need ? '<i class="chp c-y">확인 전</i>' : r.now ? '<b>' + won0(r.now.amt) + '</b><small>' + rDay(r.now.day) + '</small>' : '<small>자료 없음</small>'; }; return '<tr><td>' + esc(x.store) + '</td><td>' + c('d') + '</td><td>' + c('m') + '</td><td><button class="btn sm" data-red="' + i + '" aria-label="' + esc(x.store) + ' 고치기">고치기</button></td></tr>'; }).join('') + '</tbody></table></div></section>' + foot;
       if ($('#rNm')) $('#rNm').onclick = function () { copyText(need.map(function (x) { return x.store; }).join(', '), '매장 이름을 복사했습니다.'); };
@@ -4253,13 +4254,66 @@
     }
     var x = L[0]; if (!x || !D.s[x.store]) { B.innerHTML = '<section class="card"><p class="empty">우리 매장 매출 자료가 아직 없습니다.</p></section>'; return; }
     var cd = recCalc(x, 'd'), cm = recCalc(x, 'm'), need2 = cd.need || cm.need, box = function (k, r) { return '<div class="rcb"><span>최고 ' + RNM[k] + '</span>' + (r.now ? '<b>' + won0(r.now.amt) + '</b><small>' + rDay(r.now.day) + '</small><p>다음 경신은 <strong>' + won0((Math.floor(r.now.amt / RU[k]) + 1) * RU[k]) + '</strong>부터</p>' : '<small>아직 기록이 없습니다</small>') + '</div>'; };
-    B.innerHTML = (E.length ? '<section class="card"><h2>' + ico('chart') + '최고 매출을 넘겼습니다 <span class="cnt">' + E.length + '</span></h2>' + recEvHtml(E, false) + '<ol class="endu rcs"><li>ARS에서 실제 금액을 확인합니다. 재고통합의 날짜별 금액은 추정이라 조금 다를 수 있습니다.</li><li>「시트에 적을 줄 복사」를 누르고 ' + (sheet ? sheet.replace('시트 열기 ›', '시트') : '경신 내역 시트') + '의 매장명 칸에 붙여넣습니다.</li><li>인원을 적습니다.</li><li>다 적었으면 아래 단추를 누릅니다. 홈 알림이 사라집니다.</li></ol><div class="wgo"><button class="btn pri" id="rOk">' + ico('check') + '시트에 적었어요</button></div></section>' : '') +
+    B.innerHTML = (E.length ? '<section class="card" id="rRep"><h2>' + ico('chart') + '최고 매출을 넘겼습니다 <span class="cnt">' + E.length + '</span></h2><p class="sm mut rci">금액을 확인하고 근무 인원을 적은 뒤 내면 <b>경신 내역 시트에 바로 들어갑니다.</b> 시트에 따로 적지 않아도 됩니다.</p>' + recRepHtml(x, E) + '</section>' : '') +
       (need2 ? '<section class="card" id="rF"></section>' : '<section class="card"><h2>' + ico('store') + '우리 매장 기록<button class="btn sm" id="rEd" style="margin-left:auto">고치기</button></h2><div class="rcg">' + box('d', cd) + box('m', cm) + '</div></section>') + foot;
-    var amtOf = function (i) { return Number(B.querySelector('[data-rcm="' + i + '"]').value.replace(/\D/g, '')) || 0; };
-    B.querySelectorAll('[data-rcm]').forEach(function (a) { a.addEventListener('input', function () { var n = Number(a.value.replace(/\D/g, '')); a.value = n ? n.toLocaleString('ko-KR') : ''; }); });
-    B.querySelectorAll('[data-rcp]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.rcp, e = E[i], pi = -1; E.forEach(function (z, j) { if (j < i && z.k === e.k) pi = j; }); var p = pi < 0 ? e.p : { day: e.p.day, amt: E[pi].day === e.p.day ? amtOf(pi) : e.p.amt }; copyText(recLine({ store: e.store, x: e.x, k: e.k, p: p, day: e.day, amt: amtOf(i) }), '복사했습니다. 시트의 매장명 칸에 붙여넣어 주세요.'); }; });
-    if ($('#rOk')) $('#rOk').onclick = function () { var it = [['d', cd], ['m', cm]].filter(function (z) { return z[1].ev.length; }).map(function (z) { var n = z[1].now, a = n.amt; E.forEach(function (e, i) { if (e.k === z[0] && e.day === n.day) a = amtOf(i); }); return { k: z[0], day: n.day, amt: a, ev: 1 }; }); if (it.some(function (z) { return !z.amt; })) { toast('실제 금액을 적어 주세요.'); return; } recSend(x.store, it, '새 최고 기록으로 바꿨습니다.', $('#rOk')); };
+    if (E.length) recRepBind(x, E);
     if ($('#rEd')) $('#rEd').onclick = function () { recDlg(x); }; if (need2) recForm($('#rF'), x);
+  }
+  /* ---------- 매출 경신 허브에서 적기 (2027-01-01): 금액 확인 + 근무 인원 명단 → 서버가 경신 내역 시트(본사 양식)에 바로 적음 ---------- */
+  var REC_JOBS = ['점장', '부점장', '매니저', '판매사원(정규직1)', '판매사원(정규직0)'], RP = null;
+  function recPrev(E, i) { var e = E[i], pi = -1; E.forEach(function (z, j) { if (j < i && z.k === e.k) pi = j; }); return pi < 0 ? e.p : { day: E[pi].day, amt: null, pi: pi }; }
+  function recPplHtml(E, i) {
+    var L = RP[i], e = E[i];
+    return '<div class="rcph"><b>' + (e.k === 'm' ? '그달' : '그날') + ' 근무 인원</b><span class="cnt">' + L.length + '명</span></div><p class="sm mut">사번·이름·직책을 적고, 상금을 받을 점장(KM은 부점장)을 고릅니다.</p>' +
+      '<div class="rcpt"><div class="rcpr h" aria-hidden="true"><span>사번</span><span>이름</span><span>직책</span><span>지급대상</span><i></i></div>' + L.map(function (p, j) {
+        var a = ' data-pi="' + i + '" data-pj="' + j + '"';
+        return '<div class="rcpr"><label class="cdc"><span class="cdcl">사번</span><input' + a + ' data-f="no" inputmode="numeric" maxlength="7" placeholder="사번 7자리" value="' + esc(p.no) + '" aria-label="' + (j + 1) + '번째 사번"></label>' +
+          '<label class="cdc"><span class="cdcl">이름</span><input' + a + ' data-f="name" maxlength="20" placeholder="이름" value="' + esc(p.name) + '" aria-label="' + (j + 1) + '번째 이름"></label>' +
+          '<label class="cdc"><span class="cdcl">직책</span><input' + a + ' data-f="job" list="rcJobs" maxlength="30" placeholder="직책" value="' + esc(p.job) + '" aria-label="' + (j + 1) + '번째 직책"></label>' +
+          '<label class="rcbo"><input type="radio" name="rcb' + i + '"' + a + ' data-f="boss"' + (p.boss ? ' checked' : '') + '><span>지급대상</span></label>' +
+          '<button type="button" class="cdx" data-pdel="' + i + '" data-pj="' + j + '" aria-label="' + (j + 1) + '번째 사람 지우기">' + ico('trash') + '</button></div>';
+      }).join('') + '</div><div class="rcpa"><button type="button" class="btn sm" data-padd="' + i + '">' + ico('plus') + '사람 추가</button>' + (i ? '<button type="button" class="btn sm" data-pcopy="' + i + '">' + ico('copy') + '위 명단과 같게</button>' : '') + '</div>';
+  }
+  function recRepHtml(x, E) {
+    var base = (x.ppl && x.ppl.length ? x.ppl : [{ no: '', name: '', job: '점장', boss: true }]);
+    RP = E.map(function () { return base.map(function (p) { return { no: String(p.no || ''), name: String(p.name || ''), job: String(p.job || ''), boss: !!p.boss }; }); });
+    return '<datalist id="rcJobs">' + REC_JOBS.map(function (j) { return '<option value="' + j + '">'; }).join('') + '</datalist><ul class="wl rcl">' + E.map(function (e, i) {
+      var p = recPrev(E, i);
+      return '<li class="wr rce"><div class="wm"><div class="wt"><i class="chp c-s">' + ico('chart') + (e.k === 'm' ? '월매출' : '일매출') + ' 경신</i></div><div class="rcv"><strong>' + won0(e.amt) + '</strong><span>' + rDay(e.day) + (e.k === 'd' ? ' (' + '일월화수목금토'.charAt(new Date(e.day + 'T00:00:00Z').getUTCDay()) + ')' : '') + '</span></div><div class="wx"><span>기존 ' + (p.pi != null ? '바로 위 경신' : won0(p.amt)) + '</span><span>' + rDay(p.day) + '</span></div>' + (e.int ? '<div class="wx"><span>매장 ' + won0(e.amt - e.int) + '</span><span>재고통합 ' + won0(e.int) + ' (추정)</span></div>' : '') +
+        '<label class="fld rca">실제 금액 (ARS 금액과 다르면 고쳐 주세요)<input data-rcm="' + i + '" inputmode="numeric" maxlength="14" value="' + e.amt.toLocaleString('ko-KR') + '"></label><div class="rcp" data-rcpl="' + i + '">' + recPplHtml(E, i) + '</div></div></li>';
+    }).join('') + '</ul><p class="err" id="rErr" role="alert"></p><div class="wgo"><button class="btn pri" id="rOk">' + ico('send') + '경신 내역 시트에 내기</button></div>';
+  }
+  function recRepBind(x, E) {
+    var B = $('#rRep'), amtOf = function (i) { return Number(B.querySelector('[data-rcm="' + i + '"]').value.replace(/\D/g, '')) || 0; };
+    B.querySelectorAll('[data-rcm]').forEach(function (a) { a.addEventListener('input', function () { var n = Number(a.value.replace(/\D/g, '')); a.value = n ? n.toLocaleString('ko-KR') : ''; }); });
+    var redraw = function (i, focusLast) { var w = B.querySelector('[data-rcpl="' + i + '"]'); w.innerHTML = recPplHtml(E, i); bindP(w); if (focusLast) { var r = w.querySelectorAll('.rcpr:not(.h)'); if (r.length) r[r.length - 1].querySelector('input').focus(); } };
+    var bindP = function (w) {
+      w.querySelectorAll('[data-f]').forEach(function (el) {
+        var i = +el.dataset.pi, j = +el.dataset.pj;
+        if (el.dataset.f === 'boss') el.onchange = function () { RP[i].forEach(function (p, k) { p.boss = k === j; }); };
+        else el.oninput = function () { if (el.dataset.f === 'no') el.value = el.value.replace(/\D/g, ''); RP[i][j][el.dataset.f] = el.value; };
+      });
+      w.querySelectorAll('[data-pdel]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.pdel, j = +b.dataset.pj, r = RP[i].splice(j, 1)[0]; if (!RP[i].length) RP[i].push({ no: '', name: '', job: '', boss: true }); else if (r.boss) RP[i][0].boss = true; redraw(i); if ((r.no + r.name).trim()) toastUndo('한 사람을 지웠습니다.', function (z, end) { RP[i].splice(j, 0, r); if (r.boss) RP[i].forEach(function (p) { p.boss = p === r; }); end(); if (document.body.contains(w)) redraw(i); }); }; });
+      w.querySelectorAll('[data-padd]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.padd; RP[i].push({ no: '', name: '', job: '', boss: !RP[i].length }); redraw(i, true); }; });
+      w.querySelectorAll('[data-pcopy]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.pcopy; RP[i] = RP[i - 1].map(function (p) { return Object.assign({}, p); }); redraw(i); toast('위 명단을 그대로 가져왔습니다.'); }; });
+    };
+    B.querySelectorAll('[data-rcpl]').forEach(bindP);
+    $('#rOk').onclick = function () {
+      var er = $('#rErr'), bad = '', items = E.map(function (e, i) {
+        var p = recPrev(E, i), a = amtOf(i), L = RP[i].map(function (z) { return { no: z.no.trim(), name: z.name.replace(/\s+/g, ' ').trim(), job: z.job.trim(), boss: !!z.boss }; }).filter(function (z) { return z.no || z.name || z.job; }), nm = (E.length > 1 ? (e.k === 'm' ? '월매출 ' : '일매출 ') + rDay(e.day) + ': ' : '');
+        if (!bad && !a) bad = nm + '실제 금액을 적어 주세요.';
+        if (!bad && !L.length) bad = nm + '근무 인원을 한 명 이상 적어 주세요.';
+        L.forEach(function (z) { if (bad) return; if (!/^\d{6,7}$/.test(z.no)) bad = nm + (z.name || '이름 없는 줄') + '의 사번은 숫자 7자리입니다.'; else if (!z.name) bad = nm + z.no + '의 이름을 적어 주세요.'; else if (!z.job) bad = nm + z.name + '의 직책을 적어 주세요.'; });
+        if (!bad && L.filter(function (z) { return z.boss; }).length !== 1) bad = nm + '지급대상(점장)을 한 명 골라 주세요.';
+        return { k: e.k, day: e.day, amt: a, pday: p.day, pamt: p.pi != null ? amtOf(p.pi) : p.amt, people: L };
+      });
+      if (bad) { er.textContent = bad; er.scrollIntoView({ block: 'center' }); return; } er.textContent = '';
+      var b = $('#rOk'), h0 = b.innerHTML; b.disabled = true; b.textContent = '시트에 적는 중…';
+      api('recReport', { store: x.store, items: items }).then(function (r) {
+        b.disabled = false; b.innerHTML = h0; if (!r.ok) { if (!told(r)) er.textContent = oldServer(r); return; }
+        st.home.rec = { list: r.list }; if (st.page === 'rec') recPaint(); toast(r.dup ? '이미 시트에 적힌 경신이라 시트는 그대로 두었습니다.' : '경신 내역 시트에 적었습니다. 홈 알림이 사라집니다.');
+      });
+    };
   }
   function recDlg(x) { openDlg(x.store + ' 최고 매출', '<div id="rDF"></div>', false); recForm($('#rDF'), x, true); }
   function recForm(W, x, dlg) {
@@ -4370,7 +4424,7 @@
       '<div class="wm"><div class="wt"><b>' + esc(o.name) + '</b><span>' + esc(o.no) + '</span>' + (A ? '<em>' + esc(o.store) + '</em>' : '') + (done ? '<i class="chp c-ok">' + ico('check') + '본사 ' + esc(o.row) + '행</i>' : back ? '<i class="chp c-r">돌려보냄</i>' : A ? '' : '<i class="chp">지역장 확인 전</i>') + '</div>' +
       '<div class="wp">' + (p ? esc((p.b + ' ' + p.n).trim()) + ' <span>' + (p.man ? '직접 적음 · 입고 ' + md(p.d) : esc(p.s + ' / ' + p.c)) + '</span>' : '<span>상품 정보 없음</span>') + '</div><div class="wx"><span>' + esc(o.code) + '</span><span>' + esc(o.kind + ' ' + o.size) + '</span><span>구매 ' + md(o.day) + '</span>' + (p && p.p ? '<span>결제 ' + won0(Math.round(p.p / 2)) + '</span>' : '') + '</div>' +
       (back && o.why ? '<p class="ww rd">' + ico('alert') + '<span>지역장: ' + esc(o.why) + '</span></p>' : '') + ((o.w || []).map(function (w) { return '<p class="ww">' + ico('info') + '<span>' + esc(w) + '</span></p>'; }).join('')) + '</div>' +
-      (done ? '' : '<div class="wa"><button class="btn sm" data-wed="' + esc(o.id) + '">고치기</button>' + (A ? (back ? '' : '<button class="btn sm" data-wbk="' + esc(o.id) + '">돌려보내기</button>') : '') + '<button class="btn sm" data-wdel="' + esc(o.id) + '" aria-label="' + esc(o.name) + ' 구매 지우기">' + ico('trash') + '</button></div>') + '</li>';
+      (done ? '' : '<div class="wa"><button class="btn sm' + (back && !A ? ' pri' : '') + '" data-wed="' + esc(o.id) + '">' + (back && !A ? ico('edit') + '고쳐서 다시 내기' : '고치기') + '</button>' + (A ? (back ? '' : '<button class="btn sm" data-wbk="' + esc(o.id) + '">돌려보내기</button>') : '') + '<button class="btn sm" data-wdel="' + esc(o.id) + '" aria-label="' + esc(o.name) + ' 구매 지우기">' + ico('trash') + '</button></div>') + '</li>';
   }
   function wAdmin(r) {
     var P = r.open.filter(function (o) { return o.st === '확인전'; }), K = r.open.filter(function (o) { return o.st === '돌려보냄'; }), warn = P.filter(function (o) { return o.w.length; }).length;
@@ -4378,15 +4432,17 @@
       (K.length ? '<section class="card"><h2>' + ico('swap') + '매장에 돌려보낸 것 <span class="cnt">' + K.length + '</span></h2><ul class="wl">' + K.map(function (o) { return wRow(o, true); }).join('') + '</ul></section>' : '') +
       '<section class="card"><h2>' + ico('check') + '본사 시트에 넣은 것 <span class="mut sm">최근 20건</span><a class="link" style="margin-left:auto" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">본사 시트 열기 ›</a></h2>' + (r.done.length ? '<ul class="wl">' + r.done.map(function (o) { return wRow(o, true); }).join('') + '</ul>' : '<p class="empty">아직 없습니다.</p>') + '</section>';
   }
-  function wStore(r) {
-    return '<div class="wg"><section class="card" id="wF"></section><div><section class="card"><h2>' + ico('clist') + '우리 매장 구매</h2>' + (r.open.length + r.done.length ? '<ul class="wl">' + r.open.concat(r.done).map(function (o) { return wRow(o, false); }).join('') + '</ul>' : '<p class="empty">아직 적은 구매가 없습니다.</p>') + '</section>' +
-      '<details class="card wrule"><summary>구매 규정</summary><ul class="endu"><li>한 사람이 한 달에 한 번, 상·하의 1벌까지</li><li>같은 상품은 한 매장에서 2장까지</li><li>정상가의 50% (카드 결제 가능)</li><li>근무할 때 입을 수 있는 옷만 (파카·패딩·민소매·스커트 등은 안 됨)</li><li>입고 후 3주가 지난 상품만</li></ul></details></div></div>';
+  function wStore(r) {   // 2027-01-01: 고칠 것(돌려받은 것)을 맨 위에, 목록은 상태별로 나눔
+    var bk = r.open.filter(function (o) { return o.st === '돌려보냄'; }), wt = r.open.filter(function (o) { return o.st !== '돌려보냄'; });
+    var grp = function (t, L) { return L.length ? '<div class="wgp"><h3>' + t + ' <span class="cnt">' + L.length + '</span></h3><ul class="wl">' + L.map(function (o) { return wRow(o, false); }).join('') + '</ul></div>' : ''; };
+    return (bk.length ? '<section class="card wbk"><h2>' + ico('alert') + '지역장이 돌려보낸 구매 <span class="cnt">' + bk.length + '</span></h2><p class="sm mut">까닭을 보고 「고치기」를 눌러 다시 내 주세요.</p><ul class="wl">' + bk.map(function (o) { return wRow(o, false); }).join('') + '</ul></section>' : '') +
+      '<div class="wg"><section class="card" id="wF"></section><section class="card"><h2>' + ico('clist') + '우리 매장 구매</h2>' + (wt.length + r.done.length ? grp('지역장 확인 전', wt) + grp('본사 시트에 들어감', r.done) : '<p class="empty">아직 적은 구매가 없습니다.</p>') + '</section></div>';
   }
   function wearDlg(o) { openDlg(o ? '구매 고치기' : '구매 대신 적기', '<div id="wDF"></div>', false); wearForm($('#wDF'), o, true); }
   function wearForm(W, o, dlg) {
     var A = isAdmin(), x = o || { store: A ? '' : st.home.account, name: '', no: '', code: '', size: '', kind: '', day: st.home.today }, prod = o ? o.prod : null, asked = o ? o.code : '';
     var id = dlg ? 'd' : 'f', F = function (k) { return W.querySelector('[data-w="' + k + '"]'); };
-    W.innerHTML = (dlg ? '' : '<h2>' + ico('edit') + '구매 적기</h2>') + '<form class="wf" autocomplete="off" novalidate><p class="wsh">' + ico('people') + '구매한 사람</p>' + (A ? '<label class="fld">매장<select data-w="store"><option value="">매장 고르기</option>' + WD.stores.map(function (n) { return '<option' + (n === x.store ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
+    W.innerHTML = (dlg ? '' : '<h2>' + ico('edit') + '구매 적기</h2>') + (A || dlg ? '' : '<div class="wrl"><b>사기 전에 확인</b><ul>' + ['한 사람이 한 달에 한 번, 상·하의 1벌까지', '같은 상품은 한 매장에서 2장까지', '정상가의 50% (카드 결제 가능)', '입고 후 3주가 지난 상품만', '근무할 때 입을 수 있는 옷만 (파카·패딩·민소매·스커트 등은 안 됨)'].map(function (x) { return '<li>' + ico('check') + '<span>' + x + '</span></li>'; }).join('') + '</ul></div>') + '<form class="wf" autocomplete="off" novalidate><p class="wsh">' + ico('people') + '구매한 사람</p>' + (A ? '<label class="fld">매장<select data-w="store"><option value="">매장 고르기</option>' + WD.stores.map(function (n) { return '<option' + (n === x.store ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
       '<div class="row2"><label class="fld">구매자 이름<input data-w="name" maxlength="20" list="wNm' + id + '" value="' + esc(x.name) + '" placeholder="이름"></label><label class="fld">사번<input data-w="no" inputmode="numeric" maxlength="7" value="' + esc(x.no) + '" placeholder="숫자 7자리"></label></div><datalist id="wNm' + id + '"></datalist>' +
       '<p class="wsh">' + ico('box') + '산 옷</p><label class="fld">상품코드<input data-w="code" inputmode="numeric" maxlength="7" value="' + esc(x.code) + '" placeholder="0으로 시작하는 숫자 7자리"></label><div class="wpd" aria-live="polite" hidden></div><div class="wmn" hidden><label class="fld">상품명<input data-w="mn" maxlength="60" placeholder="브랜드와 상품명"></label><div class="row2"><label class="fld">정가<input data-w="mp" inputmode="numeric" maxlength="9" placeholder="109,000"></label><label class="fld">입고일<input type="date" data-w="md" max="' + esc(st.home.today) + '"></label></div></div>' +
       '<div class="row2"><div class="fld">구분<div class="seg">' + ['상의', '하의'].map(function (k) { return '<label><input type="radio" name="wk' + id + '" value="' + k + '"' + (x.kind === k ? ' checked' : '') + '><span>' + k + '</span></label>'; }).join('') + '</div></div><label class="fld">사이즈<input data-w="size" maxlength="10" value="' + esc(x.size) + '" placeholder="M, 095 등"></label></div>' +
