@@ -5549,7 +5549,7 @@
           if (SP === 31) inner = '<div class="cx m" style="--k2:' + (sh && sh.status ? 'var(--k)' : 'transparent') + '"><span class="mb k-' + (sh && sh.status ? stampOf(sh.status)[0] : '0') + '"></span>' + (self ? '<span class="ms1">' + (sh && sh.status ? esc(miniLabel(sh.status).charAt(0)) : '') + '</span>' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') + '</div>';
           else if (MOB) inner = '<div class="cx mo">' + miniStamp(sh && sh.status) + (self ? '' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') + '</div>' + (note ? '<i class="ncr"></i>' : '');
           else inner = '<div class="cx">' + miniStamp(sh && sh.status) + (self ? '' : '<b class="rn ' + rnCls(rn) + '">' + (rn == null ? '·' : rn) + '</b>') +
-            (SP === 7 && (sn || rv) ? '<i class="mv">' + (sn ? '−' + sn : '') + (rv ? '+' + rv : '') + '</i>' : '') +
+            (SP === 7 && (sn || rv) ? '<i class="mv">' + (sn ? '<span class="mo">−' + sn + '</span>' : '') + (rv ? '<span class="mi">+' + rv + '</span>' : '') + '</i>' : '') +
             (note && SP === 7 ? '<span class="nx">' + esc(note) + '</span>' : '') + '</div>';
           if (note && SP !== 7 && !MOB) inner += '<i class="ncr"></i>';
           if (pend) inner += '<i class="pdot"></i>';
@@ -5906,7 +5906,7 @@
       if (pl && (pl.miss.length || pl.old.length)) alert('저장했습니다.' + (pl.old.length ? '\n\n시트에 있던 글을 바꿨습니다:\n' + pl.old.map(function (x) { return md(x.date) + ' 「' + x.text + '」'; }).join('\n') : '') +
         (pl.miss.length ? '\n\n시트에 날짜 칸이 없어 넣지 못한 날: ' + pl.miss.map(md).join(', ') : ''));
       toast(pl && pl.n ? '저장했습니다. 일정 시트에도 넣었습니다.' : r.pending ? '저장했습니다. 서버 업데이트 전이라 지역장 확인 후 반영됩니다.' : '저장했습니다. 바로 반영됩니다.');
-      st.shHome = null; closeDlg(); if (st.page === 'shift') drawShift();
+      st.shHome = null; closeDlg(); if (st.page === 'shift') drawShift(); else if (st.page === 'home') loadShiftCard();
     });
   }
   function openEdit(d, s, date) {   // 지역장: 한 매장 한 주 고치기 창
@@ -6060,6 +6060,18 @@
     });
   }
 
+  /* 홈 카드: 지역장 이번 주 일정 (2027-01-01) — 근무현황 「지역장」 줄의 도장·비고. 날을 누르면 그 주 고치기 창 */
+  function myWeekHtml(d, days) {
+    var t = st.home.today, n = 0;
+    var row = days.map(function (dd) {
+      var k = '지역장|' + dd, o = d.pend[k] || d.rows[k] || {}, v = o.status || '', note = String(o.note || '').trim(), dow = dt(dd).getUTCDay();
+      if (v || note) n++;
+      var pl = note ? esc(note) : v && isWork(v) ? '<span class="mut">갈 곳 안 적음</span>' : v ? '' : '<span class="mut">안 적음</span>';
+      return '<button type="button" class="mywd' + (dd === t ? ' today' : dd < t ? ' past' : '') + (dow === 0 || (holMap(d))[dd] ? ' hd' : dow === 6 ? ' sa' : '') + '" data-myd="' + dd + '" title="' + esc(md(dd) + ' 내 일정 고치기') + '">' +
+        '<span class="myt"><b>' + md(dd) + '</b>' + (dd === t ? '<small>오늘</small>' : '') + '</span>' + (v ? chip(v) : '<span class="sc k-0">-</span>') + '<span class="myp">' + pl + '</span></button>';
+    }).join('');
+    return '<div class="myw"><div class="mywh"><b>' + ico('cal') + '내 이번 주 일정</b><span class="mut sm">' + md(days[0]) + ' ~ ' + md(days[6]) + (n ? '' : ' · 아직 안 적음') + '</span><span class="mywtip">날을 누르면 고칩니다</span></div><div class="mywl">' + row + '</div></div>';
+  }
   /* 홈 카드: 오늘 근무현황 */
   function shiftCardHtml() { return '<section class="card c12" id="shiftCard"><h2>' + ico('people') + '오늘 근무현황<button class="link" data-goto="shift">근무현황 ›</button></h2>' + skel(4) + '</section>'; }
   /* 매장 홈 맨 위 (2026-12-24): 이번 주 근무를 안 적은 날이 있으면 바로 적는 버튼. 「급한 마감 없음」 줄이 있으면 그 자리에 대신 보임 */
@@ -6087,7 +6099,7 @@
           var rn = realN(d, o, s, h.today); if (rn != null) { real += rn; any++; if (rn <= 1) low.push({ s: nm(s), n: rn }); }
         });
         var k = [['b', '점장 근무', work, '/ ' + AS.length, 'calu'], ['g', '실 근무 합계', any ? real : '-', any ? '명' : '', 'people'], ['r', '1명 이하', low.length, '곳', 'alert'], ['y', '미입력', blank, '곳', 'hglass']];
-        body = hol + '<div class="shkp hc">' + k.map(function (x) { return '<div class="kpc ' + x[0] + '"><span>' + ico(x[4]) + x[1] + '</span><b>' + x[2] + '<small>' + x[3] + '</small></b></div>'; }).join('') + '</div>' +
+        body = hol + myWeekHtml(d, weekDays(w[0])) + '<div class="shkp hc">' + k.map(function (x) { return '<div class="kpc ' + x[0] + '"><span>' + ico(x[4]) + x[1] + '</span><b>' + x[2] + '<small>' + x[3] + '</small></b></div>'; }).join('') + '</div>' +
           (low.length ? '<div class="hcl r"><b>1명 이하</b>' + low.map(function (x) { return '<span class="hcp r">' + x.s + ' <em>' + x.n + '</em></span>'; }).join('') + '</div>' : '') +
           (off.length ? '<div class="hcl"><b>휴무·연차</b>' + off.map(function (x) { return '<span class="hcp">' + x.s + ' ' + chip(x.v) + '</span>'; }).join('') + '</div>' : '') +
           (notes.length ? '<div class="hcn"><b>' + ico('edit') + '오늘 비고 ' + notes.length + '건</b>' + notes.map(function (x) { return '<p><span class="stn">' + x.s + '</span>' + esc(x.t) + (x.pend ? ' <i class="pd">대기</i>' : '') + '</p>'; }).join('') + '</div>' : '') +
@@ -6109,6 +6121,7 @@
           '<button class="btn sm pri" data-goto="shift">' + ico('edit') + '이번 주 적기</button>';
       }
       c.innerHTML = head + body; bindPage();
+      if (A) $$('#shiftCard [data-myd]').forEach(function (b) { b.onclick = function () { shiftState(); openEdit(d, '지역장', b.dataset.myd); }; });
     };
     if (st.shHome && st.shHome.at > Date.now() - 60000 && st.shHome.today === h.today) return paint(st.shHome.d);
     api('shiftGet', { from: w[0], to: w[1] }).then(function (d) { if (d.code === 'AUTH') return; st.shHome = { at: Date.now(), today: h.today, d: d }; paint(d); });
