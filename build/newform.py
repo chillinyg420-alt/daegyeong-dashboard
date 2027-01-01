@@ -85,6 +85,11 @@ def build(ws, d):
     store = d['title'].split(' · ')[0].strip()
     mlabel = re.search(r'(\d+월)', d['title']); mm = mlabel.group(1) if mlabel else '11월'
     ws['A1'] = f'{store}  ·  2026년 {mm} 관리지표'
+    ws['R6'] = f'{mm}말 재고(EA)'
+    ws['A46'] = f'작성 기준: 매출유형·KPI·목표=기간별 매출분석({mm}) / 시간대=전자저널(중복 제거) / 재고=스타일 재고현황 {mm} 말 / 동업계=동업계 매출(받은 달까지)'
+    for rr in ws['A26:G30'] + ws['O26:Q28']:      # 양식에 남은 예시 글자 지우기
+        for c in rr:
+            if type(c).__name__ != 'MergedCell': c.value = None
     ws['A3'] = f'{_k(kc[1]):,}천원'
     ws['A4'] = f'매장 {_k(kc[2]):,}천원 · 재고통합 {_k(kc[4]):,}천원  ·  전월비 {P["mom"]}'
     ws['H3'] = P['ach']
@@ -109,7 +114,8 @@ def build(ws, d):
     # 신호 / 할 일
     sig = f'달성률 {P["ach"]}'
     if kp[1] not in (None, 0):
-        sig += f' · 전년비 {("+" if kc[1]>=kp[1] else "-")}{abs(kc[1]/kp[1]-1)*100:.1f}%'
+        yp = abs(kc[1]/kp[1]-1)*100
+        sig += f' · 전년비 {"" if yp < 0.05 else "+" if kc[1]>=kp[1] else "-"}{yp:.1f}%'
     ws['A10'] = f'⚠ 신호: {sig}'
     sohik = _cmtfind(d, '손익 및 실적 개선 방안')
     jaego = [l.strip() for l in sohik if l.strip().startswith('▷ [재고]')]
@@ -154,10 +160,10 @@ def build(ws, d):
         php, ppv = max(((lab, py) for lab, _, py in allt), key=lambda x: x[1])
         ws['O22'] = f'전년 {php} 피크 · 일 {ppv/dayp*100:.1f}%'
     else:
-        ws['O22'] = '전년 - 피크 · 일 0.0%'
+        ws['O22'] = '전년 비교 없음'
     # ── 카테고리 (신발 중분류 상위5 + 용/의 소계)
     z = lambda x: x or 0
-    shoe = [(bn, cy, py) for dc, bn, cy, py in d['cat'] if dc == '신발']
+    shoe = [(bn, cy, py) for dc, bn, cy, py in d['cat'] if dc == '신발' and (z(cy) or z(py))]
     shoe.sort(key=lambda x: -z(x[1]))
     shoe_sum = sum(z(cy) for _, cy, _ in shoe) or 1
     top5 = shoe[:5]
@@ -233,7 +239,21 @@ def build(ws, d):
     # O41 손익 (▷ 액션만)
     acts = [l.strip() for l in sohik if l.strip().startswith('▷')]
     ws['O41'] = '\n'.join(acts)
+    # 모양 맞춤: 12월 칸·동업계 칸 쉼표, 층별 둘째 줄부터 첫 줄과 같은 모양, 전년비가 ###로 잘리지 않게 폭 넓힘
+    for r in range(13, 19):
+        for c in range(4, 16):
+            x = ws.cell(r, c); x.number_format = '#,##0'
+            if c == 15: x.font = copy(ws.cell(r, 14).font); x.alignment = copy(ws.cell(r, 14).alignment)
+            if r > 14: x.font = copy(ws.cell(13 if r % 2 else 14, 5).font); x.alignment = copy(ws.cell(13, 5).alignment)
+    for r in range(27, 30):
+        if ws.cell(r, 18).value:
+            for c in (18, 19, 20):
+                x, y = ws.cell(r, c), ws.cell(26, c)
+                x.font, x.fill, x.border, x.alignment, x.number_format = copy(y.font), copy(y.fill), copy(y.border), copy(y.alignment), y.number_format
+    for k in 'LMNQ':
+        ws.column_dimensions[k].width = max(ws.column_dimensions[k].width or 0, 10.8)
     import polish; polish.polish(ws)   # 2026-12-31 확정 모양 (색·전년비·내부 문구 지우기)
+    for r in range(26, 32): polish.ft(ws.cell(r, 6), sz=9)   # ▲ 305.9% 같은 세 자리 전년비도 들어가게
 
 # ── 파이프라인 연결용: 템플릿 시트를 대상 워크북으로 복제(교차 워크북)
 def load_template_src():

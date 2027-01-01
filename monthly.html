@@ -1,0 +1,28 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>월마감 준비</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#e9edf4;color:#1b2540;font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}main{max-width:640px;margin:0 auto;padding:24px 16px 60px}h1{font-size:22px;margin:0 0 4px}p{margin:6px 0}.c{background:#fff;border:1px solid #dfe5ef;border-radius:14px;padding:18px;margin-top:14px}.c h2{font-size:17px;margin:0 0 8px}button{width:100%;min-height:52px;border:0;border-radius:12px;background:#0f2552;color:#fff;font:700 17px/1.2 inherit;font-family:inherit;cursor:pointer}button:disabled{background:#5b657c}.r{color:#b3211a;font-weight:700}.m{color:#5b657c;font-size:14px}iframe{width:100%;height:74vh;border:1px solid #cfd7e4;border-radius:12px;background:#fff;margin-top:10px}[hidden]{display:none!important}</style></head><body><main>
+<h1>월마감 준비</h1><p class="m">지금 대시보드 자료를 파일 하나로 받습니다. 암호는 파일에 들어가지 않습니다.</p>
+<section class="c" id="login" hidden><h2>먼저 허브에 로그인해 주세요</h2><p class="m">로그인하면 저절로 다음으로 넘어갑니다.</p><iframe id="hub" title="허브 로그인"></iframe></section>
+<section class="c" id="go" hidden><h2>준비됐습니다</h2><button id="run">자료 파일 받기</button></section>
+<p class="c r" id="err" role="alert" hidden></p>
+<section class="c" id="done" role="status" hidden><h2>받았습니다</h2><p>내려받은 <b>매출자료_지금.json.gz</b> 파일을 클로드 대화창에 첨부해 주세요.</p><p class="m">매출 숫자가 들어 있으니 다른 곳에는 보내지 마세요.</p></section>
+</main><script>
+const $=i=>document.getElementById(i),C=crypto.subtle,te=new TextEncoder(),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),G=x=>({name:'AES-GCM',iv:x});
+const get=()=>{try{const g=k=>sessionStorage.getItem(k)||localStorage.getItem(k),e=+g('dg_hub_exp');return e&&Date.now()>e?null:g('dg_hub_key')}catch(e){return null}};
+const pipe=async(u,s)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(s)).arrayBuffer());
+const dk=(km,salt,iter)=>C.deriveKey({name:'PBKDF2',salt:un(salt),iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+async function run(){$('err').hidden=true;$('run').disabled=true;$('run').textContent='받는 중…';
+ try{const man=await(await fetch('manifest.json?v='+Date.now(),{cache:'no-store'})).json(),km=await C.importKey('raw',te.encode(get()),'PBKDF2',false,['deriveKey']),k=await dk(km,man.salt,man.iter),P={name:'ECDH',namedCurve:'P-256'};let pk;
+  const open=async b=>{if(!(b[0]===68&&b[1]===71&&b[2]===69&&b[3]===49))return C.decrypt(G(b.slice(0,12)),k,b.slice(12));
+   if(!pk)pk=await C.importKey('pkcs8',await C.decrypt(G(un(man.ek.iv)),await dk(km,man.ek.salt,man.ek.iter),un(man.ek.key)),P,false,['deriveBits']);
+   const ep=b.slice(4,69),z=await C.importKey('raw',await C.deriveBits({name:'ECDH',public:await C.importKey('raw',ep,P,false,[])},pk,256),'HKDF',false,['deriveKey']);
+   return C.decrypt(G(b.slice(69,81)),await C.deriveKey({name:'HKDF',hash:'SHA-256',salt:ep,info:te.encode('dg-part-v1')},z,{name:'AES-GCM',length:256},false,['decrypt']),b.slice(81))};
+  const D={};for(const n of Object.keys(man.parts)){const r=await fetch(man.parts[n].f,{cache:'no-store'});if(!r.ok)throw Error('자료를 받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+   let t;try{t=await open(new Uint8Array(await r.arrayBuffer()))}catch(e){throw Error('자료를 열지 못했습니다. 허브에서 로그아웃한 뒤 다시 로그인해 주세요.')}
+   const o=JSON.parse(new TextDecoder().decode(await pipe(t,new DecompressionStream('gzip'))));if(n==='core')Object.assign(D,o);else D[n]=o}
+  const z=await pipe(te.encode(JSON.stringify(D)),new CompressionStream('gzip')),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([z],{type:'application/gzip'}));a.download='매출자료_지금.json.gz';document.body.appendChild(a);a.click();a.remove();
+  $('go').hidden=true;$('done').hidden=false;
+ }catch(e){$('err').textContent=e.message||'잠시 뒤 다시 해 주세요.';$('err').hidden=false;$('run').disabled=false;$('run').textContent='다시 받기'}}
+$('run').onclick=run;
+function start(){if(get()){$('login').hidden=true;$('hub').removeAttribute('src');$('go').hidden=false;return}$('login').hidden=false;if(!$('hub').src)$('hub').src='hub.html';setTimeout(start,1000)}
+start();
+</script></body></html>
