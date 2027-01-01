@@ -4386,9 +4386,9 @@
   function wearForm(W, o, dlg) {
     var A = isAdmin(), x = o || { store: A ? '' : st.home.account, name: '', no: '', code: '', size: '', kind: '', day: st.home.today }, prod = o ? o.prod : null, asked = o ? o.code : '';
     var id = dlg ? 'd' : 'f', F = function (k) { return W.querySelector('[data-w="' + k + '"]'); };
-    W.innerHTML = (dlg ? '' : '<h2>' + ico('edit') + '구매 적기</h2>') + '<form class="wf" autocomplete="off" novalidate>' + (A ? '<label class="fld">매장<select data-w="store"><option value="">매장 고르기</option>' + WD.stores.map(function (n) { return '<option' + (n === x.store ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
+    W.innerHTML = (dlg ? '' : '<h2>' + ico('edit') + '구매 적기</h2>') + '<form class="wf" autocomplete="off" novalidate><p class="wsh">' + ico('people') + '구매한 사람</p>' + (A ? '<label class="fld">매장<select data-w="store"><option value="">매장 고르기</option>' + WD.stores.map(function (n) { return '<option' + (n === x.store ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
       '<div class="row2"><label class="fld">구매자 이름<input data-w="name" maxlength="20" list="wNm' + id + '" value="' + esc(x.name) + '" placeholder="이름"></label><label class="fld">사번<input data-w="no" inputmode="numeric" maxlength="7" value="' + esc(x.no) + '" placeholder="숫자 7자리"></label></div><datalist id="wNm' + id + '"></datalist>' +
-      '<label class="fld">상품코드<input data-w="code" inputmode="numeric" maxlength="7" value="' + esc(x.code) + '" placeholder="0으로 시작하는 숫자 7자리"></label><div class="wpd" aria-live="polite" hidden></div><div class="wmn" hidden><label class="fld">상품명<input data-w="mn" maxlength="60" placeholder="브랜드와 상품명"></label><div class="row2"><label class="fld">정가<input data-w="mp" inputmode="numeric" maxlength="9" placeholder="109,000"></label><label class="fld">입고일<input type="date" data-w="md" max="' + esc(st.home.today) + '"></label></div></div>' +
+      '<p class="wsh">' + ico('box') + '산 옷</p><label class="fld">상품코드<input data-w="code" inputmode="numeric" maxlength="7" value="' + esc(x.code) + '" placeholder="0으로 시작하는 숫자 7자리"></label><div class="wpd" aria-live="polite" hidden></div><div class="wmn" hidden><label class="fld">상품명<input data-w="mn" maxlength="60" placeholder="브랜드와 상품명"></label><div class="row2"><label class="fld">정가<input data-w="mp" inputmode="numeric" maxlength="9" placeholder="109,000"></label><label class="fld">입고일<input type="date" data-w="md" max="' + esc(st.home.today) + '"></label></div></div>' +
       '<div class="row2"><div class="fld">구분<div class="seg">' + ['상의', '하의'].map(function (k) { return '<label><input type="radio" name="wk' + id + '" value="' + k + '"' + (x.kind === k ? ' checked' : '') + '><span>' + k + '</span></label>'; }).join('') + '</div></div><label class="fld">사이즈<input data-w="size" maxlength="10" value="' + esc(x.size) + '" placeholder="M, 095 등"></label></div>' +
       '<label class="fld">구매일<input type="date" data-w="day" max="' + esc(st.home.today) + '" value="' + esc(x.day) + '"></label><p class="err" role="alert"></p><div class="wfb">' + (dlg ? '<button type="button" class="btn" data-wx>취소</button>' : '') + '<button class="btn pri" type="submit">' + ico('check') + (o ? (o.st === '돌려보냄' ? '고쳐서 다시 내기' : '저장') : '적기') + '</button></div></form>';
     var buyers = function () { var s = A ? F('store').value : x.store; return WD.buyers.filter(function (b) { return b.store === s; }); };
@@ -4689,11 +4689,23 @@
     return (L.length ? '<div class="cdtb n' + n + '"><div class="cdth" aria-hidden="true">' + s[2].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '<i></i></div>' + L.map(function (r, i) {
       return '<div class="cdtr">' + s[2].map(function (nm, j) {
         var p = s[3][j], a = ' data-cdr="' + k + '" data-r="' + i + '" data-c="' + j + '" aria-label="' + nm + ' ' + (i + 1) + '번째 줄"';
-        if (Array.isArray(p)) return '<select' + a + '><option value="">' + nm + '</option>' + (r[j] && p.indexOf(r[j]) < 0 ? p.concat(r[j]) : p).map(function (x) { return '<option' + (x === r[j] ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
-        return '<input' + a + ' maxlength="200" value="' + esc(r[j]) + '" placeholder="' + p + '">';
+        var cl = function (h) { return '<label class="cdc"><span class="cdcl" aria-hidden="true">' + nm + '</span>' + h + '</label>'; };   // 폰에서는 칸 위에 이름이 보임
+        if (Array.isArray(p)) return cl('<select' + a + '><option value="">' + nm + '</option>' + (r[j] && p.indexOf(r[j]) < 0 ? p.concat(r[j]) : p).map(function (x) { return '<option' + (x === r[j] ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>');
+        return cl('<input' + a + ' maxlength="200" value="' + esc(r[j]) + '" placeholder="' + p + '">');
       }).join('') + '<button type="button" class="cdx" data-cddel="' + k + '" data-r="' + i + '" aria-label="' + (i + 1) + '번째 줄 지우기">' + ico('trash') + '</button></div>';
     }).join('') + '</div>' : '<p class="mut sm cdno">없음</p>') +
       '<button type="button" class="btn sm" data-cdadd="' + k + '">' + ico('plus') + '줄 추가</button>';
+  }
+  /* 사진·이름 머리 (2027-01-01): 사진 칸을 크게, 상태를 글로, 바꾸기 단추를 잘 보이게. 사람 바뀜(승급·이동·퇴사)도 여기로 */
+  function cdPhoto(c) {
+    var k = c.pic ? 'new' : c.photo ? 'ok' : 'no', job = c.f.job || (c.mgr ? '매니저' : '점장');
+    var fr = c.pic ? '<img src="' + c.pic + '" alt="새로 고른 사진">' : '<span class="cdpe">' + ico(c.photo ? 'check' : 'people') + '<b>' + (c.photo ? '사진 있음' : '사진 없음') + '</b>' + (c.photo ? '<small>시트에 등록됨</small>' : '') + '</span>';
+    var msg = { 'new': '새 사진을 골랐습니다. 제출하면 바뀝니다.', ok: '등록된 사진이 있습니다. 바꿀 때만 누르세요.', no: '사진이 없습니다. 증명사진을 넣어 주세요.' }[k];
+    return '<section class="card cdman"><div class="cdpf ' + k + '">' + fr + (c.pic ? '<em>새 사진</em>' : '') + '</div><div class="cdmi"><div class="cdnm"><b>' + esc(c.who) + '</b><span>' + esc(job) + '</span></div>' +
+      '<p class="cdps ' + k + '">' + ico(k === 'no' ? 'alert' : k === 'new' ? 'img' : 'check') + '<span>' + msg + '</span></p>' +
+      '<div class="cdpa"><label class="btn' + (k === 'no' ? ' pri' : '') + '">' + ico('img') + (k === 'no' ? '사진 넣기' : '사진 바꾸기') + '<input type="file" accept="image/*" id="cdPic" class="vh"></label>' + (c.pic ? '<button type="button" class="btn" data-cdpicx>' + ico('undo') + '새 사진 빼기</button>' : '') + '</div>' +
+      '<p class="cdtip">얼굴이 가운데 오는 사진을 고르면 증명사진 비율(3:4)로 맞춰 넣습니다.</p></div>' +
+      (CD.others ? '<div class="cdmv"><span>사람이 바뀌었나요?</span>' + (c.up && c.up.length ? '<button type="button" class="btn sm" data-cdmv="승급">승급</button>' : '') + '<button type="button" class="btn sm" data-cdmv="이동">매장 이동</button><button type="button" class="btn sm" data-cdmv="퇴사">퇴사</button></div>' : '') + '</section>';
   }
   function cdDraw() {
     if (!CD.cards.length) { cdPaint(cdMoves() + '<section class="card"><p class="empty">' + (CD.others ? '아직 우리 매장 관리자 카드가 없습니다.' : '취합 시트에 우리 매장 카드가 아직 없습니다. 지역장에게 알려 주세요.') + '</p>' + (CD.others ? '<p class="cdemp"><button type="button" class="btn pri" data-cdnew>' + ico('plus') + '관리자 추가</button></p>' : '') + '</section>'); cdMvBind(); return; }
@@ -4702,11 +4714,10 @@
     cdPaint('<div class="cdtop">' + cdMoves() + (all ? '<p class="hb-alert b">' + ico('check') + '<span><b>' + cdYm(CD.ym) + ' 제출 완료</b> · ' + esc(at) + '<br>고칠 것이 생기면 바꿔서 다시 내면 됩니다.</span></p>'
         : '<p class="cdlead"><b>' + cdYm(CD.ym) + ' 관리자 카드</b>' + cdDue(CD) + '<span>바뀐 내용만 고치고 아래 단추를 누르면 끝납니다.</span></p>') +
       (CD.cards.length > 1 || CD.others ? '<div class="cdtabs" role="tablist">' + CD.cards.map(function (x, i) { return '<button type="button" role="tab" aria-selected="' + (i === CD.i) + '" data-cdt="' + i + '"' + (i === CD.i ? ' class="on"' : '') + '><b>' + esc(x.who) + '</b><span>' + esc(x.f.job || (x.mgr ? '매니저' : '점장')) + '</span><em data-cdn="' + i + '"></em></button>'; }).join('') + (CD.others ? '<button type="button" class="cdnew" data-cdnew>' + ico('plus') + '관리자 추가</button>' : '') + '</div>' : '') + '</div>' +
-      '<div class="cdg">' + CD_SEC.map(function (s, si) {
+      cdPhoto(c) + '<div class="cdg">' + CD_SEC.map(function (s, si) {   // 한 줄로 위에서 아래 차례대로 (2027-01-01 사용자 선택)
         var F = Array.isArray(s[1]) ? s[1].filter(function (f) { return f[0] in c.f; }) : null; if (F && !F.length) return '';
         var body = F ? '<div class="cdfs">' + F.map(function (f) { return cdField(c, f); }).join('') + '</div>' : cdTable(c, s);
-        if (!si) body = '<div class="cdp">' + (c.pic ? '<img src="' + c.pic + '" alt="새 사진">' : '<span class="cdph">' + ico(c.photo ? 'check' : 'people') + '</span>') + '<div><b>' + esc(c.who) + ' <small>' + esc(c.f.job || '') + '</small></b><span class="mut sm">사진 ' + (c.pic ? '새로 고름' : c.photo ? '있음' : '없음') + '</span></div><label class="btn sm">' + (c.photo || c.pic ? '사진 바꾸기' : '사진 넣기') + '<input type="file" accept="image/*" id="cdPic" class="vh"></label></div>' + body;
-        return '<section class="card cds' + (!F && !(c.T[s[1]] || c.t[s[1]]).length ? ' no' : '') + '" data-si="' + si + '"><h2>' + s[0] + (!si && CD.others ? '<span class="cdmv">' + (c.up && c.up.length ? '<button type="button" class="btn sm" data-cdmv="승급">승급</button>' : '') + '<button type="button" class="btn sm" data-cdmv="이동">매장 이동</button><button type="button" class="btn sm" data-cdmv="퇴사">퇴사</button></span>' : '') + '</h2>' + (!F && s[4] ? '<p class="cdtip">' + s[4] + '</p>' : '') + body + '</section>';
+        return '<section class="card cds' + (!F && !(c.T[s[1]] || c.t[s[1]]).length ? ' no' : '') + '" data-si="' + si + '"><h2>' + s[0] + '</h2>' + (!F && s[4] ? '<p class="cdtip">' + s[4] + '</p>' : '') + body + '</section>';
       }).join('') + '</div><div class="cdbar"><span id="cdSum"></span><button class="btn pri" id="cdGo"></button></div>');
     cdBind(); cdBarUp();
   }
@@ -4741,8 +4752,9 @@
       var s = cdSec(b), x = s && s.querySelectorAll('.cdtr'); if (x && x.length) x[x.length - 1].querySelector('input').focus();
     }; });
     var p = $('#cdPic'); if (p) p.onchange = function () {
-      if (!p.files[0]) return; cdShrink(p.files[0]).then(function (d) { c.pic = d; cdDraw(); }, function (e) { toast(e.message || '사진을 읽지 못했습니다.'); });
+      if (!p.files[0]) return; cdShrink(p.files[0]).then(function (d) { var y = window.scrollY; c.pic = d; cdDraw(); window.scrollTo(0, y); }, function (e) { toast(e.message || '사진을 읽지 못했습니다.'); });
     };
+    var px = $('[data-cdpicx]'); if (px) px.onclick = function () { var y = window.scrollY; c.pic = ''; cdDraw(); window.scrollTo(0, y); };
     $('#cdGo').onclick = cdTry; cdMvBind();
   }
   /* ---------- 관리자 추가 · 매장 이동 · 승급 · 퇴사 (2026-12-26): 점장이 누르면 취합 시트에 바로 적용 ---------- */
@@ -4824,6 +4836,7 @@
     $('#cdFill').onclick = function () {
       closeDlg(); CD.i = L[0][1]; cdDraw(); var e = $$('#page .cds .cdt').filter(function (x) { return !x.classList.contains('y') && L[0][2].some(function (n) { return x.parentElement.textContent.indexOf(n) === 0; }); })[0];
       if (e) { e.scrollIntoView({ block: 'center' }); var q = e.closest('.cdf').querySelector('input,textarea,button'); if (q) q.focus({ preventScroll: true }); }
+      else if (L[0][2].indexOf('사진') >= 0 && $('.cdman')) { $('.cdman').scrollIntoView({ block: 'center' }); $('#cdPic').focus({ preventScroll: true }); }
     };
   }
   function cdSend() {
