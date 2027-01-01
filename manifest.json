@@ -2,27 +2,27 @@
  "v": 2,
  "iter": 200000,
  "salt": "jGu3OOxM74Bqi8E/CN3Ssw==",
- "asof": "2026-12-01",
+ "asof": "2027-01-01",
  "parts": {
   "core": {
-   "f": "d/core.5086380d56.bin",
-   "kb": 80
+   "f": "d/core.0c637aca8f.bin",
+   "kb": 90
   },
   "adv": {
-   "f": "d/adv.32ce8059a5.bin",
-   "kb": 434
+   "f": "d/adv.5192e73e44.bin",
+   "kb": 470
   },
   "bun": {
-   "f": "d/bun.028897df0b.bin",
-   "kb": 333
+   "f": "d/bun.abf3e1509d.bin",
+   "kb": 362
   },
   "brd": {
-   "f": "d/brd.35417f51d5.bin",
-   "kb": 121
+   "f": "d/brd.12482f1ef5.bin",
+   "kb": 133
   },
   "prod": {
-   "f": "d/prod.c29a05f308.bin",
-   "kb": 605
+   "f": "d/prod.489af4cbb8.bin",
+   "kb": 643
   },
   "wk": {
    "f": "d/wk.430f270279.bin",

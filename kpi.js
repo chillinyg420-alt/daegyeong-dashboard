@@ -30,11 +30,11 @@ function card(o,adm){const has=o.v!=null,est=o.e!=null;
  <details class="k-d"><summary>기준 보기<small>비중 ${o.w}% · ${e(o.p)}</small></summary><p>${crit}</p>${o.note?`<p>${e(o.note)}</p>`:''}${o.src?`<p>자료: ${e(o.src)}</p>`:''}</details></article>`}
 const cnt=L=>GR.map(g=>[g,L.filter(o=>o.g===g).length]);
 function head(L,t){const C=cnt(L),no=L.filter(o=>!o.g).length;
- return `<section class="cp k-top"><div class="k-tt"><div><h3>${e(t)}</h3><p>${e(D.asof)} 기준 · 목표 달성률은 연말 예상 등급</p></div>${D.url?`<a class="ti-btn k-lk" href="${e(D.url)}" target="_blank" rel="noopener noreferrer">KPI 시트 열기</a>`:''}</div>
+ return `<section class="cp k-top"><div class="k-tt"><div><h3>${e(t)}</h3><p>${e(D.asof)} 기준${L.some(o=>o.e!=null)?" · 「예상」이 붙은 항목은 연말 예상 등급":""}</p></div>${D.url?`<a class="ti-btn k-lk" href="${e(D.url)}" target="_blank" rel="noopener noreferrer">KPI 시트 열기</a>`:''}</div>
  <div class="k-cn">${C.map(([g,n])=>`<div class="${GC[g]}${n?'':' z0'}"><span>${g}</span><b>${n}</b></div>`).join('')}${no?`<div class="z"><span>입력 전</span><b>${no}</b></div>`:''}</div></section>`}
 function table(){const st=[...new Set(D.items.map(x=>x.s))].filter(s=>s!==R0),L=st.map(s=>{const a=of(s).filter(o=>o.n>2),m=a.find(o=>o.n===3);return {s,a,m,ni:a.filter(o=>o.g==='NI')}}).sort((x,y)=>y.ni.length-x.ni.length||(x.m.r-y.m.r));
  const nm=window.CK.SN;
- return `<section class="cp"><div class="cp-h"><h3>매장별 KPI</h3><span class="cp-s">NI가 많은 매장부터 · 누르면 자세히</span></div><div class="k-tb" role="table">${L.map(r=>`<button class="k-r" data-kg="${e(r.s)}"><b>${e(nm(r.s))}</b><span class="k-m">매출 연말 예상 <em>${pv('목표',r.m.r)}</em></span><span class="k-ds">${r.a.map(o=>`<i class="k-g s ${o.g?GC[o.g]:'z'}">${o.g||'입력 전'}</i>`).join('')}</span><span class="k-bad">${r.ni.length?'NI: '+r.ni.map(o=>e(o.t)).join(', '):''}</span></button>`).join('')}</div></section>`}
+ return `<section class="cp"><div class="cp-h"><h3>매장별 KPI</h3><span class="cp-s">NI가 많은 매장부터 · 누르면 자세히</span></div><div class="k-tb" role="table">${L.map(r=>`<button class="k-r" data-kg="${e(r.s)}"><b>${e(nm(r.s))}</b><span class="k-m">매출 ${r.m.e!=null?'연말 예상':'달성률'} <em>${pv('목표',r.m.r)}</em></span><span class="k-ds">${r.a.map(o=>`<i class="k-g s ${o.g?GC[o.g]:'z'}">${o.g||'입력 전'}</i>`).join('')}</span><span class="k-bad">${r.ni.length?'NI: '+r.ni.map(o=>e(o.t)).join(', '):''}</span></button>`).join('')}</div></section>`}
 window.KPIV=function(){
  if(!D){if(!ERR)load();return ERR?`<div class="banner">${e(ERR)} <button class="pill" data-kr>다시 받기</button></div>`:'<div class="ti-info">KPI 자료를 불러오는 중입니다…</div>'}
  const G=S.group,L=of(G),adm=!!(hub()&&hub().admin());

@@ -14,7 +14,7 @@ const md=d=>String(d||'').replace(/^0?(\d+)-0?(\d+)$/,'$1/$2');
 function toD(s){const m=/^(\d\d)-(\d\d)$/.exec(s||'');if(!m)return null;const a=AR().asof||'',ay=+a.slice(0,4)||new Date().getFullYear(),am=+a.slice(5,7)||12;
  const mo=+m[1];return new Date(mo>am?ay-1:ay,mo-1,+m[2])}
 // 매출 기간(선택한 월 또는 누계) 범위
-function range(P){const y=+((/(20\d\d)/.exec(S.D.meta.asof||'')||[])[1])||+(AR().asof||'').slice(0,4);const last=LASTM();
+function range(P){const y=+S.D.meta.year||+((/(20\d\d)/.exec(S.D.meta.asof||'')||[])[1])||+(AR().asof||'').slice(0,4);const last=LASTM();
  if(P.startsWith('누계'))return {a:new Date(y,0,1),b:new Date(y,last,0)};const m=parseInt(P);return {a:new Date(y,m-1,1),b:new Date(y,m,0)}}
 // 클러스터 사건: 사건 흐름(tl) + 그 클러스터 뉴스(같은 날짜는 tl 우선)
 function events(c){const A=AR(),L=(c.tl||[]).map(x=>({d:x[0],t:x[1],D:toD(x[0])}));const ds=new Set(L.map(x=>x.d));

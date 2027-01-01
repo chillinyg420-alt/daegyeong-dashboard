@@ -1,7 +1,7 @@
 import pickle, json, collections, raw
-SP = '/tmp/claude-0/-home-claude/8061a408-6f71-550b-86a2-3e754e2d42b9/scratchpad/'
-H = pickle.load(open(raw.SRC + 'summary10_hidden.pkl', 'rb'))
-STORES = json.load(open(SP + 'live_data.json', encoding='utf-8'))['meta']['stores']
+SP = '/home/claude/w/'
+H = {}
+STORES = list(json.load(open('/home/claude/daegyeong-dashboard/build/yoy_mask.json'))['valid'])
 G = ['대경지역'] + STORES
 
 def stylemap(extra_months):

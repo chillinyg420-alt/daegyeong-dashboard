@@ -2,7 +2,7 @@
 # 2026-12~: 판매상세·전자저널·근태는 월별 파일이 없으면 SRC/weekly/ 의 주차 파일(sales_*.xlsx, ej_*.xlsx, att_*.xlsx)에서 그 달 날짜만 골라 씀
 #           기간별 매출분석(월)·말일 재고(stock_YYYY-MM.xlsx)는 계속 월별 파일
 import openpyxl, pickle, os, collections, datetime as dt, sys, glob
-SRC = '/tmp/claude-0/-home-claude/8061a408-6f71-550b-86a2-3e754e2d42b9/scratchpad/src11/'
+SRC = '/home/claude/w/src/'
 def cache(name, fn):
     p = SRC + name + '.pkl'
     if os.path.exists(p): return pickle.load(open(p, 'rb'))
@@ -18,7 +18,7 @@ def _rows(kind, ym, min_row):
 
 def sales(ym):
     def f():
-        agg = collections.defaultdict(lambda: [0, 0, 0, 0]); meta = {}; daily = collections.defaultdict(int)
+        agg = collections.defaultdict(lambda: [0, 0, 0, 0]); meta = {}; daily = collections.defaultdict(int); color = collections.defaultdict(lambda: [0, 0])
         aggc = collections.defaultdict(lambda: [0, 0, 0, 0]); last = {}; damt = collections.defaultdict(float)
         for r in _rows('sales', ym, 19):
             if not r or r[8] is None or r[3] is None: continue
@@ -30,11 +30,12 @@ def sales(ym):
             st, s = str(r[8]).strip(), str(r[3]).strip()
             a = agg[(s, st)]; a[0] += r[16] or 0; a[1] += r[17] or 0; a[2] += r[18] or 0; a[3] += r[19] or 0
             c = aggc[(s, st, r[4], r[5], r[6])]; c[0] += r[16] or 0; c[1] += r[17] or 0; c[2] += r[18] or 0; c[3] += r[19] or 0
+            k_ = color[(s, st, str(r[12] or '').strip())]; k_[0] += r[16] or 0; k_[1] += r[17] or 0
             last[st] = (r[4], r[5], r[6], r[7])
             if st not in meta: meta[st] = [r[7], r[4], r[5], r[6], r[10], r[14] or 0, r[11]]
             daily[(d.date(), s, st)] += r[16] or 0   # 매장 판매수량(재고주수 기준)
             damt[(d.date(), s)] += r[17] or 0
-        return {'agg': dict(agg), 'aggc': dict(aggc), 'last': last, 'meta': meta, 'daily': dict(daily), 'damt': dict(damt)}
+        return {'agg': dict(agg), 'aggc': dict(aggc), 'last': last, 'meta': meta, 'daily': dict(daily), 'damt': dict(damt), 'color': dict(color)}
     return cache(f'sales_{ym}', f)
 
 def stock(ym):
@@ -84,7 +85,7 @@ def att(year):
     """근태: (월, 점) → [근무인시, 근무인일] · 타매장 지원은 지원매장 기준, 22개점 밖 지원 제외, 지역장 제외"""
     def f():
         import json
-        ST = json.load(open(os.environ.get('LIVE_JSON', SRC + 'live_data.json'), encoding='utf-8'))['meta']['stores']
+        ST = list(json.load(open('/home/claude/daegyeong-dashboard/build/yoy_mask.json'))['valid'])
         # 연도 파일 + 주차 파일(SRC/weekly/att_*.xlsx) — 같은 날짜·사번은 한 번만
         files = ([SRC + f'att{year}.xlsx'] if os.path.exists(SRC + f'att{year}.xlsx') else []) + sorted(glob.glob(SRC + 'weekly/att_*.xlsx'))
         seen = set()

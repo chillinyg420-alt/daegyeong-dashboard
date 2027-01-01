@@ -263,14 +263,16 @@ function yrData(){
  const sum=(g,a,z,o=0)=>{let v=0;for(let k=a;k<=z;k++)v+=dayAmt(g,k+o)||0;return v},kE=dayIdx(new Date(Y,11,31));
  const open=s=>sum(s,k2-6,k2)>0,enough=wi.length>=8;
  const one=g=>{const a=sum(g,k1,k2),y=cyoy(g),rest=(g==='대경지역'?st():[g]).filter(open).reduce((x,s)=>x+sum(s,k2+1,kE,-364),0);return {g,a,y,fc:done?a:enough&&y!=null?a+rest*(1+y):null,py:g===G?pyAll:sum(g,dayIdx(new Date(Y-1,0,1)),dayIdx(new Date(Y-1,11,31)))}};
- const R=Object.assign(one(G),{Y,done,asof:asofS,wi});
+ // 그해 12월까지 월 마감이 끝났으면 예상 대신 마감 실적 (주차 자료가 12/31까지 오기 전에도)
+ const shut=!isVirt()&&LASTM()===12,kb={'합계':'cy_tot','매장매출':'cy_off','재고통합':'cy_int'}[b],fin=(o,g)=>{if(shut)o.a=o.fc=MONTHS().reduce((t,m)=>t+((KM(m,g)||{})[kb]||0),0);return o};
+ const R=Object.assign(fin(one(G),G),{Y,done:done||shut,asof:shut?lim:asofS,wi});
  if(isVirt()&&wi.length){const e=new Date(W.weeks[wi[0]].s+'T00:00:00');e.setDate(e.getDate()-1);if(e.getFullYear()===Y)R.pre=`1/1~${e.getMonth()+1}/${e.getDate()}`}   // 1주차 앞의 며칠
  R.verdict=yrVerdict(G);R.ach=yrMonthAch(G);
  R.trend=U().card('월별 매출',`${b} · 막대 = ${yy(Y)}, 선 = ${yy(Y-1)}${partial?` · ${am+1}월은 ${asof.getDate()}일까지(빗금)`:''}`,barLine([...Array(12)].map((_,m)=>m+1+'월'),M[Y].map((v,m)=>m>am?null:v),M[Y-1],{cyName:yy(Y),pyName:yy(Y-1),part:partial?[am]:null}));
  {const cy=[],py=[];let a=0,p=0;wi.forEach(i=>{a+=amt(G,i)||0;p+=amt(G,i-52)||0;cy.push(a);py.push(p)});
   R.cum='';if(wi.length>1)R.cum=U().card('누적 매출 곡선',`주차 누적 · ${yy(Y)} vs ${yy(Y-1)} 같은 요일 주`,barLine(wi.map(i=>W.weeks[i].n===1?W.weeks[i].m+'월':''),cy,py,{cyName:yy(Y)+' 누적',pyName:yy(Y-1)+' 누적',h:220,maxLab:99,L:64}))}
  // 매장 표 「연간」 칸
- R.stores=()=>{const ms=yrMonths();return Object.fromEntries(['대경지역',...st()].map(g=>{const o=one(g),t=ms.filter(m=>{const k=KM(m,g);return k&&k.target});o.hn=t.length;o.hit=t.filter(m=>KM(m,g).cy_tot>=KM(m,g).target).length;return [g,o]}))};
+ R.stores=()=>{const ms=yrMonths();return Object.fromEntries(['대경지역',...st()].map(g=>{const o=fin(one(g),g),t=ms.filter(m=>{const k=KM(m,g);return k&&k.target});o.hn=t.length;o.hit=t.filter(m=>KM(m,g).cy_tot>=KM(m,g).target).length;return [g,o]}))};
  return R}
 
 window.WKV={WK,curW,last,amt,yoyW,wowW,kpW,kpLike,cumW,cumCard,streak,dts,wname,strip,wkTrend,wkMovers,prodWeek,prodYear,storeTable,rankCard,yrData,weekRows,years,yrOf,yy,monY,isVirt,useYear,srcL};
