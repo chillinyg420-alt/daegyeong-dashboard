@@ -2806,3 +2806,9 @@ html.dk #page .sg .nx{background:#3a3214;color:#f4dc8a}
 html.dk .myw{background:#1d1915;border-color:#3a322b}html.dk .mywd{background:#221d19;border-color:#3a322b}html.dk .mywd .myp{color:#d8cdc1}
 html.dk .mywd.today{background:#1a2540;border-color:#6d93f0;box-shadow:inset 0 3px 0 #6d93f0}html.dk .mywd.today .myt b{color:#9dbaf7}
 @media(max-width:700px){html.dk .mywd{background:none;border-bottom-color:#342d27}html.dk .mywd.today{box-shadow:inset 3px 0 0 #6d93f0;background:#1a2540}}
+
+/* 자동 확인 칸 고르기 (2027-01-02) */
+.aubox{margin:-2px 0 14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.aubox .chk{margin:0}.aubox .chk small{display:block;font-weight:500;color:var(--sub);font-size:12.5px;margin-top:2px}
+.aub{margin-top:10px}.aut{display:flex;gap:8px;align-items:center}.aut select{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:var(--card,#fff);color:var(--tx)}.aub .row2{margin-top:8px}.aub .fld{margin-bottom:0}
+.aup{margin:8px 0 0;font-size:13px;line-height:1.5}.aup:empty{display:none}.aun{display:flex;gap:6px;align-items:flex-start;margin:8px 0 0;font-size:13px;color:var(--sub);line-height:1.5}.aun .svi{width:15px;height:15px;flex:none;margin-top:2px}
+html.dk .aut select{border:1px solid #3a322b;background:#1d1915}
